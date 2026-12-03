@@ -34,9 +34,9 @@ execute_process(COMMAND ${VIRAGE_PS} "${ROOT}/tools/New-HeadTable.ps1"
  -COutput "${CMAKE_BINARY_DIR}/generated/heads.c"
  -JsonOutput "${CMAKE_BINARY_DIR}/generated/heads.json" COMMAND_ERROR_IS_FATAL ANY)
 add_compile_definitions(HAVE_CONFIG_H=1 _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS
- _USE_MATH_DEFINES WIN32_LEAN_AND_MEAN NOMINMAX TIRAGE_PPD_VERSION="0.1.0")
+ _USE_MATH_DEFINES WIN32_LEAN_AND_MEAN NOMINMAX)
 add_compile_options(/W3 /we4013 /utf-8 /FI"${ROOT}/src/windows/compat/windows_compat.h")
-include_directories(BEFORE "${ROOT}/src/windows/compat" "${ROOT}/include" "${ROOT}/src/main" "${ROOT}/config" "${ROOT}/src/windows" "${ROOT}/src/image")
+include_directories(BEFORE "${ROOT}/src/windows/compat" "${ROOT}/include" "${ROOT}/src/main" "${ROOT}/src/windows" "${ROOT}/src/image")
 add_library(wincompat STATIC "${ROOT}/src/windows/compat/windows_compat.c" "${ROOT}/src/windows/compat/getopt.c")
 add_library(tiragecore STATIC
  "${ROOT}/src/main/array.c"
@@ -92,11 +92,10 @@ add_library(tirage STATIC
  "${ROOT}/src/tirage/tirage-quad.c"
  "${ROOT}/src/tirage/tirage-json.c"
  "${ROOT}/src/tirage/tirage-tcp.c"
- "${ROOT}/src/tirage/tirage-ppd.c"
  "${ROOT}/src/tirage/tirage-resample.c"
  "${CMAKE_BINARY_DIR}/generated/heads.c")
 target_link_libraries(tirage PUBLIC tiragecore)
-foreach(pair "tirage-print|src/windows/tirage-print.c" "tirage-curves|src/tools/virage-curves.c" "tirage-genppd|src/tools/virage-genppd.c")
+foreach(pair "tirage-print|src/windows/tirage-print.c" "tirage-curves|src/tools/virage-curves.c")
  string(REPLACE "|" ";" fields "${pair}")
  list(GET fields 0 name)
  list(GET fields 1 source)
@@ -105,10 +104,10 @@ foreach(pair "tirage-print|src/windows/tirage-print.c" "tirage-curves|src/tools/
  target_link_libraries(${name} PRIVATE tirage)
 endforeach()
 enable_testing()
-foreach(name heads curveset lut quad resample calimage tcp ppd-profiles)
+foreach(name heads curveset lut quad resample calimage tcp)
  add_executable(test-${name} "${ROOT}/test/tests/test-${name}.c")
  target_link_libraries(test-${name} PRIVATE tirage)
- if(name STREQUAL "tcp" OR name STREQUAL "ppd-profiles")
+ if(name STREQUAL "tcp")
   add_test(NAME ${name} COMMAND test-${name} "${ROOT}/test/fixtures")
  else()
   add_test(NAME ${name} COMMAND test-${name})
@@ -126,7 +125,7 @@ add_test(NAME curve COMMAND curve)
 add_test(NAME printers COMMAND printers)
 add_test(NAME duplicate_printers COMMAND check_duplicate_printers)
 set_tests_properties(curve printers duplicate_printers PROPERTIES ENVIRONMENT "STP_DATA_PATH=${DATA}")
-install(TARGETS tirage-print tirage-curves tirage-genppd printers printer_options unprint RUNTIME DESTINATION .)
+install(TARGETS tirage-print tirage-curves printers printer_options unprint RUNTIME DESTINATION .)
 install(DIRECTORY "${DATA}/" DESTINATION xml)
 install(FILES "${CMAKE_BINARY_DIR}/generated/heads.json" "${ROOT}/../LICENSE" "${ROOT}/AUTHORS" DESTINATION .)
 
@@ -135,7 +134,6 @@ target_link_libraries(tirage-submit PRIVATE wincompat winspool ws2_32)
 install(TARGETS tirage-submit RUNTIME DESTINATION .)
 
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/test-tmp")
-set_tests_properties(ppd-profiles PROPERTIES ENVIRONMENT "STP_DATA_PATH=${DATA};TMPDIR=${CMAKE_BINARY_DIR}/test-tmp")
 set_tests_properties(curveset PROPERTIES ENVIRONMENT "STP_DATA_PATH=${DATA};TMPDIR=${CMAKE_BINARY_DIR}/test-tmp")
 add_test(NAME curated_manifest COMMAND "${CMAKE_COMMAND}" -E compare_files "${ROOT}/data/xml-manifest.txt" "${CMAKE_BINARY_DIR}/xml-manifest.txt")
 
@@ -167,7 +165,6 @@ add_test(NAME page_layout COMMAND test-page-layout)
 set_target_properties(tirage-print PROPERTIES OUTPUT_NAME virage-print)
 set_target_properties(tirage-submit PROPERTIES OUTPUT_NAME virage-submit)
 set_target_properties(tirage-curves PROPERTIES OUTPUT_NAME virage-curves)
-set_target_properties(tirage-genppd PROPERTIES OUTPUT_NAME virage-genppd)
 set_target_properties(printers PROPERTIES OUTPUT_NAME virage-models)
 set_target_properties(printer_options PROPERTIES OUTPUT_NAME virage-options)
 set_target_properties(unprint PROPERTIES OUTPUT_NAME virage-unprint)

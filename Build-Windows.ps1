@@ -58,6 +58,8 @@ try{
     if ($LASTEXITCODE) { throw 'Native tests failed' }
     & $cmake --install $buildRoot --config Release --prefix $distRoot
     if ($LASTEXITCODE) { throw 'Installation into dist failed' }
+    $retiredExporter=Join-Path $distRoot 'virage-genppd.exe'
+    if(Test-Path -LiteralPath $retiredExporter -PathType Leaf){Remove-Item -LiteralPath $retiredExporter}
     & (Join-Path $PSScriptRoot 'Install-Gui.ps1') -Destination $distRoot
     Copy-Item -LiteralPath (Join-Path $distRoot 'VirageRIP.exe') -Destination (Join-Path $PSScriptRoot 'VirageRIP.exe') -Force
     Write-Host "Windows executables and XML data: $distRoot"

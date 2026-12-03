@@ -80,6 +80,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Type: files; Name: "{app}\VirageRIP.cmd"
 Type: files; Name: "{app}\VirageRIP.ico"
 Type: files; Name: "{app}\virage-pattern.exe"
+Type: files; Name: "{app}\virage-genppd.exe"
 Type: files; Name: "{app}\virage-device.exe"
 Type: files; Name: "{app}\Gui\Virage.Device.Client.cs"
 Type: files; Name: "{app}\Gui\Virage.Device.Snmp.cs"

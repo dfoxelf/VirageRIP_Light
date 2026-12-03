@@ -34,7 +34,6 @@ virage-print.exe — читает TIFF/PGM/PPM, обрабатывает и по
 virage-submit.exe — отправляет готовый PRN или бинарный stdin без рендеринга.
 virage-curves.exe — импорт, просмотр и проверка .quad/.tcp/.tiragecurves.
 virage-models.exe — модели XML; virage-options.exe DRIVER — параметры модели.
-virage-genppd.exe — дополнительный экспорт PPD; для GUI и печати PPD не нужен.
 virage-unprint.exe — диагностический декодер ESC/P2, поддерживает не все
 диалекты потока. Его справка вызывается -h, а не --help.
 
@@ -348,12 +347,11 @@ VirageRIP.exe — небольшой нативный запускатель GUI
 Для диагностики: VirageRIP.exe --wait -PreviewSelfTest -ReportPath PATH
 дожидается завершения GUI и возвращает его код выхода.
 
-Экспорт совместимого PPD для существующего GUI:
-  virage-genppd.exe --driver escp2-p600 --format qtr --output QuadP600.ppd
-Это описание параметров для GUI, а не замена системного драйвера CUPS/QTR.
-Разрешения преобразуются через TirageResolutionMap, дополнительные проходы —
-через VirageBandEnhancementMap, подача — через VirageFeedMap.
-Без --format используется прежний формат native.
+ИНТЕГРАЦИЯ С MQPRINT
+Используйте XML-каталог из комплекта для моделей, форматов, типов бумаги и
+подачи. XML и исполняемые файлы должны быть из одной сборки. Параметры движка
+для выбранного ID модели возвращает --list-options. Команда --layout-info
+возвращает геометрию печати в JSON без отправки задания.
 
 ОТМЕНА ПРЯМОЙ ПЕЧАТИ
   escputil.exe -q --cancel-print --usb "SC-P600 Series" --model escp2-p600

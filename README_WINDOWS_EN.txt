@@ -32,7 +32,6 @@ virage-print.exe renders TIFF/PGM/PPM and streams to one destination.
 virage-submit.exe sends existing PRN or binary stdin without rendering.
 virage-curves.exe imports, dumps and validates .quad/.tcp/.tiragecurves.
 virage-models.exe lists XML models; virage-options.exe DRIVER lists options.
-virage-genppd.exe optionally exports PPD; neither GUI nor printing needs PPD.
 virage-unprint.exe is a diagnostic ESC/P2 decoder with incomplete dialect
 coverage. Its help is -h, not --help.
 
@@ -366,11 +365,11 @@ print engine. Start the GUI with VirageRIP.exe or its desktop/Start menu shortcu
 Diagnostics: VirageRIP.exe --wait -PreviewSelfTest -ReportPath PATH waits for
 the GUI and returns its exit status. Normal startup returns immediately.
 
-Compatibility PPD export for an existing GUI:
-  virage-genppd.exe --driver escp2-p600 --format qtr --output QuadP600.ppd
-This is GUI option metadata, not a replacement CUPS/QTR driver. Normalize
-Resolution via TirageResolutionMap and super passes via VirageBandEnhancementMap;
-use VirageFeedMap for ripFeed. Default --format native remains unchanged.
+MQPRINT INTEGRATION
+Use the bundled XML catalog for models, paper, media and feed. Keep the
+XML data and executables from the same build. Use --list-options with the
+selected driver ID to query engine options. --layout-info returns the print
+geometry in JSON without sending a print job.
 
 DIRECT PRINT CANCELLATION
   escputil.exe -q --cancel-print --usb "SC-P600 Series" --model escp2-p600

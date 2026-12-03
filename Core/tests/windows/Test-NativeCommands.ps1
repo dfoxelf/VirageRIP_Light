@@ -44,6 +44,14 @@ foreach($invalid in '1.2','01.2.3','1.2.3-01','1.2.3-dev65536'){
     try { [void](Get-VirageNumericVersion $invalid) } catch { $rejected=$true }
     Assert $rejected "Accepted invalid version $invalid"
 }
+$catalog=[xml](Get-Content -LiteralPath (Join-Path $Data 'printers/escp2.xml') -Raw -Encoding UTF8)
+foreach($driver in 'escp2-p900','escp2-r2880','escp2-xp760'){
+    Assert ($null -ne $catalog.SelectSingleNode("//*[local-name()='printer' and @driver='$driver']")) "Missing XML printer $driver"
+    $options=(Run-Tool 'virage-print.exe' @('--driver',$driver,'--list-options')).Output
+    foreach($name in 'Resolution','MediaType','InputSlot'){
+        Assert ($options -match "(?m)^${name}:\s+\S") "Missing $name for $driver"
+    }
+}
 & "$PSScriptRoot/../../../Gui/Tests/Test-DeviceStatus.ps1" -RuntimeDirectory $Runtime | Out-Host
 $help=(Run-Tool 'escputil.exe' @('--help')).Output
 foreach($option in '--clean-head','--nozzle-check','--align-head','--json','--status-queue'){

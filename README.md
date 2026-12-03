@@ -68,7 +68,7 @@ The first release is a prerelease. Check your printer, paper path and ink set be
 
 ### CLI and integration
 
-The Windows app and the CLI use the same print engine. Use the CLI to integrate a print workflow, inspect a model's options, export a PPD or verify a job to disk before connecting a printer.
+The Windows app and the CLI use the same print engine and XML catalog. MQPrint reads model IDs from `xml/printers/escp2.xml` and uses the accompanying XML data for paper, media and feed. Use `--list-options` to query the print engine's choices for a model, or write a job to disk before connecting a printer.
 
 From the installed directory, query the printer catalog and write a P600 calibration PRN to disk.
 

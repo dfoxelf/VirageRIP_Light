@@ -11,15 +11,12 @@ Core/src/
   windows/            Windows CLI печати/передачи, два буфера, USBPRINT, RAW,
                       TCP-транспорт и совместимые имена параметров
     compat/           Windows-реализации недостающих C/POSIX-интерфейсов
-  tools/              CLI профилей и PPD; утилиты CUPS
+  tools/              Windows CLI для профилей
   escputil/           Команды обслуживания, D4, BDC/ST2, SNMP, Windows I/O адаптер
-  cups/               Фильтры и интеграция CUPS
-  pde/                Расширение диалога печати macOS
   testpattern/        Сценарный генератор TIFF/потоков, шрифт, Bison/Flex, CLI каталога
   xml/, xml-tirage/   Исходный каталог моделей и его дополнения
 
 Core/include/         Публичные интерфейсы Gutenprint и tirage
-Core/config/          Общая конфигурация исходного ядра
 
 Core/cmake/
   windows/            CMakeLists.txt Windows-сборки
@@ -29,16 +26,16 @@ Core/cmake/
 
 Core/third_party/     Зафиксированные исходники zlib/libtiff и исходные лицензии
 Core/tests/windows/   Проверки Windows-порта на C и PowerShell, фикстуры
-Core/test/            Сохранённые тесты исходного ядра и golden-эталоны
+Core/test/            Тесты исходного ядра и общие фикстуры
 
 Core/packaging/windows/
   source-package-files.json
                       Явный состав и исключения архива исходников
 
 Core/docs/
-  SOURCE_AUDIT_RU.txt       Актуальный аудит Core/src
-  SOURCE_FILES.csv          Назначение и зависимости каждого файла Core/src
-  SOURCE_DEPENDENCIES.json  Графы сборки/include/XML и SHA-256
+  SOURCE_AUDIT_RU.txt       Исторический аудит Core/src
+  SOURCE_FILES.csv          Снимок файлов и зависимостей на момент аудита
+  SOURCE_DEPENDENCIES.json  Графы и SHA-256 на момент аудита
   SOURCE_LAYOUT_RU.txt      Этот документ
   windows/                 Исторические сведения об адаптации Windows
 
@@ -57,9 +54,8 @@ Packaging/            Скрипты версии, проверки PE, упак
 это выходной путь CMake, а не оставшаяся папка исходников Core/windows.
 
 Переносимые модули src/image отделены от Windows API по расположению и интерфейсам.
-Windows CMake уже использует их по новым путям. Готовая сборка Linux в рамках
-этого изменения не добавлялась; macOS-ветка CMake по-прежнему требует отдельной
-адаптации для Linux. Алгоритмы, параметры моделей и данные библиотек не менялись.
+Корневой CMake проекта настраивает VirageRIP Light для Windows. Возможности
+принтеров и интеграция MQPrint используют XML-каталог.
 
 Проверки после переноса:
   CMake configure и компиляция Release — успешно;

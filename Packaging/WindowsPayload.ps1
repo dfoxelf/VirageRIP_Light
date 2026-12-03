@@ -13,7 +13,7 @@ function Get-ViragePackageInfo([string]$Distribution,[string]$ExpectedVersion) {
     if($ExpectedVersion -and $version -cne $ExpectedVersion){
         throw "The requested version $ExpectedVersion differs from the built runtime $version."
     }
-    $executables=@('virage-print.exe','virage-submit.exe','virage-curves.exe','virage-genppd.exe','virage-models.exe',
+    $executables=@('virage-print.exe','virage-submit.exe','virage-curves.exe','virage-models.exe',
         'virage-options.exe','virage-unprint.exe','testpattern.exe','escputil.exe','VirageRIP.exe')
     $architecture=$null
     foreach($name in $executables){

@@ -6,7 +6,7 @@
 
 /*
  * config.h — hand-written build configuration for the TirageRIP core
- * (Gutenprint 5.3.5 subset, macOS, static single-library build).
+ * (Gutenprint 5.3.5 subset, static Windows build).
  *
  * Replaces the autoconf-generated config.h. Only macros referenced by the
  * surviving sources are defined here; see docs/STRIP-LOG.md.
@@ -14,7 +14,7 @@
 #ifndef TIRAGE_CONFIG_H
 #define TIRAGE_CONFIG_H
 
-/* Package identity (escp2-driver.c debug params, print-version.c, PPDs). */
+/* Package identity for the Gutenprint core. */
 #define PACKAGE            "tiragerip"
 #define PACKAGE_NAME       "TirageRIP Core"
 #define PACKAGE_TARNAME    "tiragerip-core"
@@ -27,22 +27,12 @@
 #define BASE_VERSION       "5.3.5"
 #define RELEASE_DATE       "2025-03-11"
 
-/* CUPS integration. Absolute filter paths are used on macOS because
-   /usr/libexec/cups/filter is SIP-protected. */
-#define CUPS_PPD_NICKNAME_STRING " - TirageRIP v"
-#define CUPS_PPD_PS_LEVEL  3
-#define CUPS_MODELDIR      "/Library/Printers/PPDs/Contents/Resources/TirageRIP/"
-#define TIRAGE_INSTALL_ROOT "/Library/Printers/TirageRIP"
-#define TIRAGE_FILTER_DIR  TIRAGE_INSTALL_ROOT "/TirageRIP.bundle/Contents/MacOS"
-#define SBINDIR            TIRAGE_FILTER_DIR "/"
-#define ENABLE_CUPS_LOAD_SAVE_OPTIONS 1
-
-/* Data path fallback; the build injects PKGXMLDATADIR per configuration. */
+/* The Windows executables resolve the installed XML data beside the binary. */
 #ifndef PKGXMLDATADIR
-#define PKGXMLDATADIR      TIRAGE_INSTALL_ROOT "/TirageRIP.bundle/Contents/Resources/xml"
+#define PKGXMLDATADIR      "xml"
 #endif
 
-/* Platform features (macOS SDK). */
+/* Platform features. */
 #define HAVE_LIMITS_H 1
 #define HAVE_LOCALE_H 1
 #define HAVE_STDARG_H 1

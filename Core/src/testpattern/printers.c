@@ -22,6 +22,7 @@
 #include <config.h>
 #endif
 #include <stdio.h>
+#include <stdlib.h>
 #include <gutenprint/gutenprint.h>
 #include <string.h>
 
@@ -32,7 +33,25 @@ main(int argc, char **argv)
   (void)argc;
   (void)argv;
 
-  stp_init();
+#ifdef _WIN32
+  {
+    const char *configured = getenv("STP_DATA_PATH");
+    if (!configured || !*configured)
+      {
+        char xml_path[32768];
+        if (tirage_windows_datadir(xml_path, sizeof xml_path) < 0 || stp_set_datadir(xml_path) < 0)
+          {
+            fputs("Cannot find XML catalog beside the executable. Set STP_DATA_PATH to the xml directory.\n", stderr);
+            return 1;
+          }
+      }
+  }
+#endif
+  if (stp_init() != 0)
+    {
+      fputs("Cannot initialize the XML printer catalog.\n", stderr);
+      return 1;
+    }
   for (i = 0; i < stp_printer_model_count(); i++)
     {
       const stp_printer_t *p = stp_get_printer_by_index(i);
