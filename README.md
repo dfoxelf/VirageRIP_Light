@@ -21,7 +21,7 @@
 
 VirageRIP Light is designed for photographers and printmakers producing exhibition and archival black-and-white photographs. From the lightest printable highlight to the deepest shadow, a measured profile defines the contribution of each ink for the chosen printer, ink set and paper. You can work with an Epson ink set or a dedicated multi-gray set and build a repeatable workflow around the materials you print on.
 
-Bring your existing QuadToneRIP `.quad` profiles or use `.tcp` and `.tiragecurves` profiles. Blend up to three profiles across highlights, midtones and shadows to control print toning. For example, use a warmer highlight profile, a neutral midtone profile and a cooler shadow profile in one print. Gamma and ink-limit controls are available for deliberate adjustments.
+Use QuadToneRIP `.quad` profiles for your printer, ink set and paper. Blend up to three profiles across highlights, midtones and shadows to control print toning. For example, use a warmer highlight profile, a neutral midtone profile and a cooler shadow profile in one print. Gamma and ink-limit controls are available for deliberate adjustments.
 
 ## From calibration to the finished print
 
