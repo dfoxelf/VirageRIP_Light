@@ -190,7 +190,7 @@ function Request-PreviewUpdate([switch]$QuietPlacement) {
     }
     $p.DesiredSource=$sourceKey;$p.DesiredPose=$poseKey;$p.Due=[datetime]::UtcNow.AddMilliseconds(300)
     if(-not $state.Capabilities -or -not $state.Capabilities.PreviewSupported){
-        $ui.PreviewInfo.Text=(Get-VirageText 'Установленный движок не поддерживает предпросмотр. Пересоберите RIP: .\Build-Windows.ps1 -VerifyTiff, затем перезапустите GUI.');$ui.PreviewCanvas.Invalidate();return
+        $ui.PreviewInfo.Text=(Get-VirageText 'Установленный движок не поддерживает предпросмотр. Пересоберите RIP: .\Build-Windows.ps1, затем перезапустите GUI.');$ui.PreviewCanvas.Invalidate();return
     }
     if(-not $QuietPlacement){
         $ui.PreviewInfo.Text=(Get-VirageText 'Подготовка предпросмотра…');$ui.PreviewCanvas.Invalidate()
@@ -295,7 +295,7 @@ function Get-OrientedThumbnail {
         $p.Angle=$angle;$p.OrientedCrop=$cropKey
         if($p.RenderFlip -and -not $viewMirror){$p.Oriented.RotateFlip([Drawing.RotateFlipType]::RotateNoneFlipX)}
         switch($angle){
-            90{$p.Oriented.RotateFlip([Drawing.RotateFlipType]::Rotate90FlipNone)}
+            90{$p.Oriented.RotateFlip([Drawing.RotateFlipType]::Rotate270FlipNone)}
             180{$p.Oriented.RotateFlip([Drawing.RotateFlipType]::Rotate180FlipNone)}
             270{$p.Oriented.RotateFlip([Drawing.RotateFlipType]::Rotate270FlipNone)}
         }
@@ -343,27 +343,23 @@ function Paint-PrintPreview($Graphics) {
     $p.Zoom=$zoom;$p.ViewTurned=$landscape;$p.ImageRect=$null
     if($p.Pose){
         $pose=$p.Pose
-        if($landscape){$x=$pose.top_pt;$y=$pw-$pose.left_pt-$pose.width_pt;$w=$pose.height_pt;$h=$pose.width_pt}
+        if($landscape){$x=$ph-$pose.top_pt-$pose.height_pt;$y=$pose.left_pt;$w=$pose.height_pt;$h=$pose.width_pt}
         else{$x=$pose.left_pt;$y=$pose.top_pt;$w=$pose.width_pt;$h=$pose.height_pt}
         $p.ImageRect=New-Object Drawing.RectangleF(([single]($left+$x*$zoom)),([single]($top+$y*$zoom)),([single]($w*$zoom)),([single]($h*$zoom)))
     }
     $saved=$Graphics.Save()
-    $matrix=$(if($landscape){New-Object Drawing.Drawing2D.Matrix(0,-1,1,0,([single]$left),([single]($top+$pw*$zoom)))}else{New-Object Drawing.Drawing2D.Matrix(1,0,0,1,([single]$left),([single]$top))})
+    $matrix=$(if($landscape){New-Object Drawing.Drawing2D.Matrix(0,1,-1,0,([single]($left+$ph*$zoom)),([single]$top))}else{New-Object Drawing.Drawing2D.Matrix(1,0,0,1,([single]$left),([single]$top))})
     try{
         $Graphics.MultiplyTransform($matrix)
         $physical=New-Object Drawing.RectangleF(0,0,([single]($pw*$zoom)),([single]($ph*$zoom)))
         Draw-PhysicalPrintPreview $Graphics $physical $zoom
-        # Print-start marker: use the right displayed edge for a turned view.
+        # The physical leading edge is at y=0 in both views.
         $middle=[single]($physical.Width/2)
-        $markerEdge=$(if($landscape){[single]$physical.Height}else{[single]0})
-        $markerDirection=$(if($landscape){1}else{-1})
-        $markerBase=[single]($markerEdge+11*$markerDirection)
-        $markerTip=[single]($markerEdge+$markerDirection)
-        $triangle=[Drawing.PointF[]]@((New-Object Drawing.PointF(($middle-7),$markerBase)),(New-Object Drawing.PointF(($middle+7),$markerBase)),(New-Object Drawing.PointF($middle,$markerTip)))
+        $triangle=[Drawing.PointF[]]@((New-Object Drawing.PointF(($middle-7),-11)),(New-Object Drawing.PointF(($middle+7),-11)),(New-Object Drawing.PointF($middle,-1)))
         $Graphics.FillPolygon([Drawing.Brushes]::DarkOrange,$triangle)
         $tip=[Drawing.PointF[]]@($triangle[2]);$matrix.TransformPoints($tip)
         $p.FeedMarkerTip=$tip[0]
-        $basePoint=[Drawing.PointF[]]@((New-Object Drawing.PointF($middle,$markerBase)));$matrix.TransformPoints($basePoint)
+        $basePoint=[Drawing.PointF[]]@([Drawing.PointF]::new($middle,$triangle[0].Y));$matrix.TransformPoints($basePoint)
         $p.FeedMarkerBase=$basePoint[0]
     }finally{$Graphics.Restore($saved);$matrix.Dispose()}
     if($p.Image -and $p.Pose){foreach($handle in @(Get-PreviewHandles)){
@@ -468,17 +464,17 @@ function Get-PreviewFitWidth($Pose) {
     $sh=$(if($Pose.rotation -eq 90){[double]$Pose.source_width}else{[double]$Pose.source_height})
     $b=$Pose.bounds;return $sw*[math]::Min(($b[2]-$b[0])/$sw,($b[3]-$b[1])/$sh)
 }
-function Convert-ViragePreviewPosition($Pose,[double]$X,[double]$Y,[double]$Width,[switch]$FromView) {
+function Convert-ViragePreviewPosition($Pose,[double]$X,[double]$Y,[double]$Height,[switch]$FromView) {
     if($state.Capabilities.ViewCoordinatesSupported -and (Get-PreviewPageTurn $Pose.page_width_pt $Pose.page_height_pt)){
-        if($FromView){return @(($Pose.page_width_pt-$Y-$Width),$X)}
-        return @($Y,($Pose.page_width_pt-$X-$Width))
+        if($FromView){return @($Y,($Pose.page_height_pt-$X-$Height))}
+        return @(($Pose.page_height_pt-$Y-$Height),$X)
     }
     return @($X,$Y)
 }
 
 function Convert-LegacyPreviewPosition($Pose) {
     $p=$state.Preview
-    $position=Convert-ViragePreviewPosition $Pose $Pose.left_pt $Pose.top_pt $Pose.width_pt
+    $position=Convert-ViragePreviewPosition $Pose $Pose.left_pt $Pose.top_pt $Pose.height_pt
     $p.Sync=$true
     try{
         Set-LengthMm $ui.LeftMm ([decimal]([math]::Round($position[0]*25.4/72,8)))
@@ -515,7 +511,7 @@ function Update-PreviewNumbers {
     foreach($control in $ui.PreviewPlacementControls){$control.Enabled=-not $state.Busy}
     $p.Sync=$true
     try{
-        $position=Convert-ViragePreviewPosition $p.Pose $p.Pose.left_pt $p.Pose.top_pt $p.Pose.width_pt
+        $position=Convert-ViragePreviewPosition $p.Pose $p.Pose.left_pt $p.Pose.top_pt $p.Pose.height_pt
         Set-LengthMm $ui.PreviewLeft ([decimal]([math]::Round($position[0]*25.4/72,8)))
         Set-LengthMm $ui.PreviewTop ([decimal]([math]::Round($position[1]*25.4/72,8)))
         $width=$p.Pose.width_pt;$height=$p.Pose.height_pt
@@ -552,11 +548,11 @@ function Set-PreviewPlacement([double]$X,[double]$Y,[double]$Width,[switch]$Allo
     try{
         $ui.Fit.Checked=$false;$ui.Rotation.SelectedIndex=$(if($pose.rotation -eq 90){2}else{1})
         $ui.Dpi.Value=[decimal]$dpi;$ui.Position.Checked=$true
-        $position=Convert-ViragePreviewPosition $pose $x $y $w
+        $position=Convert-ViragePreviewPosition $pose $x $y $h
         $p.LegacyFeedPosition=$false
         Set-LengthMm $ui.LeftMm ([decimal]([math]::Round($position[0]*25.4/72,8)))
         Set-LengthMm $ui.TopMm ([decimal]([math]::Round($position[1]*25.4/72,8)))
-        $feed=Convert-ViragePreviewPosition $pose ([double](Get-LengthMm $ui.LeftMm)*72/25.4) ([double](Get-LengthMm $ui.TopMm)*72/25.4) $w -FromView
+        $feed=Convert-ViragePreviewPosition $pose ([double](Get-LengthMm $ui.LeftMm)*72/25.4) ([double](Get-LengthMm $ui.TopMm)*72/25.4) $h -FromView
         $pose.left_pt=$feed[0]
         $pose.top_pt=$feed[1]
         $pose.width_pt=$w;$pose.height_pt=$h
@@ -569,7 +565,7 @@ function Get-PreviewHandles {
     $points=@(@('TL',$r.Left,$r.Top),@('TR',$r.Right,$r.Top),@('BR',$r.Right,$r.Bottom),@('BL',$r.Left,$r.Bottom),@('T',(($r.Left+$r.Right)/2),$r.Top),@('R',$r.Right,(($r.Top+$r.Bottom)/2)),@('B',(($r.Left+$r.Right)/2),$r.Bottom),@('L',$r.Left,(($r.Top+$r.Bottom)/2)))
     foreach($a in $points){
         $edge=$a[0]
-        if($p.ViewTurned){$edge=@{TL='TR';TR='BR';BR='BL';BL='TL';T='R';R='B';B='L';L='T'}[$edge]}
+        if($p.ViewTurned){$edge=@{TL='BL';TR='TL';BR='TR';BL='BR';T='L';R='T';B='R';L='B'}[$edge]}
         [pscustomobject]@{Kind=$(if($a[0].Length -eq 2){'Resize'}else{'Crop'});Edge=$edge;ScreenEdge=$a[0];Rect=(New-Object Drawing.RectangleF(([single]($a[1]-$s/2)),([single]($a[2]-$s/2)),([single]$s),([single]$s)))}
     }
 }
@@ -593,7 +589,7 @@ function Reset-PreviewCrop {
     $mirror=Get-PreviewSourceMirror $pose.rotation
     $offsetX=if($mirror -eq 'X'){$ow-$crop[0]-$crop[2]}else{$crop[0]}
     $offsetY=if($mirror -eq 'Y'){$oh-$crop[1]-$crop[3]}else{$crop[1]}
-    if($pose.rotation -eq 90){$v=$offsetX;$offsetX=$oh-$offsetY-$crop[3];$offsetY=$v}
+    if($pose.rotation -eq 90){$v=$offsetX;$offsetX=$offsetY;$offsetY=$ow-$v-$crop[2]}
     $left=$pose.left_pt-$offsetX*$pitch;$top=$pose.top_pt-$offsetY*$pitch
     $width=$(if($pose.rotation -eq 90){$oh}else{$ow})*$pitch
     $pose.source_width=[int]$ow;$pose.source_height=[int]$oh
@@ -632,7 +628,7 @@ function Move-PreviewDrag([Drawing.Point]$Point) {
         $ui.PreviewCanvas.Cursor=$cursor;return
     }
     $d=$p.Drag;$dx=($Point.X-$d.Point.X)/$p.Zoom;$dy=($Point.Y-$d.Point.Y)/$p.Zoom
-    if($p.ViewTurned){$v=$dx;$dx=-$dy;$dy=$v}
+    if($p.ViewTurned){$dx,$dy=$dy,(-$dx)}
     if($d.Kind -eq 'Move'){Set-PreviewPlacement ($d.Left+$dx) ($d.Top+$dy) $d.Width;return}
     if($d.Kind -eq 'Resize'){
         $sx=$(if($d.Edge.Contains('L')){-1}else{1});$sy=$(if($d.Edge.Contains('T')){-1}else{1})
@@ -652,7 +648,7 @@ function Move-PreviewDrag([Drawing.Point]$Point) {
     }
     # Convert the displayed edge back to the orientation-corrected source window.
     $edge=$d.Edge;$sourceEdge=$edge
-    if($d.Rotation -eq 90){$sourceEdge=@{L='B';R='T';T='L';B='R'}[$edge]}
+    if($d.Rotation -eq 90){$sourceEdge=@{L='T';R='B';T='R';B='L'}[$edge]}
     $mirror=Get-PreviewSourceMirror $d.Rotation
     if($mirror -eq 'X' -and $sourceEdge -in @('L','R')){$sourceEdge=@{L='R';R='L'}[$sourceEdge]}
     if($mirror -eq 'Y' -and $sourceEdge -in @('T','B')){$sourceEdge=@{T='B';B='T'}[$sourceEdge]}
@@ -690,7 +686,7 @@ function End-PreviewDrag {
 }
 function Move-PreviewFromNumbers {
     $p=$state.Preview;if($p.Sync -or -not $p.Pose){return}
-    $position=Convert-ViragePreviewPosition $p.Pose ([double](Get-LengthMm $ui.PreviewLeft)*72/25.4) ([double](Get-LengthMm $ui.PreviewTop)*72/25.4) $p.Pose.width_pt -FromView
+    $position=Convert-ViragePreviewPosition $p.Pose ([double](Get-LengthMm $ui.PreviewLeft)*72/25.4) ([double](Get-LengthMm $ui.PreviewTop)*72/25.4) $p.Pose.height_pt -FromView
     Set-PreviewPlacement $position[0] $position[1] $p.Pose.width_pt
     Request-PreviewUpdate
 }
@@ -708,7 +704,7 @@ function Move-PreviewFromKey($KeyEvent) {
         default {return}
     }
     $pose=$p.Pose
-    if(Get-PreviewPageTurn $pose.page_width_pt $pose.page_height_pt){$dx,$dy=-$dy,$dx}
+    if(Get-PreviewPageTurn $pose.page_width_pt $pose.page_height_pt){$dx,$dy=$dy,(-$dx)}
     $KeyEvent.SuppressKeyPress=$true
     Set-PreviewPlacement ($pose.left_pt+$dx) ($pose.top_pt+$dy) $pose.width_pt -AllowPending
     Request-PreviewUpdate -QuietPlacement
@@ -725,8 +721,8 @@ function Resize-PreviewFromLength($Control) {
     $sourceWidth=if($pose.rotation -eq 90){$pose.source_height}else{$pose.source_width}
     $width=[math]::Max($sourceWidth*72.0/[double]$ui.Dpi.Maximum,[math]::Min($width,$sourceWidth*72.0/[double]$ui.Dpi.Minimum))
     if(-not $state.Capabilities.ClippingSupported){$width=[math]::Min($width,(Get-PreviewFitWidth $pose))}
-    $left=if($turned){$pose.left_pt+$pose.width_pt-$width}else{$pose.left_pt}
-    Set-PreviewPlacement $left $pose.top_pt $width
+    $top=if($turned){$pose.top_pt+$pose.height_pt*(1-$width/$pose.width_pt)}else{$pose.top_pt}
+    Set-PreviewPlacement $pose.left_pt $top $width
     Request-PreviewUpdate
 }
 

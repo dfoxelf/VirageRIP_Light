@@ -72,6 +72,8 @@ static int oid_text(item v,char *out,size_t capacity){
   if(n<0||(size_t)n>=capacity-used)return -1;used+=(size_t)n;part=0;index++;
  }return (v.b[v.n-1]&128)?-1:0;
 }
+enum { SNMP_REQUEST_NOT_SENT=-3, SNMP_REQUEST_REJECTED=-2, SNMP_REQUEST_NO_REPLY=-1 };
+
 static int response(const unsigned char *b,size_t n,uint32_t id,int version,binding *out,int limit){
  reader root={b,n,0},r;item x,pdu,list;int ok,count=0;
  if(next(&root,&x)||x.tag!=48||root.p!=n)return -1;r=(reader){x.b,x.n,0};
@@ -79,41 +81,46 @@ static int response(const unsigned char *b,size_t n,uint32_t id,int version,bind
  if(next(&r,&x)||x.tag!=4||x.n!=6||memcmp(x.b,"public",6))return -1;
  if(next(&r,&pdu)||pdu.tag!=0xa2||r.p!=r.n)return -1;r=(reader){pdu.b,pdu.n,0};
  if(next(&r,&x)||integer(x,&ok)!=id||!ok)return -1;
- if(next(&r,&x)||integer(x,&ok)!=0||!ok)return -1;
- if(next(&r,&x)||integer(x,&ok)!=0||!ok)return -1;
+ if(next(&r,&x))return -1;
+ int64_t status=integer(x,&ok);
+ if(!ok||status<0)return -1;
+ if(next(&r,&x))return -1;
+ int64_t error_index=integer(x,&ok);
+ if(!ok||error_index<0||(!status&&error_index))return -1;
  if(next(&r,&list)||list.tag!=48||r.p!=r.n)return -1;r=(reader){list.b,list.n,0};
  while(r.p<r.n){reader row;item key;if(count==limit||next(&r,&x)||x.tag!=48)return -1;row=(reader){x.b,x.n,0};
   if(next(&row,&key)||oid_text(key,out[count].oid,sizeof(out[count].oid))||next(&row,&out[count].value)||row.p!=row.n)return -1;count++;
- }return count;
+ }return status>0?SNMP_REQUEST_REJECTED:count;
 }
-static int request(SOCKET sock,int version,unsigned operation,uint32_t id,const char **oids,int n,unsigned char *reply,size_t size,binding *values,int cap,unsigned long long deadline){
+static int request(SOCKET sock,int version,unsigned operation,uint32_t id,const char **oids,int n,unsigned char *reply,size_t size,binding *values,int cap,unsigned long long deadline,unsigned reply_timeout_ms){
  ber bindings={0},pdu={0},packet={0},message={0};int received;struct timeval wait;fd_set set;
- for(int i=0;i<n;i++){ber row={0};if(oid(&row,oids[i])||tlv(&row,5,NULL,0)||tlv(&bindings,48,row.b,row.n))return -1;}
- if(number(&pdu,id)||number(&pdu,0)||number(&pdu,0)||tlv(&pdu,48,bindings.b,bindings.n))return -1;
- if(number(&message,version)||tlv(&message,4,"public",6)||tlv(&message,operation,pdu.b,pdu.n)||tlv(&packet,48,message.b,message.n))return -1;
- if(now_ms()>=deadline||send(sock,(const char *)packet.b,(int)packet.n,0)!=(int)packet.n)return -1;
- for(;;){unsigned long long now=now_ms(),remaining;if(now>=deadline)return -1;remaining=deadline-now;if(remaining>700)remaining=700;
+ for(int i=0;i<n;i++){ber row={0};if(oid(&row,oids[i])||tlv(&row,5,NULL,0)||tlv(&bindings,48,row.b,row.n))return SNMP_REQUEST_NOT_SENT;}
+ if(number(&pdu,id)||number(&pdu,0)||number(&pdu,0)||tlv(&pdu,48,bindings.b,bindings.n))return SNMP_REQUEST_NOT_SENT;
+ if(number(&message,version)||tlv(&message,4,"public",6)||tlv(&message,operation,pdu.b,pdu.n)||tlv(&packet,48,message.b,message.n))return SNMP_REQUEST_NOT_SENT;
+ if(now_ms()>=deadline||send(sock,(const char *)packet.b,(int)packet.n,0)!=(int)packet.n)return SNMP_REQUEST_NOT_SENT;
+ for(;;){unsigned long long now=now_ms(),remaining;if(now>=deadline)return SNMP_REQUEST_NO_REPLY;remaining=deadline-now;if(remaining>reply_timeout_ms)remaining=reply_timeout_ms;
   wait.tv_sec=(long)(remaining/1000);wait.tv_usec=(long)(remaining%1000)*1000;FD_ZERO(&set);FD_SET(sock,&set);
-  if(select((int)sock+1,&set,NULL,NULL,&wait)<=0)return -1;
-  received=recv(sock,(char *)reply,(int)size,0);if(received<=0)return -1;
-  int count=response(reply,(size_t)received,id,version,values,cap);if(count>=0)return count;
+  if(select((int)sock+1,&set,NULL,NULL,&wait)<=0)return SNMP_REQUEST_NO_REPLY;
+  received=recv(sock,(char *)reply,(int)size,0);if(received<=0)return SNMP_REQUEST_NO_REPLY;
+  int count=response(reply,(size_t)received,id,version,values,cap);if(count!=SNMP_REQUEST_NO_REPLY)return count;
  }
 }
 
 /* Telemetry retains GETNEXT; cancellation alone uses the EPSON-CTRL GET. */
 static int query(SOCKET sock,int version,uint32_t id,const char **oids,int n,unsigned char *reply,size_t size,binding *values,int cap,unsigned long long deadline){
- return request(sock,version,0xa1,id,oids,n,reply,size,values,cap,deadline);
+ return request(sock,version,0xa1,id,oids,n,reply,size,values,cap,deadline,700);
 }
 
-int escputil_cancel_snmp(const char *host,char *error,size_t capacity){
- struct addrinfo hints={0},*addresses=NULL,*a;SOCKET sock=INVALID_SOCKET;int result=-1;
+escputil_cancel_result escputil_cancel_snmp(const char *host,char *error,size_t capacity){
+ struct addrinfo hints={0},*addresses=NULL,*a;SOCKET sock=INVALID_SOCKET;
+ escputil_cancel_result result=ESCPUTIL_CANCEL_FAILED;
  unsigned char reply[4096];binding value;unsigned long long deadline=now_ms()+3000;
  uint32_t id=(uint32_t)(now_ms()&0x3fffffff)+1;
  const char *command="1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1.114.115.1.0.1";
 #ifdef _WIN32
- WSADATA w;if(WSAStartup(MAKEWORD(2,2),&w)){snprintf(error,capacity,"Network cancellation: WSAStartup failed");return -1;}
+ WSADATA w;if(WSAStartup(MAKEWORD(2,2),&w)){snprintf(error,capacity,"Network cancellation: WSAStartup failed");return result;}
 #endif
- snprintf(error,capacity,"Network cancellation was not acknowledged by the printer's EPSON-CTRL channel (SNMP v1, UDP 161).");
+ snprintf(error,capacity,"Network cancellation request could not be sent (SNMP v1, UDP 161).");
  hints.ai_socktype=SOCK_DGRAM;hints.ai_family=AF_UNSPEC;
  if(getaddrinfo(host,"161",&hints,&addresses)){snprintf(error,capacity,"Network cancellation: cannot resolve printer address");goto done;}
  for(a=addresses;a;a=a->ai_next){
@@ -124,10 +131,17 @@ int escputil_cancel_snmp(const char *host,char *error,size_t capacity){
  if(sock==INVALID_SOCKET)goto done;
  /* This GET has a documented command side effect: rs / initialize. It is
   * never sent from telemetry and never automatically retried after timeout. */
- if(request(sock,0,0xa0,id,&command,1,reply,sizeof reply,&value,1,deadline)==1 &&
-    !strcmp(value.oid,command)&&value.value.tag==4){
+ int count=request(sock,0,0xa0,id,&command,1,reply,sizeof reply,&value,1,deadline,3000);
+ if(count==SNMP_REQUEST_NOT_SENT)goto done;
+ if(count==SNMP_REQUEST_REJECTED){
+  snprintf(error,capacity,"The printer rejected the network cancellation request (SNMP v1, UDP 161).");
+  goto done;
+ }
+ result=ESCPUTIL_CANCEL_UNCONFIRMED;
+ snprintf(error,capacity,"Network cancellation request sent. The printer did not confirm receipt (SNMP v1, UDP 161).");
+ if(count==1&&!strcmp(value.oid,command)&&value.value.tag==4){
   size_t skip=value.value.n&&value.value.b[0]==0?1:0;
-  if(value.value.n==skip+10&&!memcmp(value.value.b+skip,"rs:01:OK;\f",10))result=0;
+  if(value.value.n==skip+10&&!memcmp(value.value.b+skip,"rs:01:OK;\f",10))result=ESCPUTIL_CANCEL_ACCEPTED;
  }
 done:
  if(addresses)freeaddrinfo(addresses);if(sock!=INVALID_SOCKET)close_socket(sock);

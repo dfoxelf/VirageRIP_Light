@@ -35,10 +35,16 @@ foreach($case in @(
     Check (($actual -join ',') -eq $case.expected) ('Cyclic blend: '+$case.expected)
 }
 $caps=Get-VirageCapabilities $RuntimeDirectory 'escp2-p600'
+Check (($caps.BlackPositions -join ',') -eq 'Installed,Photo,Matte') 'P600 offers black ink positions'
 $models=@(Get-VirageCatalog $RuntimeDirectory)
 Check ($models.Count -ge 40) 'XML catalog loaded'
 foreach($model in $models){
     $c=Get-VirageCapabilities $RuntimeDirectory $model.Value
+    if($model.Value -match '^escp2-(?:xp[0-9]+|p50)$'){
+        Check (($c.BlackPositions -join ',') -eq 'Installed') ('Installed black only: '+$model.Value)
+        $unsupported=@($c.Advanced.Keys | Where-Object { $_ -notin @('Weave','BandEnhancement') })
+        Check ($unsupported.Count -eq 0) ('No unsupported mechanical controls: '+$model.Value)
+    }
     foreach($id in $c.Options.InputSlot){Check ($c.FeedLabels.ContainsKey($id) -and [bool]$c.FeedLabels[$id]) ('XML input-slot label: '+$model.Value+' '+$id)}
     Check ($c.Options.InputSlot.Count -gt 0 -and @($c.Options.InputSlot|Where-Object{-not(Test-ViragePhysicalSource $_)}).Count -eq 0) ('Physical feeds: '+$model.Value)
 }
@@ -143,8 +149,8 @@ if($caps.ViewCoordinatesSupported){
     $preview=New-ViragePreviewArguments $s $caps 'Layout'
     Check ($preview -contains '--view-coordinates') 'Landscape routes left/top in the displayed frame'
     $pose=(Invoke-VirageQuery $RuntimeDirectory 'virage-print.exe' $preview).Output|ConvertFrom-Json
-    Check ([math]::Abs($pose.top_pt-20*72/25.4) -lt 0.00001 -and
-        [math]::Abs($pose.page_width_pt-$pose.left_pt-$pose.width_pt-30*72/25.4) -lt 0.00001) 'Landscape left/top preserve the visible axes'
+    Check ([math]::Abs($pose.left_pt-30*72/25.4) -lt 0.00001 -and
+        [math]::Abs($pose.page_height_pt-$pose.top_pt-$pose.height_pt-20*72/25.4) -lt 0.00001) 'Landscape left/top preserve the visible axes'
     $s.Position=$false
     $capWithViewOrigin=$caps.PSObject.Copy()
     $capWithViewOrigin.ViewOriginSupported=$true

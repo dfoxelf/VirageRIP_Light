@@ -20,11 +20,11 @@ static int pattern_row(void *ctx,int row,unsigned char *out,size_t bytes){
  }
  return 0;
 }
-static void pixels(int channels,int depth){
+static void pixels(int channels,int depth,int mirror_y){
  pattern p={519,37,channels,depth,-1,0};char error[256];
  tirage_source_t src={0};src.width=p.width;src.height=p.height;src.ctx=&p;src.get_row=pattern_row;
  src.type=channels==3?(depth==16?TIRAGE_SRC_RGB16:TIRAGE_SRC_RGB8):(depth==16?TIRAGE_SRC_GRAY16:TIRAGE_SRC_GRAY8);
- tirage_rotation *rot=tirage_rotation_create(&src,1,0,error,sizeof error);CHECK(rot);
+ tirage_rotation *rot=tirage_rotation_create(&src,1,mirror_y,error,sizeof error);CHECK(rot);
  const tirage_source_t *r=tirage_rotation_source(rot);CHECK(r->width==37&&r->height==519&&r->type==src.type);
  size_t bytes=tirage_source_row_bytes(r);unsigned char *out=malloc(bytes);CHECK(out);
  int order[]={0,1,255,256,257,518,519,-1,0,511};
@@ -32,7 +32,7 @@ static void pixels(int channels,int depth){
   int y=order[k];int rc=r->get_row(r->ctx,y,out,bytes);
   if(y<0||y>=r->height){CHECK(rc<0);continue;}CHECK(rc==0);
   for(int x=0;x<r->width;x++)for(int c=0;c<channels;c++){
-   unsigned expected=sample(y,p.height-1-x,c,depth);size_t i=(size_t)x*channels+c;
+   unsigned expected=sample(p.width-1-y,mirror_y?p.height-1-x:x,c,depth);size_t i=(size_t)x*channels+c;
    CHECK((depth==16?((uint16_t*)out)[i]:out[i])==expected);
   }
  }
@@ -63,12 +63,15 @@ int main(void){
   CHECK(!tirage_plan_placement(100,80,72,72,0,90,-10,5,0,60,55,0,1,&p,err,sizeof err));
   CHECK(p.left==-10&&p.top==5&&p.width==80&&p.height==100&&p.rotation==90);
   CHECK(!tirage_clip_placement(&p,100,80,1,0,0,60,55,0,crop));
-  CHECK(crop[0]==50&&crop[1]==10&&crop[2]==50&&crop[3]==60);
+  CHECK(crop[0]==0&&crop[1]==10&&crop[2]==50&&crop[3]==60);
   CHECK(p.left==0&&p.top==5&&p.width==60&&p.height==50);
   CHECK(!tirage_plan_placement(100,80,72,72,0,0,300,400,0,60,55,0,1,&p,err,sizeof err));
   CHECK(tirage_clip_placement(&p,100,80,0,0,0,60,55,0,crop)<0);
  }
 
- for(int c=1;c<=3;c+=2)for(int depth=8;depth<=16;depth+=8)pixels(c,depth);
+ for(int c=1;c<=3;c+=2)for(int depth=8;depth<=16;depth+=8){
+  pixels(c,depth,0);
+  pixels(c,depth,1);
+ }
  puts("Page fitting, centering, bounds, auto-rotation and lossless band rotation: OK");return 0;
 }

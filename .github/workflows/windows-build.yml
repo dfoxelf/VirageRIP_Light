@@ -33,16 +33,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-          architecture: ${{ matrix.arch }}
-
-      - name: Install TIFF test dependencies
-        shell: powershell
-        run: |
-          python -m pip install --only-binary=:all: -c Core/tests/windows/requirements-tests.txt numpy tifffile
-
       - name: Build, test and package
         shell: powershell
         env:
@@ -51,18 +41,16 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
-          $python = (Get-Command python.exe).Source
-          ./Build-Windows.ps1 -Version $version -Architecture $env:VIRAGE_ARCH -CMakeGenerator $env:VIRAGE_GENERATOR -PythonExecutable $python
+          ./Build-Windows.ps1 -Version $version -Architecture $env:VIRAGE_ARCH -CMakeGenerator $env:VIRAGE_GENERATOR -SkipPackage
           ./Gui/Tests/Test-InkStatusRouting.ps1
+          ./Gui/Tests/Test-QueueCancellation.ps1
+          ./Gui/Tests/Test-GuiLocalization.ps1
           $env:STP_DATA_PATH = Join-Path (Resolve-Path dist).Path 'xml'
           ./Gui/Tests/Test-DeviceStatus.ps1 -RuntimeDirectory (Resolve-Path dist).Path
-          foreach ($kind in @('Setup', 'Windows')) {
-            $extension = if ($kind -eq 'Setup') { 'exe' } else { 'zip' }
-            $file = "packages/VirageRIP-Light-$kind-$env:VIRAGE_ARCH-$version.$extension"
-            foreach ($path in @($file, "$file.sha256")) {
-              if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-                throw "Missing expected package file $path"
-              }
+          $file = "packages/VirageRIP-Light-Setup-$env:VIRAGE_ARCH-$version.exe"
+          foreach ($path in @($file, "$file.sha256")) {
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Missing expected package file $path"
             }
           }
 
@@ -73,8 +61,6 @@ jobs:
           path: |
             packages/VirageRIP-Light-Setup-${{ matrix.arch }}-*.exe
             packages/VirageRIP-Light-Setup-${{ matrix.arch }}-*.exe.sha256
-            packages/VirageRIP-Light-Windows-${{ matrix.arch }}-*.zip
-            packages/VirageRIP-Light-Windows-${{ matrix.arch }}-*.zip.sha256
           if-no-files-found: error
           retention-days: 14
           compression-level: 0

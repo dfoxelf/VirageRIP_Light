@@ -28,14 +28,10 @@ Core/cmake/
   virage_version.h.in Шаблон версии программы
 
 Core/third_party/     Зафиксированные исходники zlib/libtiff и исходные лицензии
-Core/tests/windows/   Нативные и Python-проверки Windows-порта, фикстуры,
-                      требования к тестовому окружению и проверка установщика
+Core/tests/windows/   Проверки Windows-порта на C и PowerShell, фикстуры
 Core/test/            Сохранённые тесты исходного ядра и golden-эталоны
 
 Core/packaging/windows/
-  package_windows.py  Проверяемая упаковка portable runtime и исходников
-  stage_installer.py  Подготовка списка файлов установщика
-  release_version.py  Разбор версии и сверка метаданных EXE
   source-package-files.json
                       Явный состав и исключения архива исходников
 
@@ -48,15 +44,14 @@ Core/docs/
 
 Gui/                  PowerShell + WinForms, локализация и изображения интерфейса
 Installer/            Скрипт Inno Setup и графические ресурсы
-Packaging/            Общие вспомогательные скрипты версии
+Packaging/            Скрипты версии, проверки PE, упаковки и хеширования
 
-Команды пользователя остались прежними:
-  .\Build-Windows.ps1 -VerifyStreams -VerifyTiff -VerifyLayout -VerifyProfiles
+Команды сборки и упаковки:
+  .\Build-Windows.ps1
   .\Package-Windows.ps1
   .\Build-InnoSetup.ps1
 
-Тестовые Python-зависимости:
-  .\.venv\Scripts\python.exe -m pip install -r .\Core\tests\windows\requirements-tests.txt
+Тесты запускаются через CTest при сборке. Дополнительные пакеты не требуются.
 
 Рабочие файлы в build-каталоге по-прежнему находятся в windows/Release:
 это выходной путь CMake, а не оставшаяся папка исходников Core/windows.

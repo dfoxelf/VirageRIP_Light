@@ -5,7 +5,7 @@
  * raw-index order, the physical head slots with their ESC/P2 color and
  * subchannel codes and their QuadToneRIP channel abbreviations. The table
  * (tirage-heads.c) is generated at build time from the curated Gutenprint
- * XML by tools/gen_heads.py; the lookups live in tirage-heads-util.c.
+ * XML by tools/New-HeadTable.ps1; the lookups live in tirage-heads-util.c.
  *
  * Copyright 2026 Richard Boutwell. GPL-2.0-or-later.
  */

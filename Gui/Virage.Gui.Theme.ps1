@@ -80,25 +80,75 @@ namespace VirageRIP {
                     graphics.FillPolygon(fill, new Point[] { new Point(6, 48), new Point(20, 36), new Point(37, 46), new Point(53, 38), new Point(69, 45), new Point(90, 39), new Point(90, 52), new Point(6, 52) });
                     return;
                 }
-                var hues = mode == 1
-                    ? new Color[] { Color.FromArgb(32, 42, 54) }
-                    : new Color[] { Color.FromArgb(31, 39, 50), Color.FromArgb(0, 152, 187), Color.FromArgb(199, 39, 115), Color.FromArgb(230, 160, 21) };
-                if (mode == 1)
-                    graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-                int height = mode == 1 ? 14 : 9;
-                int top = mode == 1 ? 22 : 8;
-                for (int row = 0; row < hues.Length; row++) {
-                    var color = hues[row];
+                graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+                if (mode == 1) {
                     for (int col = 0; col < 7; col++) {
                         int strength = col + 1;
-                        fill.Color = Color.FromArgb(
-                            255 - (255 - color.R) * strength / 7,
-                            255 - (255 - color.G) * strength / 7,
-                            255 - (255 - color.B) * strength / 7);
-                        graphics.FillRectangle(fill, 8 + col * 12, top + row * 11, 10, height);
+                        fill.Color = Color.FromArgb(255 - 223 * strength / 7,
+                            255 - 213 * strength / 7, 255 - 201 * strength / 7);
+                        graphics.FillRectangle(fill, 8 + col * 12, 22, 10, 14);
+                    }
+                } else {
+                    // The RGB ink separation TIFF uses cyan for the paper and
+                    // keeps the red selector fixed while green records coverage.
+                    fill.Color = Color.FromArgb(127, 255, 255);
+                    graphics.FillRectangle(fill, 2, 2, 93, 55);
+                    fill.Color = Color.FromArgb(127, 78, 218);
+                    graphics.FillRectangle(fill, 6, 5, 28, 1);
+                    graphics.FillRectangle(fill, 6, 8, 18, 1);
+                    for (int row = 0; row < 8; row++) {
+                        int red = 255 - (128 >> row);
+                        for (int col = 0; col < 21; col++) {
+                            fill.Color = Color.FromArgb(red, 255 - 255 * col / 20, 255);
+                            graphics.FillRectangle(fill, 6 + col * 4, 12 + row * 5, 3, 3);
+                        }
                     }
                 }
             }
+        }
+    }
+
+    public sealed class ProfilePathField : Panel {
+        public readonly TextBox PathBox;
+        public readonly Button ClearButton;
+
+        public ProfilePathField() {
+            BorderStyle = BorderStyle.FixedSingle;
+            Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            Margin = new Padding(3);
+            TabStop = false;
+            PathBox = new TextBox { BorderStyle = BorderStyle.None, TabIndex = 0 };
+            ClearButton = new Button { Text = "\u00d7", FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false, TabIndex = 1 };
+            ClearButton.FlatAppearance.BorderSize = 0;
+            ClearButton.Click += delegate { PathBox.Clear(); };
+            Controls.Add(PathBox);
+            Controls.Add(ClearButton);
+            FitHeight();
+        }
+
+        protected override void OnFontChanged(EventArgs e) {
+            base.OnFontChanged(e);
+            FitHeight();
+        }
+
+        private void FitHeight() {
+            using (var probe = new TextBox { Font = Font }) Height = probe.PreferredHeight;
+        }
+
+        public override Size GetPreferredSize(Size proposedSize) {
+            return new Size(80, Height);
+        }
+
+        protected override void OnLayout(LayoutEventArgs e) {
+            base.OnLayout(e);
+            if (PathBox == null || ClearButton == null) return;
+            int width = ClientSize.Width, height = ClientSize.Height;
+            int clearWidth = Math.Min(width, height);
+            int inset = Math.Max(4, Font.Height / 3);
+            ClearButton.SetBounds(width - clearWidth, 0, clearWidth, height);
+            PathBox.SetBounds(inset, Math.Max(0, (height - PathBox.PreferredHeight) / 2),
+                Math.Max(0, width - clearWidth - inset - 2), PathBox.PreferredHeight);
         }
     }
 
@@ -423,6 +473,10 @@ function Apply-VirageTheme([ValidateSet('light','dark','contrast')][string]$Mode
     $base=Get-VirageThemePalette 'light'
     $script:viragePalette=$palette
     function Paint-Control($control){
+        if($control -is [Windows.Forms.RichTextBox]){
+            $control.BackColor=$palette.Field
+            return
+        }
         if($control.Name -eq 'InkLevelFill' -and $control.Tag -is [Drawing.Color]){
             $control.BackColor=$(if($Mode -eq 'contrast'){$palette.Selected}else{$control.Tag})
             return
@@ -440,8 +494,14 @@ function Apply-VirageTheme([ValidateSet('light','dark','contrast')][string]$Mode
         if($control -is [Windows.Forms.TextBoxBase] -or $control -is [Windows.Forms.ComboBox] -or $control -is [Windows.Forms.NumericUpDown]){
             $control.BackColor=$palette.Field;$control.ForeColor=$palette.FieldText
         }
+        if($control -is [VirageRIP.ProfilePathField]){$control.BackColor=$palette.Field}
         if($control -is [Windows.Forms.TabPage]){$control.UseVisualStyleBackColor=$false}
-        if($control -is [Windows.Forms.Button]){
+        if($control.Parent -is [VirageRIP.ProfilePathField] -and $control -is [Windows.Forms.Button]){
+            $control.BackColor=$palette.Field
+            $control.ForeColor=$palette.FieldText
+            $control.FlatAppearance.MouseOverBackColor=$palette.Track
+            $control.FlatAppearance.MouseDownBackColor=$palette.Track
+        }elseif($control -is [Windows.Forms.Button]){
             if($control -is [VirageRIP.ThemedButton]){$control.DarkPalette=($Mode -eq 'dark');$control.DisabledTextColor=$palette.Muted}
             $control.UseVisualStyleBackColor=($Mode -ne 'dark')
             $control.FlatStyle=$(if($Mode -eq 'dark' -or $control -eq $ui.Start){'Flat'}else{'Standard'})

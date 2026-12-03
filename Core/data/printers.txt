@@ -1,5 +1,5 @@
 # TirageRIP curated printer list — one Gutenprint escp2 driver id per line.
-# The build's XML curation (tools/curate_xml.py) keeps only these <printer>
+# The build's XML curation (tools/Curate-Xml.ps1) keeps only these <printer>
 # entries and the model/ink/media/... files they reference.
 # Lines starting with # are comments. Keep one canonical name per printer
 # (not the "-s" Series aliases).

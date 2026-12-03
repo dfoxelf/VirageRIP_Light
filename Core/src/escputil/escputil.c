@@ -171,6 +171,7 @@ const char *help_msg =
 "  -c, --clean-head          Run one head-cleaning cycle.\n"
 "  -n, --nozzle-check        Print the firmware nozzle test; load A4 paper.\n"
 "      --cancel-print       Cancel direct USB (class reset) or network (SNMP).\n"
+"                           Exit 3: network request sent, acknowledgement missing.\n"
 "  -a, --align-head          Interactive head alignment, if supported by the\n"
 "                           model profile. Requires a console and a printer.\n"
 "  -s, --status              Read printer status: USB or SNMP over the network.\n"
@@ -637,7 +638,8 @@ main(int argc, char **argv)
       if(printer_model)set_printer_model();
       if(network_host){
         char error[512]={0};
-        if(escputil_cancel_snmp(network_host,error,sizeof error)){fprintf(stderr,"%s\n",error);exit(1);}
+        escputil_cancel_result result=escputil_cancel_snmp(network_host,error,sizeof error);
+        if(result!=ESCPUTIL_CANCEL_ACCEPTED){fprintf(stderr,"%s\n",error);exit(result);}
         fputs("CANCEL network_control=accepted\n",stderr);exit(0);
       }
       memcpy(printer_cmd,abort_command,sizeof(abort_command)-1);

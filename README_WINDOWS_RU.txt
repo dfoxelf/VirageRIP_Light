@@ -1,19 +1,21 @@
 SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 SPDX-License-Identifier: GPL-3.0-only
 
-VirageRIP Light — Windows x64
+VirageRIP Light — Windows x64 и ARM64
 Обновлено: 15 ноября 2026
 
 АРХИВЫ И ЗАПУСК
-VirageRIP-Light-Setup-x64-ВЕРСИЯ.exe — установщик Inno Setup. Устанавливает для
+VirageRIP-Light-Setup-x64-ВЕРСИЯ.exe и VirageRIP-Light-Setup-arm64-ВЕРСИЯ.exe
+доступны в релизе GitHub. Выберите установщик для архитектуры своей системы.
+Установщик работает для
 текущего пользователя в %LOCALAPPDATA%\Programs\VirageRIP, добавляет пункт
 меню «Пуск» и предлагает необязательный ярлык рабочего стола. Права
-администратора не нужны. Установщик поддерживает English/Русский; язык GUI
-выбирается отдельно в приложении. Нужна Windows 10+ с поддержкой x64.
+администратора не нужны. Установщик включает языки из комплекта Inno Setup.
+Язык интерфейса выбирается отдельно в приложении.
 Удаление убирает зарегистрированные файлы и ярлыки, сохраняя настройки
 пользователя и внешние профили.
 
-VirageRIP-Light-Windows-x64-ВЕРСИЯ.zip — готовая переносимая программа. Распакуйте
+Локальная сборка также может создать переносимый ZIP. Распакуйте
 папку VirageRIP-Light и запустите VirageRIP.exe. Gui, xml и licenses должны лежать рядом
 с EXE. Для запуска не нужны Python, CUPS или Visual Studio. GUI использует
 Windows PowerShell 5.1 и WinForms, PowerShell 7 не требуется. По умолчанию
@@ -147,15 +149,10 @@ Stop RIP в GUI посылает запрос своему заданию. Но�
 EXE завершают процесс; файл может быть неполным. Ctrl+C не гарантирует вывод.
 
 СБОРКА, ПРОВЕРКИ И ZIP (из корня исходников)
-Нужны Visual Studio 2022 C++ tools, Windows SDK, CMake >=3.24, Python
-и Inno Setup >=6.3 для создания установщика по умолчанию.
-Закреплённые TIFF-пакеты требуют Python >=3.12; проверено на 3.14.7.
-  python -m venv .venv
-  .\.venv\Scripts\python.exe -m pip install -r .\Core\tests\windows\requirements-tests.txt
-  .\Build-Windows.ps1 -VerifyStreams -VerifyTiff -VerifyLayout -VerifyAliases -VerifyProfiles
-Местная .venv имеет приоритет; -PythonExecutable PATH задаёт Python явно.
-Тестовые импорты проверяются до компиляции. Генератор — Visual Studio,
-не Ninja. Исходник CMake — Core, результат — dist. Обычно сборка лежит в
+Нужны инструменты C++ Visual Studio, Windows SDK, CMake от 3.24,
+Windows PowerShell 5.1 и Inno Setup от 6.3 для установщика.
+  .\Build-Windows.ps1
+Исходник CMake находится в Core, результат — в dist. Обычно сборка лежит в
 %TEMP%\VirageRIP-build; для другой копии проекта выбирается отдельная папка
 с суффиксом пути, чужой кэш не перезаписывается. Путь выводится в консоль.
 Отчёты лежат там в Testing и папках *-results, не в ZIP программы.
@@ -186,11 +183,6 @@ ISCC.exe ищется в Inno Setup 6 или PATH;
 -Distribution PATH выбирает готовый runtime, -OutputDirectory PATH — папку
 Setup, -SkipPackage сохраняет ZIP без изменений, -SkipRuntimeUpdate использует
 runtime без обновления GUI. -CheckCompilerOnly проверяет наличие компилятора.
-Необязательный -VerifyInstaller проверяет отдельную тестовую установку,
-повторную установку, удаление, ярлыки и GUI. Временно создаются и удаляются
-ярлыки/регистрация с уникальными тестовыми именами; печати и установки
-основной копии не происходит. Отчёты и снимки файлов находятся в TEMP.
-Такой же -VerifyInstaller есть у Build-Windows.ps1.
 Для обычной установки запустите готовый Setup EXE. Драйверы, очереди,
 сертификаты, службы, PATH и ассоциации файлов установщик не меняет.
 Исходник иконки — Installer/Generate-Icon.ps1; Installer входит в source ZIP.

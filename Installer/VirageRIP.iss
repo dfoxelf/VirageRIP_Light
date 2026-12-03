@@ -18,6 +18,9 @@
 #ifndef PackageArchitecture
   #error PackageArchitecture is required
 #endif
+#ifndef LanguagesFile
+  #error Build with Build-InnoSetup.ps1 to use the compiler's bundled languages
+#endif
 #if PackageArchitecture == "arm64"
   #define InstallArchitecture "arm64"
 #elif PackageArchitecture == "x64"
@@ -54,7 +57,7 @@ WizardImageFile={#ProjectDir}\Installer\Assets\WizardImage-v2.bmp
 WizardSmallImageFile={#ProjectDir}\Installer\Assets\WizardSmallImage-v2.bmp
 WizardImageStretch=yes
 DisableWelcomePage=no
-LanguageDetectionMethod=none
+LanguageDetectionMethod=uilanguage
 ShowLanguageDialog=yes
 Compression=lzma2
 SolidCompression=yes
@@ -68,8 +71,7 @@ UsePreviousTasks=yes
 UninstallDisplayName=VirageRIP Light {#PackageVersion}
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+#include LanguagesFile
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

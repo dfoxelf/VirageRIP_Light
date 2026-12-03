@@ -63,11 +63,18 @@ Set-VirageSplashStatus $splash 'interface'
 # Layout uses native Windows controls. The GUI does not decode source images.
 $ui.Form=New-Object Windows.Forms.Form
 $iconPath=Join-Path $runtime 'VirageRIP.exe'
+$script:productVersion=''
 if(Test-Path -LiteralPath $iconPath -PathType Leaf){
     $guiIcon=[Drawing.Icon]::ExtractAssociatedIcon($iconPath)
     if($guiIcon){$ui.Form.Icon=$guiIcon}
+    $script:productVersion=[Diagnostics.FileVersionInfo]::GetVersionInfo($iconPath).ProductVersion
 }
-$ui.Form.Text='VirageRIP Light';$ui.Form.Font=$font;$ui.Form.Size=New-Object Drawing.Size(1280,880)
+if(-not $productVersion){
+    $versionOutput=(Invoke-VirageQuery $runtime 'virage-print.exe' @('--version')).Output
+    if($versionOutput -match '^VirageRIP Light\s+([^;\s]+)'){$script:productVersion=$Matches[1]}
+}
+$ui.Form.Text=(('VirageRIP Light '+$productVersion).Trim())
+$ui.Form.Font=$font;$ui.Form.Size=New-Object Drawing.Size(1280,880)
 $ui.Form.MinimumSize=New-Object Drawing.Size(1120,760);$ui.Form.StartPosition='CenterScreen';$ui.Form.AutoScaleMode='Dpi';$ui.Form.AllowDrop=$true
 $ui.Form.SizeGripStyle='Show'
 # Leave the corner of the form exposed for the native size grip.
@@ -83,7 +90,7 @@ $ui.Form.Controls.Add($root)
 $header=New-Object Windows.Forms.TableLayoutPanel
 $header.ColumnCount=5;$header.RowCount=1;$header.Dock='Fill'
 $header.Margin=New-Object Windows.Forms.Padding(0)
-foreach($column in @('AutoSize','AutoSize','Percent','AutoSize','AutoSize')){
+foreach($column in @('AutoSize','Percent','AutoSize','AutoSize','AutoSize')){
     [void]$header.ColumnStyles.Add($(if($column -eq 'Percent'){New-Object Windows.Forms.ColumnStyle('Percent',100)}else{New-Object Windows.Forms.ColumnStyle('AutoSize')}))
 }
 [void]$header.RowStyles.Add((New-Object Windows.Forms.RowStyle('Percent',100)))
@@ -93,11 +100,12 @@ $ui.Wordmark.Anchor='Left';$ui.Wordmark.Margin=New-Object Windows.Forms.Padding(
 $header.Controls.Add($ui.Wordmark,0,0)
 $subtitle=New-Label (Get-VirageText 'Потоковая печать · TIFF 8/16 бит')
 $subtitle.ForeColor=(Get-VirageThemeColor 'Muted')
+$subtitle.AutoSize=$false;$subtitle.AutoEllipsis=$true;$subtitle.Dock='Fill';$subtitle.TextAlign='MiddleLeft'
 $subtitle.Margin=New-Object Windows.Forms.Padding(18,0,0,0)
 $header.Controls.Add($subtitle,1,0)
 $languageLabel=New-Label (Get-VirageText 'Language')
 $languageLabel.Anchor='Right';$languageLabel.Margin=New-Object Windows.Forms.Padding(16,0,8,0)
-$header.Controls.Add($languageLabel,3,0)
+$header.Controls.Add($languageLabel,2,0)
 $languageCell=New-Object Windows.Forms.Panel
 $languageCell.Dock='Fill';$languageCell.Width=210
 $languageCell.MinimumSize=[Drawing.Size]::new(210,0)
@@ -114,7 +122,11 @@ $languageCell.Add_Layout({
 })
 Set-Choices $ui.Language @(Get-VirageLanguages) 'en-US'
 $languageCell.Controls.Add($ui.Language)
-$header.Controls.Add($languageCell,4,0)
+$header.Controls.Add($languageCell,3,0)
+$ui.About=New-Button (Get-VirageText 'About')
+$ui.About.Margin=[Windows.Forms.Padding]::new(12,0,0,0)
+$ui.About.Add_Click({Show-VirageAbout})
+$header.Controls.Add($ui.About,4,0)
 $root.Controls.Add($header,0,0)
 $ui.Language.Add_SelectedIndexChanged({if($state.Ready){Set-VirageLanguage (Get-Choice $ui.Language);Apply-UiLanguage;Save-UiSettings}})
 
@@ -140,6 +152,7 @@ $ui.Model=New-Combo;Set-Choices $ui.Model $models 'escp2-p600';Add-Row $section 
 $ui.Black=New-Combo
 Set-Choices $ui.Black @([pscustomobject]@{Value='Installed';Label=(Get-VirageText 'Установленный чёрный')},[pscustomobject]@{Value='Photo';Label=(Get-VirageText 'Photo Black')},[pscustomobject]@{Value='Matte';Label=(Get-VirageText 'Matte Black')}) 'Installed'
 Add-Row $section (Get-VirageText 'Чёрные чернила') $ui.Black
+$ui.BlackLabel=$section.Table.GetControlFromPosition(0,$section.Table.RowCount-1)
 foreach($pair in @(@('Media',(Get-VirageText 'Тип бумаги')),@('Resolution',(Get-VirageText 'Разрешение')),@('Slot',(Get-VirageText 'Подача бумаги')),@('Page',(Get-VirageText 'Формат листа')))){$ui[$pair[0]]=New-Combo;Add-Row $section $pair[1] $ui[$pair[0]]}
 $ui.PaperInfo=Add-Note $section ''
 $ui.CustomSize=New-Flow;$ui.CustomSize.AutoSizeMode='GrowAndShrink';$ui.WidthMm=New-Number 1 5000 105 1;$ui.HeightMm=New-Number 1 5000 148 1
@@ -176,7 +189,7 @@ $ui.OrientationChoices['portrait'].Checked=$true
 Add-Row $section (Get-VirageText 'Ориентация макета') $ui.Orientation
 $ui.Fit=New-Object Windows.Forms.CheckBox;$ui.Fit.Text=(Get-VirageText 'Вписать в печатную область и центрировать');$ui.Fit.AutoSize=$true;$ui.Fit.Checked=$true;Add-Row $section (Get-VirageText 'Масштабирование') $ui.Fit
 $ui.Rotation=New-Combo
-Set-Choices $ui.Rotation @([pscustomobject]@{Value='auto';Label=(Get-VirageText 'Автоматически: 0° или 90°')},[pscustomobject]@{Value='0';Label=(Get-VirageText 'Без поворота')},[pscustomobject]@{Value='90';Label=(Get-VirageText '90° по часовой стрелке')}) 'auto'
+Set-Choices $ui.Rotation @([pscustomobject]@{Value='auto';Label=(Get-VirageText 'Автоматически: 0° или 90°')},[pscustomobject]@{Value='0';Label=(Get-VirageText 'Без поворота')},[pscustomobject]@{Value='90';Label=(Get-VirageText '90° против часовой стрелки')}) 'auto'
 Add-Row $section (Get-VirageText 'Поворот') $ui.Rotation
 $flow=New-Flow;$ui.Dpi=New-Number 1 9600 360;$ui.Copies=New-Number 1 999 1
 foreach($item in @(@('PPI исходника',$ui.Dpi),@('Копий',$ui.Copies))){
@@ -191,8 +204,11 @@ foreach($control in @((New-LengthLabel 'Сверху (Y), мм'),$ui.TopMm,(New-
 Add-WideControl $section $ui.PositionFields
 
 $section=Add-Section $profileTab (Get-VirageText 'Профили');$ui.Curves=@();$ui.CurveBrowse=@();$ui.CurvePreview=@();$ui.CurveClear=@()
+$section.Table.ColumnStyles[0].SizeType='AutoSize'
 for($k=0;$k -lt 3;$k++){
-    $box=New-Text;$ui.Curves+=,$box;$button=New-Button (Get-VirageText 'Выбрать…');$button.Tag=$box
+    $field=New-Object VirageRIP.ProfilePathField
+    $box=$field.PathBox;$ui.Curves+=,$box
+    $button=New-Button (Get-VirageText 'Выбрать…');$button.Tag=$box
     $button.Add_Click({param($sender,$eventArgs) Browse-Profile $sender.Tag});$ui.CurveBrowse+=,$button
     $box.Add_TextChanged({Update-CurveActivity})
     $preview=New-Button (Get-VirageText 'Показать кривую');$preview.Tag=$box;$preview.Enabled=$false
@@ -200,20 +216,10 @@ for($k=0;$k -lt 3;$k++){
     $ui.CurvePreview+=,$preview
     $actions=New-Flow;$actions.WrapContents=$false;$actions.Dock='None'
     $actions.Controls.Add($preview);$actions.Controls.Add($button)
-    $field=New-Object Windows.Forms.TableLayoutPanel
-    $field.ColumnCount=2;$field.RowCount=1;$field.AutoSize=$true;$field.Dock='Fill'
-    $field.BorderStyle='FixedSingle'
-    [void]$field.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',100))
-    [void]$field.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('AutoSize'))
-    $box.BorderStyle='None';$box.Dock='None';$box.Anchor='Left,Right'
-    $clear=New-Object VirageRIP.ThemedButton
-    $clear.Text='×';$clear.Tag=$box;$clear.AutoSize=$true;$clear.AutoSizeMode='GrowAndShrink'
-    $clear.Anchor='Right';$clear.Margin=[Windows.Forms.Padding]::new(0)
+    $clear=$field.ClearButton
     $clear.AccessibleName=Get-VirageText 'Очистить'
     $toolTip.SetToolTip($clear,$clear.AccessibleName)
-    $clear.Add_Click({param($sender,$eventArgs) $sender.Tag.Clear()})
     $ui.CurveClear+=,$clear
-    $field.Controls.Add($box,0,0);$field.Controls.Add($clear,1,0)
     Add-Row $section ((Get-VirageText 'Профиль ')+($k+1)) $field $actions
 }
 [void](Add-Note $section (Get-VirageText 'Форматы .quad, .tcp, .tiragecurves. Первый профиль обязателен; остальные можно оставить пустыми.'))
@@ -589,13 +595,22 @@ if($SelfTest){
     Set-ConnectionResult $true 'Self-test'
     if((Get-VirageSystemTheme) -ne 'contrast' -and $ui.CheckConnection.BackColor -ne [Drawing.Color]::SeaGreen){throw 'Connection success must remain green'}
     $themeSettings=Get-UiSettings
+    Add-Log 'Self-test diagnostic warning' -Role Warning
+    $warningStart=$ui.Log.Text.LastIndexOf('Self-test diagnostic warning',[StringComparison]::Ordinal)
+    $selectedTab=$ui.Tabs.SelectedTab
     foreach($mode in @('dark','light','contrast','dark')){
         Apply-VirageTheme $mode
+        $ui.Tabs.SelectedTab=$ui.LogTab.Page
+        $ui.Tabs.SelectedTab=$layoutTab.Page
+        Apply-VirageTheme $mode
+        $ui.Log.Select($warningStart,1)
         $palette=Get-VirageThemePalette $mode
+        if($ui.Log.SelectionColor.ToArgb() -ne $palette.Warning.ToArgb()){throw ('Theme refresh erased the diagnostic warning color: '+$mode)}
         if($ui.Command.BackColor.ToArgb() -ne $palette.Field.ToArgb()){throw ('Command field theme failed: '+$mode)}
         if($ui.Model.ForeColor.ToArgb() -ne $palette.FieldText.ToArgb()){throw ('Combo foreground theme failed: '+$mode)}
         if($mode -ne 'contrast' -and $ui.CheckConnection.BackColor -ne [Drawing.Color]::SeaGreen){throw 'Theme change erased connection-success green'}
     }
+    $ui.Tabs.SelectedTab=$selectedTab
     Update-VirageSystemTheme -Force
     $afterTheme=Get-UiSettings
     foreach($key in @('Driver','Black','Resolution','Media','Slot','Page','Rotation','Orientation','RasterDepth')){
@@ -812,15 +827,15 @@ if($SelfTest){
         $beforeX=[double]$state.Preview.Pose.left_pt;$beforeY=[double]$state.Preview.Pose.top_pt;$zoom=$state.Preview.Zoom
         Move-PreviewDrag (New-Object Drawing.Point(($point.X+17),($point.Y+11)))
         $dragX=[double]$state.Preview.Pose.left_pt;$dragY=[double]$state.Preview.Pose.top_pt
-        if([math]::Abs($dragX-($beforeX-11/$zoom)) -gt 0.01 -or [math]::Abs($dragY-($beforeY+17/$zoom)) -gt 0.01){throw ('Landscape drag axes: before='+$beforeX+','+$beforeY+' after='+$dragX+','+$dragY+' zoom='+$zoom+' turned='+$state.Preview.ViewTurned)}
+        if([math]::Abs($dragX-($beforeX+11/$zoom)) -gt 0.01 -or [math]::Abs($dragY-($beforeY-17/$zoom)) -gt 0.01){throw ('Landscape drag axes: before='+$beforeX+','+$beforeY+' after='+$dragX+','+$dragY+' zoom='+$zoom+' turned='+$state.Preview.ViewTurned)}
         End-PreviewDrag;Wait-PreviewConfirmation
         if([math]::Abs($state.Preview.Pose.left_pt-$dragX) -gt 0.01 -or [math]::Abs($state.Preview.Pose.top_pt-$dragY) -gt 0.01){throw 'Landscape native confirmation snapped back'}
         $landscapeDragRoundTrip=$true
         if($state.Capabilities.ViewOriginSupported){
             $ui.Position.Checked=$false;Wait-PreviewConfirmation
             $pose=$state.Preview.Pose
-            if([math]::Abs($pose.left_pt+$pose.width_pt-$pose.bounds[2]) -gt 0.0001 -or
-               [math]::Abs($pose.top_pt-$pose.bounds[1]) -gt 0.0001){
+            if([math]::Abs($pose.left_pt-$pose.bounds[0]) -gt 0.0001 -or
+               [math]::Abs($pose.top_pt+$pose.height_pt-$pose.bounds[3]) -gt 0.0001){
                 throw 'Landscape automatic placement must start at the displayed printable top-left'
             }
             $ui.Position.Checked=$true;Wait-PreviewConfirmation
@@ -842,7 +857,7 @@ if($SelfTest){
         $left=$state.Preview.Pose.left_pt;$top=$state.Preview.Pose.top_pt
         Move-PreviewFromKey (New-Object Windows.Forms.KeyEventArgs([Windows.Forms.Keys]::Down))
         Wait-PreviewConfirmation
-        if([math]::Abs(($left-$state.Preview.Pose.left_pt)*25.4/72-0.1) -gt 0.001 -or [math]::Abs($top-$state.Preview.Pose.top_pt) -gt 0.001){
+        if([math]::Abs(($state.Preview.Pose.left_pt-$left)*25.4/72-0.1) -gt 0.001 -or [math]::Abs($top-$state.Preview.Pose.top_pt) -gt 0.001){
             throw 'Landscape Down key must move down on the displayed sheet'
         }
         $ui.OrientationChoices['portrait'].Checked=$true;Wait-PreviewConfirmation
@@ -976,6 +991,10 @@ if($SelfTest){
     $ui.Tabs.SelectedTab=$layoutTab.Page;[Windows.Forms.Application]::DoEvents();$ui.PreviewCanvas.Refresh()
     $portraitBitmap=Get-OrientedThumbnail
     if($portraitBitmap.GetPixel(0,0).ToArgb() -ne [Drawing.Color]::Red.ToArgb() -or $portraitBitmap.GetPixel(63,95).ToArgb() -ne [Drawing.Color]::Yellow.ToArgb()){throw 'Portrait thumbnail must preserve native orientation without an extra 180-degree turn'}
+    $state.Preview.Pose.rotation=90
+    $turnedBitmap=Get-OrientedThumbnail
+    if($turnedBitmap.GetPixel(0,0).ToArgb() -ne [Drawing.Color]::Lime.ToArgb() -or $turnedBitmap.GetPixel(95,63).ToArgb() -ne [Drawing.Color]::Blue.ToArgb()){throw 'Turned thumbnail must use the same leading source edge as native rotation'}
+    $state.Preview.Pose.rotation=0
     if(-not(Get-PreviewPageTurn 420 297) -or (Get-PreviewPageTurn 297 420)){throw 'Portrait orientation must account for physical page aspect'}
     if([math]::Abs($state.Preview.FeedMarkerTip.Y-($state.Preview.PageRect.Top-1)) -gt 0.01){throw 'Leading-edge marker must stay at the top edge in portrait view'}
     $state.Preview.RenderFlip=$true

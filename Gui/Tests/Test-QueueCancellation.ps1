@@ -10,9 +10,11 @@ foreach($pair in @(@(0,'Active'),@(0x210,'Active'),@(0x1000,'Active'),@(0x80,'Fi
 }
 Assert ([Virage.QueueControl]::Classify(17,'another document',0,17,'owned title').State -eq 'Foreign') 'Reused job ID was accepted'
 Assert ([Virage.QueueControl]::Classify(18,'owned title',0,17,'owned title').State -eq 'Foreign') 'Wrong job ID was accepted'
-function Add-Log($Text){$script:log+=$Text}
+function Add-Log($Text,$Role){if($Text){$script:log+=$Text;$script:logRoles+=$Role}}
 function Get-VirageText($Text){return $Text}
+function Set-VirageStatus($Text,$Role){$script:statusRole=$Role;if($ui.Status){$ui.Status.Text=$Text}}
 $script:log=@()
+$script:logRoles=@()
 $ui=@{Stop=[pscustomobject]@{Enabled=$false}}
 function New-State {
     $script:state=@{Busy=$false;Cancelled=$false;DeviceTask=$null;QueueJobs=(New-Object Collections.ArrayList);QueueSubmission=$null;QueueCancelPending=$false;Process=$null}
@@ -90,4 +92,57 @@ $state.Busy=$false;Update-CancelAvailability
 Assert ($ui.Stop.Enabled -and $state.DirectJob.Usb -ceq 'retry identity') 'Failed direct cancellation cannot be retried'
 $state.DeviceTask=@{Active=$true};Update-CancelAvailability
 Assert (-not $ui.Stop.Enabled) 'Device status task allowed overlapping cancellation'
+function Update-Summary {}
+foreach($transport in @('USB','TCP')){
+    New-State
+    $state.Busy=$true
+    $state.LastSettings=@{Transport=$transport;Driver='escp2-p600';Usb='saved USB identity';Host='192.0.2.5'}
+    $state.Process=[pscustomobject]@{HasExited=$true;ExitCode=1}
+    $state.Process | Add-Member ScriptMethod Dispose {}
+    $state.Streams=@()
+    $state.DirectBytes=4096
+    $state.Started=[datetime]::Now
+    $ui.Start=[pscustomobject]@{Enabled=$false}
+    $ui.Status=[pscustomobject]@{Text=''}
+    $ui.Progress=[pscustomobject]@{Style='Marquee';Value=0}
+    $script:directCall=$null
+    Stop-GuiJob
+    Assert ($state.Cancelled -and -not $ui.Stop.Enabled) ('Cancellation lost after '+$transport+' process exit')
+    Pump-GuiJob
+    Assert ($directCall.Arguments -contains '--cancel-print') ('No cancellation sent after '+$transport+' output was collected')
+    Assert ($statusRole -eq 'Warning') ('Sender exit was reported as printer cancellation failure for '+$transport)
+    $state.Busy=$false
+    & $directCall.Completed
+    Assert ($statusRole -eq 'Success') ('Printer acknowledgement did not update the status for '+$transport)
+}
 'Direct cancellation after transfer: saved USB/TCP destination, acknowledgement, failure retry and concurrency passed.'
+
+. (Join-Path (Split-Path $FormsPath -Parent) 'Virage.Gui.Tools.ps1')
+function Set-ToolsBusy([bool]$Busy){Update-CancelAvailability}
+function Show-Problem($Text){$script:problem=$Text}
+
+foreach($case in @(@{Code=3;Direct=$true;Warning=$true},@{Code=1;Direct=$true;Warning=$false},@{Code=3;Direct=$false;Warning=$false})){
+    New-State
+    $script:problem=$null;$script:log=@();$script:logRoles=@()
+    $state.Busy=$true
+    if($case.Direct){
+        $state.DirectCancelStarted=[datetime]::UtcNow
+        $state.DirectJob=@{Transport='TCP';Host='192.0.2.5'}
+    }
+    $detail='Network cancellation test diagnostic'
+    $state.AuxProcess=[pscustomobject]@{HasExited=$true;ExitCode=$case.Code}
+    $state.AuxProcess | Add-Member ScriptMethod Dispose {}
+    $state.AuxOut=[Threading.Tasks.Task]::FromResult('')
+    $state.AuxErr=[Threading.Tasks.Task]::FromResult($detail)
+    $state.AuxCompleted={throw 'Cancellation without acknowledgement must not run the success callback'}
+    Pump-ToolProcess
+    Assert (-not $state.Busy -and !$state.AuxProcess) 'Finished tool remained busy'
+    if($case.Warning){
+        Assert (!$problem -and $statusRole -eq 'Warning' -and $ui.Status.Text -eq $detail) 'Missing acknowledgement was reported as an error'
+        Assert ($log.Count -eq 1 -and $log[0] -eq $detail -and $logRoles[0] -eq 'Warning') 'Missing acknowledgement was not logged once as a warning'
+    }else{
+        Assert ($problem -like "*exit code: $($case.Code)*") 'A tool failure was suppressed'
+    }
+    if($case.Direct){Assert $ui.Stop.Enabled 'An unsuccessful or unconfirmed direct request must be available to retry'}
+}
+'Network cancellation diagnostics: warning without acknowledgement, real errors and manual retry passed.'

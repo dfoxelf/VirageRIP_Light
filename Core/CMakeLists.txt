@@ -36,23 +36,24 @@ set(TIRAGE_XML_DIR "${CMAKE_BINARY_DIR}/xml" CACHE PATH
 
 # --------------------------------------------------------------------------
 # Curated XML data: only the printers in data/printers.txt and the files
-# they reference (tools/curate_xml.py). The committed manifest is the review
+# they reference (tools/Curate-Xml.ps1). The committed manifest is the review
 # artifact; the curated_manifest test fails when it drifts.
 # --------------------------------------------------------------------------
 file(GLOB_RECURSE TIRAGE_XML_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/src/xml/*.xml ${CMAKE_CURRENT_SOURCE_DIR}/src/xml-tirage/*.xml)
 set(TIRAGE_XML_STAMP ${CMAKE_BINARY_DIR}/xml.stamp)
+find_program(TIRAGE_POWERSHELL NAMES pwsh REQUIRED)
 add_custom_command(
   OUTPUT ${TIRAGE_XML_STAMP} ${CMAKE_BINARY_DIR}/xml-manifest.txt ${CMAKE_BINARY_DIR}/xml-report.txt
-  COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/curate_xml.py
-          --src ${CMAKE_CURRENT_SOURCE_DIR}/src/xml
-          --printers ${CMAKE_CURRENT_SOURCE_DIR}/data/printers.txt
-          --out ${CMAKE_BINARY_DIR}/xml
-          --extra ${CMAKE_CURRENT_SOURCE_DIR}/src/xml-tirage
-          --manifest ${CMAKE_BINARY_DIR}/xml-manifest.txt
-          --report ${CMAKE_BINARY_DIR}/xml-report.txt
+  COMMAND "${TIRAGE_POWERSHELL}" -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tools/Curate-Xml.ps1
+          -Source ${CMAKE_CURRENT_SOURCE_DIR}/src/xml
+          -Printers ${CMAKE_CURRENT_SOURCE_DIR}/data/printers.txt
+          -Output ${CMAKE_BINARY_DIR}/xml
+          -Overlay ${CMAKE_CURRENT_SOURCE_DIR}/src/xml-tirage
+          -Manifest ${CMAKE_BINARY_DIR}/xml-manifest.txt
+          -Report ${CMAKE_BINARY_DIR}/xml-report.txt
   COMMAND ${CMAKE_COMMAND} -E touch ${TIRAGE_XML_STAMP}
-  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/curate_xml.py
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/Curate-Xml.ps1
           ${CMAKE_CURRENT_SOURCE_DIR}/data/printers.txt
           ${TIRAGE_XML_SOURCES}
   COMMENT "Curating Gutenprint XML data for the printers in data/printers.txt"
@@ -106,15 +107,15 @@ set(TIRAGE_HEADS_JSON ${CMAKE_BINARY_DIR}/generated/tirage-heads.json)
 add_custom_command(
   OUTPUT ${TIRAGE_HEADS_C} ${TIRAGE_HEADS_JSON}
   COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/generated
-  COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_heads.py
-          --xml ${CMAKE_BINARY_DIR}/xml
-          --abbrev ${CMAKE_CURRENT_SOURCE_DIR}/tools/qtr-abbrev.json
-          --c-out ${TIRAGE_HEADS_C} --json-out ${TIRAGE_HEADS_JSON}
+  COMMAND "${TIRAGE_POWERSHELL}" -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tools/New-HeadTable.ps1
+          -Xml ${CMAKE_BINARY_DIR}/xml
+          -Abbreviations ${CMAKE_CURRENT_SOURCE_DIR}/tools/qtr-abbrev.json
+          -COutput ${TIRAGE_HEADS_C} -JsonOutput ${TIRAGE_HEADS_JSON}
   # File-level dependencies re-run the generator whenever the curated XML
-  # would change; the ordering after curate_xml.py comes from the target
+  # would change; ordering after XML curation comes from the target
   # dependency below. (Listing xml.stamp here would attach the curate command
   # to this target too, which Xcode's build system rejects.)
-  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_heads.py
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/New-HeadTable.ps1
           ${CMAKE_CURRENT_SOURCE_DIR}/tools/qtr-abbrev.json
           ${CMAKE_CURRENT_SOURCE_DIR}/data/printers.txt
           ${TIRAGE_XML_SOURCES}

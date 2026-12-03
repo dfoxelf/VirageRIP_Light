@@ -319,8 +319,10 @@ function Pump-ToolProcess {
     }
     if(-not $state.AuxProcess -or -not $state.AuxProcess.HasExited -or -not $state.AuxOut.IsCompleted -or -not $state.AuxErr.IsCompleted){return}
     $p=$state.AuxProcess;$code=$p.ExitCode;$done=$state.AuxCompleted
+    # escputil returns 3 when it sent network cancellation without an acknowledgement.
+    $cancelUnconfirmed=$code -eq 3 -and $state.DirectCancelStarted -and $state.DirectJob.Transport -eq 'TCP'
     $stdout='';$stderr='';$logPath=$state.AuxLogPath;$state.AuxLogPath=$null
-    try{$stdout=$state.AuxOut.GetAwaiter().GetResult();$stderr=$state.AuxErr.GetAwaiter().GetResult();Add-Log $stdout;Add-Log $stderr}
+    try{$stdout=$state.AuxOut.GetAwaiter().GetResult();$stderr=$state.AuxErr.GetAwaiter().GetResult();Add-Log $stdout;if(-not $cancelUnconfirmed){Add-Log $stderr}}
     catch{$stderr=$_.Exception.GetBaseException().Message;Add-Log $stderr}
     finally{$p.Dispose();$state.AuxProcess=$null;$state.AuxCompleted=$null;$state.DirectCancelStarted=$null;$state.Busy=$false;Set-ToolsBusy $false}
     if($logPath){
@@ -332,6 +334,10 @@ function Pump-ToolProcess {
         $state.PendingTarget=$null;$state.TestPageSettings=$null;$ui.Form.Close();return
     }
     if($code -eq 0){if($done){try{& $done $stdout}catch{Show-Problem $_.Exception.Message}}}
+    elseif($cancelUnconfirmed){
+        Set-VirageStatus $stderr.Trim() -Role Warning
+        Add-Log $stderr.Trim() -Role Warning
+    }
     else{
         if($state.PendingTarget -and (Test-Path -LiteralPath $state.PendingTarget.Partial)){Remove-Item -LiteralPath $state.PendingTarget.Partial}
         if($state.TestPageSettings -and (Test-Path -LiteralPath $state.TestPageSettings.Input)){Remove-Item -LiteralPath $state.TestPageSettings.Input}

@@ -1,17 +1,24 @@
-﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
-param([string]$PythonExecutable='',[string]$Distribution='',[string]$Version='')
+param([string]$Distribution='',[string]$Version='')
 $ErrorActionPreference='Stop'
-. (Join-Path $PSScriptRoot 'Packaging/Version.ps1')
-if($Version){$Version=Get-VirageBuildVersion -ProjectDirectory $PSScriptRoot -Version $Version}
-if(-not $Distribution){$Distribution=Join-Path $PSScriptRoot 'dist'}
-if(-not $PythonExecutable){
-    $candidate=Join-Path $PSScriptRoot '.venv/Scripts/python.exe'
-    if(Test-Path -LiteralPath $candidate -PathType Leaf){$PythonExecutable=$candidate}
-    else{$PythonExecutable=(Get-Command python.exe -ErrorAction Stop).Source}
+. (Join-Path $PSScriptRoot 'Packaging/WindowsPayload.ps1')
+if(!$Distribution){$Distribution=Join-Path $PSScriptRoot 'dist'}
+$Distribution=(Resolve-Path -LiteralPath $Distribution).ProviderPath
+$info=Get-ViragePackageInfo $Distribution $Version
+$runtimePaths=Get-VirageRuntimeFiles $Distribution $info
+$sources=Get-VirageSourceFiles $PSScriptRoot
+$runtimeHashes=Get-VirageChecksums $Distribution $runtimePaths
+$sourceHashes=Get-VirageChecksums $PSScriptRoot $sources
+$out=Join-Path $PSScriptRoot 'packages'
+[void][IO.Directory]::CreateDirectory($out)
+$runtimeZip=Join-Path $out "VirageRIP-Light-Windows-$($info.Architecture)-$($info.Version).zip"
+$sourceZip=Join-Path $out "VirageRIP-Light-source-$($info.Version).zip"
+$runtimeHash=New-VirageZip $Distribution 'VirageRIP-Light' $runtimeZip $runtimeHashes $info 'runtime'
+$sourceHash=New-VirageZip $PSScriptRoot 'VirageRIP-Light-source' $sourceZip $sourceHashes $info 'source'
+[IO.File]::WriteAllText((Join-Path $Distribution 'SHA256SUMS.txt'),(Format-VirageChecksums $runtimeHashes),[Text.UTF8Encoding]::new($false))
+[pscustomobject]@{
+    Zip=$runtimeZip;SHA256=$runtimeHash;RuntimeFiles=$runtimeHashes.Count
+    SourceZip=$sourceZip;SourceSHA256=$sourceHash;SourceFiles=$sourceHashes.Count
 }
-$arguments=@('--project',$PSScriptRoot,'--dist',$Distribution,'--out',(Join-Path $PSScriptRoot 'packages'))
-if($Version){$arguments+=@('--version',$Version)}
-& $PythonExecutable -X utf8 (Join-Path $PSScriptRoot 'Core/packaging/windows/package_windows.py') @arguments
-if($LASTEXITCODE){throw 'Windows ZIP packaging failed'}

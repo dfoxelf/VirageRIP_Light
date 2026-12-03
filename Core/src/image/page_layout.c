@@ -84,8 +84,8 @@ int tirage_clip_placement(tirage_placement *p,int width,int height,int flip_x,in
   crop[0]=0;crop[1]=0;crop[2]=width;crop[3]=height;
   return 0;
  }
- crop[0]=turned?y0:x0;
- crop[1]=turned?height-x1:y0;
+ crop[0]=turned?width-y1:x0;
+ crop[1]=turned?x0:y0;
  crop[2]=turned?y1-y0:x1-x0;
  crop[3]=turned?x1-x0:y1-y0;
  if(flip_x)crop[0]=width-crop[0]-crop[2];
@@ -110,7 +110,7 @@ static int rotated_row(void *context,int row,unsigned char *out,size_t bytes) {
  if(row<rot->band_start||row>=rot->band_start+rot->band_count) {
   int start=(row/rot->band_rows)*rot->band_rows;
   int count=rot->output.height-start;if(count>rot->band_rows)count=rot->band_rows;
-  /* A clockwise output row is an input column, read bottom to top.
+  /* A counterclockwise output row is an input column, read top to bottom.
    * Gather a bounded band in one sequential pass through the input.
    * No whole-page RAM allocation or intermediate page file is created.
    * Compressed scanline inputs are reread for each band; tiled readers
@@ -119,10 +119,10 @@ static int rotated_row(void *context,int row,unsigned char *out,size_t bytes) {
    if(rot->input.get_row(rot->input.ctx,y,rot->source_row,rot->input_bytes)) {
     rot->failed=1;return -1;
    }
-   const unsigned char *src=rot->source_row+(size_t)start*rot->pixel_bytes;
-   size_t offset=(size_t)(rot->mirror_y?y:rot->input.height-1-y)*rot->pixel_bytes;
+   size_t offset=(size_t)(rot->mirror_y?rot->input.height-1-y:y)*rot->pixel_bytes;
    for(int x=0;x<count;x++)
-    memcpy(rot->band+(size_t)x*rot->output_bytes+offset,src+(size_t)x*rot->pixel_bytes,rot->pixel_bytes);
+    memcpy(rot->band+(size_t)x*rot->output_bytes+offset,
+           rot->source_row+(size_t)(rot->input.width-1-start-x)*rot->pixel_bytes,rot->pixel_bytes);
   }
   rot->band_start=start;rot->band_count=count;
  }
@@ -146,7 +146,7 @@ static int reversed_row(void *context,int row,unsigned char *out,size_t bytes) {
  memcpy(out,rot->band+(size_t)(row-rot->band_start)*bytes,bytes);return 0;
 }
 
-tirage_rotation *tirage_rotation_create(const tirage_source_t *src,int clockwise,int mirror_y,
+tirage_rotation *tirage_rotation_create(const tirage_source_t *src,int quarter_turn,int mirror_y,
                                          char *error,size_t error_size) {
  const char *reason="Invalid source for rotation";
  if(!src||src->width<=0||src->height<=0||!src->get_row)goto fail;
@@ -154,8 +154,8 @@ tirage_rotation *tirage_rotation_create(const tirage_source_t *src,int clockwise
  if(!input_bytes||input_bytes%(size_t)src->width)goto fail;
  size_t pixel_bytes=input_bytes/(size_t)src->width;
  reason="Rotation/mirroring row exceeds the 8 MiB working-row limit";
- int output_height=clockwise?src->width:src->height;
- int output_width=clockwise?src->height:src->width;
+ int output_height=quarter_turn?src->width:src->height;
+ int output_width=quarter_turn?src->height:src->width;
  if(input_bytes>ROW_LIMIT||pixel_bytes>ROW_LIMIT/(size_t)output_width)goto fail;
  size_t output_bytes=(size_t)output_width*pixel_bytes;
  size_t band_rows=BAND_LIMIT/output_bytes;
@@ -169,11 +169,11 @@ tirage_rotation *tirage_rotation_create(const tirage_source_t *src,int clockwise
  rot->mirror_y=mirror_y;
  rot->input_bytes=input_bytes;rot->output_bytes=output_bytes;rot->pixel_bytes=pixel_bytes;
  rot->band_rows=(int)band_rows;rot->band_start=-1;
- rot->allocated=band_rows*output_bytes+(clockwise?input_bytes:0);
- if(clockwise)rot->source_row=malloc(input_bytes);
+ rot->allocated=band_rows*output_bytes+(quarter_turn?input_bytes:0);
+ if(quarter_turn)rot->source_row=malloc(input_bytes);
  rot->band=malloc(band_rows*output_bytes);
- if((clockwise&&!rot->source_row)||!rot->band){tirage_rotation_free(rot);goto fail;}
- rot->output.ctx=rot;rot->output.get_row=clockwise?rotated_row:reversed_row;return rot;
+ if((quarter_turn&&!rot->source_row)||!rot->band){tirage_rotation_free(rot);goto fail;}
+ rot->output.ctx=rot;rot->output.get_row=quarter_turn?rotated_row:reversed_row;return rot;
 fail:
  snprintf(error,error_size,"%s",reason);return NULL;
 }

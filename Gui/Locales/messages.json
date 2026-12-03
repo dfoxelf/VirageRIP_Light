@@ -5,6 +5,16 @@
   "license": "GPL-3.0-only",
   "messages": [
     {
+      "id": "About.Title",
+      "source": "О программе",
+      "english": "About"
+    },
+    {
+      "id": "About.Version",
+      "source": "Версия {0}",
+      "english": "Version {0}"
+    },
+    {
       "id": "Status.LoadingModel",
       "source": "Загрузка параметров модели {0}…",
       "english": "Loading settings for {0}…"
@@ -291,8 +301,8 @@
     },
     {
       "id": "Message.8ecef2a98368f3c5",
-      "source": "90° по часовой стрелке",
-      "english": "90° clockwise"
+      "source": "90° против часовой стрелки",
+      "english": "90° counterclockwise"
     },
     {
       "id": "Message.fe1e22b4170dca90",
@@ -1316,8 +1326,8 @@
     },
     {
       "id": "Message.4fee8337a366b513",
-      "source": "Установленный движок не поддерживает предпросмотр. Пересоберите RIP: .\\Build-Windows.ps1 -VerifyTiff, затем перезапустите GUI.",
-      "english": "The installed engine does not support previews. Rebuild with .\\Build-Windows.ps1 -VerifyTiff, then restart the GUI."
+      "source": "Установленный движок не поддерживает предпросмотр. Пересоберите RIP: .\\Build-Windows.ps1, затем перезапустите GUI.",
+      "english": "The installed engine does not support previews. Rebuild with .\\Build-Windows.ps1, then restart the GUI."
     },
     {
       "id": "Message.451e6f4aee3db94f",

@@ -179,7 +179,7 @@ usage(void)
         "  --mirror-axis horizontal|vertical  mirror the print in feed coordinates after rotation\n"
 	"  --crop-pixels X,Y,W,H crop original source before rotation; streaming, no image rewrite\n"
         "  --fit-page            fit to printable area, preserve aspect, center and auto-rotate\n"
-	"  --rotate auto|0|90    override rotation (90 clockwise; auto requires --fit-page)\n"
+	"  --rotate auto|0|90    override rotation (90 counterclockwise; auto requires --fit-page)\n"
 	"  --preview FILE.bmp --preview-max N  bounded source thumbnail, no print destination\n"
         "  --layout-info         JSON page/image placement, no print destination\n"
         "  --raster-depth auto|8|16  input raster precision; conversion uses one row\n"
@@ -190,7 +190,7 @@ usage(void)
 	"                        (integer replication, or 360/720/1440 -> 2400 via 6:5 Lanczos)\n"
 	"  --left PT --top PT    image position (default: imageable area corner)\n"
         "  --clip-to-printable   signed offsets, print only the part inside printable bounds\n"
-        "  --view-coordinates   left/top in the counterclockwise-turned sheet view (default: printable top-left)\n"
+        "  --view-coordinates   left/top in the clockwise-turned sheet view (default: printable top-left)\n"
 	"  --ripCurve1 FILE --ripCurve2 FILE --ripCurve3 FILE (use - for unused)\n"
         "  --ripBlend1H/1M/1S N  likewise 2H/2M/2S and 3H/3M/3S; each region totals 100\n"
         "  --profile-dir DIR     resolve profile names in this folder\n"
@@ -624,11 +624,11 @@ main(int argc, char **argv)
             if(cs)tirage_curveset_free(cs);tirage_job_destroy(job);return 1;
           }
           if(view_coordinates) {
-            double page_width, page_height;
-            tirage_job_get_page_size(job,&page_width,&page_height);
-            placement.top=left_set?x:t;
-            placement.left=(top_set?page_width-y:r)-placement.width;
-            if(!isfinite(placement.left)) {
+            double page_height;
+            tirage_job_get_page_size(job,NULL,&page_height);
+            placement.left=top_set?y:l;
+            placement.top=(left_set?page_height-x:b)-placement.height;
+            if(!isfinite(placement.top)) {
               fputs("virage-print: view position is out of range\n",stderr);
               image_close(&img);if(cs)tirage_curveset_free(cs);tirage_job_destroy(job);return 1;
             }

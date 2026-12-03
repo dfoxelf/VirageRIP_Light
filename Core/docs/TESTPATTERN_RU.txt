@@ -454,8 +454,8 @@ TIFF; существующий файл в этих случаях не пере
 перемещает его на выбранное имя после успеха.
 
 Если меняете язык, редактируйте .l/.y, затем регенерируйте C/H:
-  python Core/tools/regenerate_testpattern.py --bison PATH_TO_BISON --flex PATH_TO_FLEX
-  python Core/tools/regenerate_testpattern.py --bison PATH_TO_BISON --flex PATH_TO_FLEX --check
+  ./Core/tools/Regenerate-Testpattern.ps1 -Bison PATH_TO_BISON -Flex PATH_TO_FLEX
+  ./Core/tools/Regenerate-Testpattern.ps1 -Bison PATH_TO_BISON -Flex PATH_TO_FLEX -Check
 Для Windows подходит WinFlexBison (проверено Bison 3.8.2/Flex 2.6.4).
 У исходной грамматики есть один известный shift/reduce-конфликт из-за message
 в двух разделах; добавленные target-правила не увеличивают его число.

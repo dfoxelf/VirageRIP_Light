@@ -5,27 +5,34 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../dependencies" "${CMAKE_CURRENT_BINARY_DIR}/dependencies")
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_program(VIRAGE_POWERSHELL NAMES powershell.exe REQUIRED)
+set(VIRAGE_PS "${VIRAGE_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass -File)
 set(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 set(DATA "${CMAKE_BINARY_DIR}/xml")
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated")
 # Default source version; Build-Windows.ps1 always forwards its resolved version.
 file(STRINGS "${ROOT}/../VERSION" VIRAGERIP_DEFAULT_VERSION LIMIT_COUNT 1)
 set(VIRAGERIP_VERSION "${VIRAGERIP_DEFAULT_VERSION}" CACHE STRING "VirageRIP release version")
-execute_process(COMMAND "${Python3_EXECUTABLE}" "${ROOT}/packaging/windows/release_version.py"
- --version "${VIRAGERIP_VERSION}" OUTPUT_VARIABLE VIRAGERIP_VERSION_JSON COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${VIRAGE_PS} "${ROOT}/../Packaging/Version.ps1"
+ -EmitVersion "${VIRAGERIP_VERSION}" OUTPUT_VARIABLE VIRAGERIP_NUMERIC_VERSION
+ OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 configure_file("${ROOT}/cmake/virage_version.h.in"
  "${CMAKE_BINARY_DIR}/generated/virage_version.h" @ONLY)
 
-execute_process(COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/curate_xml.py"
- --src "${ROOT}/src/xml" --printers "${ROOT}/data/printers.txt"
- --out "${DATA}" --extra "${ROOT}/src/xml-tirage"
- --manifest "${CMAKE_BINARY_DIR}/xml-manifest.txt" --report "${CMAKE_BINARY_DIR}/xml-report.txt"
+file(GLOB_RECURSE VIRAGE_CATALOG_SOURCES CONFIGURE_DEPENDS
+ "${ROOT}/src/xml/*.xml" "${ROOT}/src/xml-tirage/*.xml")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VIRAGE_CATALOG_SOURCES}
+ "${ROOT}/../VERSION" "${ROOT}/../Packaging/Version.ps1" "${ROOT}/data/printers.txt"
+ "${ROOT}/tools/Curate-Xml.ps1" "${ROOT}/tools/New-HeadTable.ps1" "${ROOT}/tools/qtr-abbrev.json")
+execute_process(COMMAND ${VIRAGE_PS} "${ROOT}/tools/Curate-Xml.ps1"
+ -Source "${ROOT}/src/xml" -Printers "${ROOT}/data/printers.txt"
+ -Output "${DATA}" -Overlay "${ROOT}/src/xml-tirage"
+ -Manifest "${CMAKE_BINARY_DIR}/xml-manifest.txt" -Report "${CMAKE_BINARY_DIR}/xml-report.txt"
  COMMAND_ERROR_IS_FATAL ANY)
-execute_process(COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tools/gen_heads.py"
- --xml "${DATA}" --abbrev "${ROOT}/tools/qtr-abbrev.json"
- --c-out "${CMAKE_BINARY_DIR}/generated/heads.c"
- --json-out "${CMAKE_BINARY_DIR}/generated/heads.json" COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${VIRAGE_PS} "${ROOT}/tools/New-HeadTable.ps1"
+ -Xml "${DATA}" -Abbreviations "${ROOT}/tools/qtr-abbrev.json"
+ -COutput "${CMAKE_BINARY_DIR}/generated/heads.c"
+ -JsonOutput "${CMAKE_BINARY_DIR}/generated/heads.json" COMMAND_ERROR_IS_FATAL ANY)
 add_compile_definitions(HAVE_CONFIG_H=1 _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS
  _USE_MATH_DEFINES WIN32_LEAN_AND_MEAN NOMINMAX TIRAGE_PPD_VERSION="0.1.0")
 add_compile_options(/W3 /we4013 /utf-8 /FI"${ROOT}/src/windows/compat/windows_compat.h")
@@ -220,30 +227,15 @@ target_include_directories(tirage-print PRIVATE "${CMAKE_BINARY_DIR}/generated")
 # MSBuild excludes headers below TEMP from dependency tracking. Changing the
 # compiler command also invalidates existing objects when the release changes.
 target_compile_definitions(tirage-print PRIVATE VIRAGERIP_VERSION="${VIRAGERIP_VERSION}")
-add_test(NAME release-version COMMAND "${Python3_EXECUTABLE}" "${ROOT}/tests/windows/test_release_version.py")
-
 add_executable(test-escputil-d4 "${ROOT}/tests/windows/test_escputil_d4.c")
 target_include_directories(test-escputil-d4 PRIVATE "${ROOT}/src/escputil")
 add_test(NAME escputil-d4 COMMAND test-escputil-d4)
-
-add_test(NAME escputil-cli COMMAND "${Python3_EXECUTABLE}"
- "${ROOT}/tests/windows/escputil_check.py"
- --runtime "$<TARGET_FILE_DIR:escputil>" --data "${DATA}")
-
-add_test(NAME escputil-snmp COMMAND "${Python3_EXECUTABLE}"
- "${ROOT}/tests/windows/escputil_snmp_check.py"
- --runtime "$<TARGET_FILE_DIR:escputil>" --data "${DATA}")
-set_tests_properties(escputil-snmp PROPERTIES SKIP_RETURN_CODE 77)
-
-add_test(NAME testpattern-scenarios COMMAND "${Python3_EXECUTABLE}"
- -X utf8 "${ROOT}/tests/windows/testpattern_check.py" --build "${CMAKE_BINARY_DIR}")
 
 install(FILES "${ROOT}/docs/TESTPATTERN_RU.txt" DESTINATION .)
 install(DIRECTORY "${ROOT}/src/testpattern/samples/" DESTINATION patterns FILES_MATCHING PATTERN "*.tp")
 
 # Native GUI launcher: no console allocation and no additional runtime libraries.
 enable_language(RC)
-string(JSON VIRAGERIP_NUMERIC_VERSION GET "${VIRAGERIP_VERSION_JSON}" numeric_version)
 string(REPLACE "." "," VIRAGERIP_FILE_VERSION "${VIRAGERIP_NUMERIC_VERSION}")
 set(VIRAGE_GUI_ICON "${ROOT}/../Installer/VirageRIP-v2.ico")
 configure_file("${ROOT}/src/windows/virage-gui.rc.in" "${CMAKE_BINARY_DIR}/generated/virage-gui.rc" @ONLY)
@@ -251,17 +243,8 @@ add_executable(virage-gui WIN32 "${ROOT}/src/windows/virage-gui.c" "${CMAKE_BINA
 set_target_properties(virage-gui PROPERTIES OUTPUT_NAME VirageRIP)
 target_link_libraries(virage-gui PRIVATE user32)
 install(TARGETS virage-gui RUNTIME DESTINATION .)
-add_test(NAME gui-launcher COMMAND "${Python3_EXECUTABLE}" -X utf8
- "${ROOT}/tests/windows/launcher_check.py" --exe "$<TARGET_FILE:virage-gui>")
-
-add_test(NAME ppd-compat COMMAND "${Python3_EXECUTABLE}" -X utf8
- "${ROOT}/tests/windows/ppd_compat_check.py"
- --runtime "$<TARGET_FILE_DIR:tirage-genppd>" --data "${DATA}")
-
-# TIFF/crop verification uses the same optional test dependencies as -VerifyTiff.
-add_test(NAME image-crop COMMAND "${Python3_EXECUTABLE}" -X utf8
- "${ROOT}/tests/windows/crop_check.py" --runtime "$<TARGET_FILE_DIR:tirage-print>" --data "${DATA}")
-set_tests_properties(image-crop PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME windows-native-commands COMMAND ${VIRAGE_PS} "${ROOT}/tests/windows/Test-NativeCommands.ps1"
+ -Runtime "$<TARGET_FILE_DIR:tirage-print>" -Data "${DATA}" -WorkDirectory "${CMAKE_BINARY_DIR}")
 
 add_executable(test-dither-domain "${ROOT}/tests/windows/test_dither_domain.c")
 target_link_libraries(test-dither-domain PRIVATE tirage)

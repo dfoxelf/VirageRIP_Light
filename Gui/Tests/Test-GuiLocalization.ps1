@@ -6,7 +6,7 @@ $gui=Split-Path $PSScriptRoot -Parent
 Import-Module (Join-Path $gui 'Virage.Gui.Localization.psm1') -Force
 $messages=(Get-Content (Join-Path $gui 'Locales/messages.json') -Raw -Encoding UTF8 | ConvertFrom-Json).messages
 $languages=@(Get-VirageLanguages)
-if($languages.Count -ne 27){throw 'Expected the PyToneRIP set of 27 locales'}
+if($languages.Count -ne 27){throw 'Expected 27 application locales'}
 $count=0
 foreach($language in $languages){
     Set-VirageLanguage $language.Value

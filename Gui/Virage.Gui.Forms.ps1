@@ -524,13 +524,19 @@ function Get-AdvancedPrintSettings {
     return $advanced
 }
 
-function Refresh-Capabilities {
+function Refresh-Capabilities([string]$PreferredBlack='') {
     if($state.Busy){return}
     $ready=$state.Ready; $state.Ready=$false; $ui.Form.UseWaitCursor=$true; $state.Capabilities=$null
     try {
-        $driver=Get-Choice $ui.Model; $black=Get-Choice $ui.Black
+        $driver=Get-Choice $ui.Model
+        $black=if($PreferredBlack){$PreferredBlack}else{Get-Choice $ui.Black}
         if($ready){Set-VirageStatus 'Загрузка параметров модели {0}…' -Values @($ui.Model.Text)}
         $caps=Get-VirageCapabilities $runtime $driver $black
+        $blackLabels=@{Installed=(Get-VirageText 'Установленный чёрный');Photo=(Get-VirageText 'Photo Black');Matte=(Get-VirageText 'Matte Black')}
+        $blackChoices=@($caps.BlackPositions | ForEach-Object {[pscustomobject]@{Value=$_;Label=$blackLabels[$_]}})
+        if((Get-Choice $ui.Black) -ne $caps.Black){$ui.Black.SelectedIndex=-1}
+        Set-Choices $ui.Black $blackChoices $caps.Black
+        $ui.Black.Visible=$ui.BlackLabel.Visible=$caps.BlackPositions.Count -gt 1
         $resolutions=@($caps.Options.Resolution | ForEach-Object {
             $id=$_; $label=$id
             if($id -match '^(\d+)(?:x(\d+))?'){$y=$(if($Matches[2]){$Matches[2]}else{$Matches[1]});$label=$Matches[1]+' × '+$y+' DPI  ['+$id+']'}
@@ -613,10 +619,13 @@ function Restore-UiSettings {
             Set-VirageLanguage $locale
             for($i=0;$i -lt $ui.Language.Items.Count;$i++){if($ui.Language.Items[$i].Value -eq $locale){$ui.Language.SelectedIndex=$i;break}}
         }
-        foreach($pair in @(@('Model','Driver'),@('Black','Black'))){
-            if($saved.PSObject.Properties[$pair[1]]){$ctrl=$ui[$pair[0]];$value=[string]$saved.($pair[1]);for($i=0;$i -lt $ctrl.Items.Count;$i++){if($ctrl.Items[$i].Value -eq $value){$ctrl.SelectedIndex=$i;break}}}
+        if($saved.PSObject.Properties['Driver']){
+            for($i=0;$i -lt $ui.Model.Items.Count;$i++){
+                if($ui.Model.Items[$i].Value -eq $saved.Driver){$ui.Model.SelectedIndex=$i;break}
+            }
         }
-        Refresh-Capabilities
+        $savedBlack=if($saved.PSObject.Properties['Black']){[string]$saved.Black}else{''}
+        Refresh-Capabilities $savedBlack
         if($saved.PSObject.Properties['Orientation'] -and $ui.OrientationChoices.Contains([string]$saved.Orientation)){
             $ui.OrientationChoices[[string]$saved.Orientation].Checked=$true
         }
@@ -704,8 +713,16 @@ function Stop-GuiJob {
         $title=$(if($state.Busy -and $state.QueueSubmission){$state.QueueSubmission.Title}else{$null})
         Request-VirageQueueCancellation $title
     }
-    if($state.Process -and -not $state.Process.HasExited){
+    if($state.Process){
         if($state.Cancelled){return}
+        if($state.Process.HasExited){
+            # The output pump may still be collecting the direct-transfer report.
+            if($state.LastSettings.Transport -in @('USB','TCP')){
+                $state.Cancelled=$true
+                $ui.Stop.Enabled=$false
+            }
+            return
+        }
         $state.Cancelled=$true
         if($state.CancelEvent){
             [void]$state.CancelEvent.Set();$ui.Stop.Enabled=$false
@@ -741,7 +758,12 @@ function Pump-GuiJob {
         $exitCode=$state.Process.ExitCode;$state.Process.Dispose();$state.Process=$null;$state.Busy=$false;$state.Streams=@()
         foreach($control in $editors){$control.Enabled=$true}
         $ui.Start.Enabled=$null -ne $state.Capabilities;$ui.Stop.Enabled=$false;$ui.Progress.Style='Blocks';$ui.Progress.Value=0
-        if($state.Cancelled){
+        $directTransfer=$state.LastSettings.Transport -in @('USB','TCP') -and $state.DirectBytes -gt 0
+        $cancelAtPrinter=$state.Cancelled -and $directTransfer
+        if($cancelAtPrinter){
+            # The sender exit status does not report the outcome of printer cancellation.
+            Set-VirageStatus 'Отмена печати' -Role Warning
+        }elseif($state.Cancelled){
             if($gracefulCancel -and $exitCode -eq 130){Set-VirageStatus 'Отмена: поток страницы завершён; ожидайте вывода листа' -Role Warning}
             elseif($gracefulCancel -and $exitCode -ne 0){Set-VirageStatus ((Get-VirageText 'Ошибка при отмене, код ')+$exitCode+(Get-VirageText '. Вывод листа не подтверждён.')) -Role Warning}
             else{Set-VirageStatus 'RIP остановлен' -Role Warning}
@@ -751,10 +773,10 @@ function Pump-GuiJob {
             Set-VirageStatus ((Get-VirageText 'Задание завершилось с ошибкой, код ')+$exitCode+(Get-VirageText '. Подробности в журнале.')) -Role Error
         }
         $state.QueueSubmission=$null
-        if($state.LastSettings.Transport -in @('USB','TCP') -and $state.DirectBytes -gt 0){
+        if($directTransfer){
             $state.DirectJob=@{}+$state.LastSettings
         }
-        $logRole=if($exitCode -ne 0 -and (-not $state.Cancelled -or $exitCode -ne 130)){'Error'}elseif($state.Cancelled){'Warning'}else{'Success'}
+        $logRole=if($cancelAtPrinter){'Warning'}elseif($exitCode -ne 0 -and (-not $state.Cancelled -or $exitCode -ne 130)){'Error'}elseif($state.Cancelled){'Warning'}else{'Success'}
         Add-Log $ui.Status.Text -Role $logRole
         Update-Summary;Update-CancelAvailability
         if($state.Cancelled -and $state.DirectJob){Start-DirectPrintCancellation;if($state.AuxProcess){return}}
@@ -1036,6 +1058,58 @@ function Pump-Connection {
         Set-ConnectionResult $false (Get-VirageText 'Нет ответа за 4 секунды. Проверьте адрес, порт и питание принтера.')
     }
 }
+function Show-VirageAbout {
+    $palette=$script:viragePalette
+    $dialog=[Windows.Forms.Form]::new()
+    try {
+        $dialog.Text=Get-VirageText 'About';$dialog.Font=$ui.Form.Font
+        $dialog.FormBorderStyle='FixedDialog';$dialog.StartPosition='CenterParent'
+        $dialog.MinimizeBox=$false;$dialog.MaximizeBox=$false;$dialog.ShowInTaskbar=$false
+        $dialog.AutoScaleMode='Dpi';$dialog.AutoSize=$true;$dialog.AutoSizeMode='GrowAndShrink'
+        $dialog.BackColor=$palette.Background;$dialog.ForeColor=$palette.Foreground
+        if($guiIcon){$dialog.Icon=$guiIcon}
+
+        $body=[Windows.Forms.TableLayoutPanel]::new()
+        $body.ColumnCount=1;$body.RowCount=0;$body.AutoSize=$true;$body.AutoSizeMode='GrowAndShrink';$body.Dock='Fill'
+        $body.Padding=[Windows.Forms.Padding]::new(24)
+        $body.MinimumSize=[Drawing.Size]::new(404,0)
+        $dialog.Controls.Add($body)
+
+        $brand=[VirageRIP.Wordmark]::new()
+        $brand.Font=$ui.Wordmark.Font;$brand.Anchor='Left'
+        $brand.LeftColor=$ui.Wordmark.LeftColor;$brand.RightColor=$ui.Wordmark.RightColor;$brand.LightColor=$ui.Wordmark.LightColor
+        $body.Controls.Add($brand)
+        if($productVersion){
+            $version=New-Label ((Get-VirageText 'Version {0}') -f $productVersion)
+            $version.ForeColor=$palette.Muted;$version.Margin=[Windows.Forms.Padding]::new(0,10,0,14)
+            $body.Controls.Add($version)
+        }
+        $credits=New-Label '© 2026 Alexander Eichhorn'
+        $credits.Margin=[Windows.Forms.Padding]::new(0,4,0,4)
+        $body.Controls.Add($credits)
+        $license=New-Label 'GPL-3.0-only'
+        $license.ForeColor=$palette.Muted;$license.Margin=[Windows.Forms.Padding]::new(0,0,0,14)
+        $body.Controls.Add($license)
+        $repository=[Windows.Forms.LinkLabel]::new()
+        $repository.AutoSize=$true;$repository.Anchor='Left'
+        $repository.Text='github.com/dfoxelf/VirageRIP_Light'
+        $repository.Tag='https://github.com/dfoxelf/VirageRIP_Light'
+        $repository.Margin=[Windows.Forms.Padding]::new(0,0,0,16)
+        $repository.LinkColor=if($palette.Mode -eq 'contrast'){$palette.Foreground}else{$brand.LightColor}
+        $repository.ActiveLinkColor=$repository.LinkColor
+        $repository.Add_LinkClicked({param($sender,$eventArgs) Start-Process -FilePath ([string]$sender.Tag)})
+        $body.Controls.Add($repository)
+        $close=New-Button (Get-VirageText 'Close')
+        $close.Anchor='Right';$close.DialogResult='Cancel'
+        if($palette.Mode -eq 'dark'){
+            $close.FlatStyle='Flat';$close.UseVisualStyleBackColor=$false
+            $close.BackColor=$palette.Button;$close.ForeColor=$palette.Foreground
+        }
+        $body.Controls.Add($close)
+        $dialog.CancelButton=$close;$dialog.AcceptButton=$close
+        [void]$dialog.ShowDialog($ui.Form)
+    }finally{$dialog.Dispose()}
+}
 function Browse-Input {
     $dialog=New-Object Windows.Forms.OpenFileDialog
     $dialog.Filter=(Get-VirageText 'Изображения TIFF / PGM / PPM|*.tif;*.tiff;*.pgm;*.ppm|Все файлы|*.*');$dialog.CheckFileExists=$true
@@ -1256,7 +1330,9 @@ function Start-DirectPrintCancellation {
     }
     Start-ToolProcess 'escputil.exe' $arguments {
         $state.DirectJob=$null
-        Add-Log 'Printer cancellation request sent.'
+        $message='Printer cancellation request accepted.'
+        Set-VirageStatus $message -Role Success
+        Add-Log $message -Role Success
         Update-CancelAvailability
     }
     $state.DirectCancelStarted=[DateTime]::UtcNow

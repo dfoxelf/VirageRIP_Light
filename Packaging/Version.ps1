@@ -1,5 +1,7 @@
 ﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
+param([string]$EmitVersion='')
+
 function Get-VirageBuildVersion {
     param([string]$ProjectDirectory,[string]$Version='')
     if(-not $Version){$Version=(Get-Content -LiteralPath (Join-Path $ProjectDirectory 'VERSION') -Raw -Encoding UTF8).Trim()}
@@ -28,3 +30,13 @@ function New-VirageBuildVersion {
     [IO.File]::Replace($temp,$path,[NullString]::Value)
     return $next
 }
+
+function Get-VirageNumericVersion([string]$Version) {
+    $Version=Get-VirageBuildVersion -Version $Version
+    $parts=[regex]::Match($Version,'^([0-9]+\.[0-9]+\.[0-9]+)(?:-([^+]+))?')
+    $revision=[regex]::Match($parts.Groups[2].Value,'([0-9]+)$')
+    $number=if($revision.Success){[int]$revision.Value}else{0}
+    return $parts.Groups[1].Value+'.'+$number
+}
+
+if($EmitVersion){Get-VirageNumericVersion -Version $EmitVersion}

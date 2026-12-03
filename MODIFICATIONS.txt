@@ -106,9 +106,8 @@ Files that are not from Gutenprint (73):
   Core/test/tests/test-quad.c
   Core/test/tests/test-resample.c
   Core/test/tests/test-tcp.c
-  Core/tools/curate_xml.py
-  Core/tools/gen_heads.py
-  Core/tools/make_chart.py
+  Core/tools/Curate-Xml.ps1
+  Core/tools/New-HeadTable.ps1
   Core/tools/qtr-abbrev.json
   Packaging/Build TirageRIP Package.command
   Packaging/build-pkg.sh

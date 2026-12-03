@@ -128,6 +128,14 @@ function Get-VirageFeedCatalog {
 function Get-VirageAdvancedPrintChoices {
     param([string]$RuntimeDirectory,[string]$Driver,[hashtable]$Ranges,[hashtable]$Options)
     $result=@{}
+    # These desktop models inherit generic mechanical ranges from Claria media.
+    # Keep RIP processing controls such as weave and band enhancement available.
+    if($Driver -match '^escp2-(?:xp[0-9]+|p50)$'){
+        $Ranges=$Ranges.Clone()
+        foreach($setting in @($Ranges.Keys)){
+            if($setting -ne 'BandEnhancement'){$Ranges.Remove($setting)}
+        }
+    }
     $media=$null
     if($Ranges.ContainsKey('VacuumIntensity') -or $Ranges.ContainsKey('FeedAdjustment')){
         $media=Get-VirageModelDataXml $RuntimeDirectory $Driver 'media'
@@ -239,7 +247,16 @@ function Get-VirageCancelSupport {
 }
 function Get-VirageCapabilities {
     param([string]$RuntimeDirectory, [string]$Driver, [string]$Black = 'Installed')
-    $result = Invoke-VirageQuery $RuntimeDirectory 'virage-print.exe' @('--driver',$Driver,'--black',$Black,'--list-options')
+    $result = Invoke-VirageQuery $RuntimeDirectory 'virage-print.exe' @('--driver',$Driver,'--black','Installed','--list-options')
+    $inkSets=[regex]::Match($result.Output,'(?m)^InkSet:[ \t]*([^\r\n]*)').Groups[1].Value -split '\s+'
+    $blackPositions=@('Installed')
+    foreach($position in 'Photo','Matte'){
+        if($inkSets -match $position){$blackPositions+=$position}
+    }
+    if($Black -notin $blackPositions){$Black='Installed'}
+    if($Black -ne 'Installed'){
+        $result=Invoke-VirageQuery $RuntimeDirectory 'virage-print.exe' @('--driver',$Driver,'--black',$Black,'--list-options')
+    }
     $options = @{}; $slots = @(); $ranges=@{}
     foreach ($line in ($result.Output -split '\r?\n')) {
         if($line -cmatch '^Advanced ([A-Za-z]+) ([-+\d.eE]+) ([-+\d.eE]+)$'){
@@ -267,7 +284,7 @@ function Get-VirageCapabilities {
         }
     }
     if (-not $options.ContainsKey('Resolution') -or -not $pageIds.Count -or -not $slots.Count) { throw (Get-VirageText 'Не удалось получить полный каталог параметров модели.') }
-    return [pscustomobject]@{ Driver = $Driver; Black = $Black; FeedLabels=(Get-VirageFeedCatalog $RuntimeDirectory $Driver); Options = $options; Advanced=(Get-VirageAdvancedPrintChoices $RuntimeDirectory $Driver $ranges $options); Pages = $pageIds; Slots = $slots; RasterDepthSupported=(Get-VirageRasterDepthSupport $RuntimeDirectory); PreviewSupported=(Get-ViragePreviewSupport $RuntimeDirectory); ClippingSupported=(Get-ViragePreviewSupport $RuntimeDirectory -Clipping); MirrorAxisSupported=(Get-ViragePreviewSupport $RuntimeDirectory -MirrorAxis); ViewCoordinatesSupported=(Get-ViragePreviewSupport $RuntimeDirectory -ViewCoordinates); ViewOriginSupported=(Get-ViragePreviewSupport $RuntimeDirectory -ViewOrigin) }
+    return [pscustomobject]@{ Driver = $Driver; Black = $Black; BlackPositions = $blackPositions; FeedLabels=(Get-VirageFeedCatalog $RuntimeDirectory $Driver); Options = $options; Advanced=(Get-VirageAdvancedPrintChoices $RuntimeDirectory $Driver $ranges $options); Pages = $pageIds; Slots = $slots; RasterDepthSupported=(Get-VirageRasterDepthSupport $RuntimeDirectory); PreviewSupported=(Get-ViragePreviewSupport $RuntimeDirectory); ClippingSupported=(Get-ViragePreviewSupport $RuntimeDirectory -Clipping); MirrorAxisSupported=(Get-ViragePreviewSupport $RuntimeDirectory -MirrorAxis); ViewCoordinatesSupported=(Get-ViragePreviewSupport $RuntimeDirectory -ViewCoordinates); ViewOriginSupported=(Get-ViragePreviewSupport $RuntimeDirectory -ViewOrigin) }
 }
 function ConvertTo-VirageNumber {
     param([object]$Value)
