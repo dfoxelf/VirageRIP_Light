@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+# SPDX-License-Identifier: GPL-3.0-only
+
+numpy==2.5.2
+tifffile==2026.10.15
+imagecodecs==2026.10.10

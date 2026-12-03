@@ -1,0 +1,117 @@
+{
+  "SPDX-FileCopyrightText": "2026 Alexander Eichhorn",
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "copyright": "2026 Alexander Eichhorn",
+  "license": "GPL-3.0-only",
+  "default": "en-US",
+  "languages": [
+    {
+      "code": "en-US",
+      "name": "English"
+    },
+    {
+      "code": "ru-RU",
+      "name": "Русский"
+    },
+    {
+      "code": "bg-BG",
+      "name": "Български"
+    },
+    {
+      "code": "cs-CZ",
+      "name": "Čeština"
+    },
+    {
+      "code": "da-DK",
+      "name": "Dansk"
+    },
+    {
+      "code": "de-DE",
+      "name": "Deutsch"
+    },
+    {
+      "code": "el-GR",
+      "name": "Ελληνικά"
+    },
+    {
+      "code": "en-GB",
+      "name": "English (United Kingdom)"
+    },
+    {
+      "code": "es-ES",
+      "name": "Español"
+    },
+    {
+      "code": "et-EE",
+      "name": "Eesti"
+    },
+    {
+      "code": "fi-FI",
+      "name": "Suomi"
+    },
+    {
+      "code": "fr-FR",
+      "name": "Français"
+    },
+    {
+      "code": "ga-IE",
+      "name": "Gaeilge"
+    },
+    {
+      "code": "hr-HR",
+      "name": "Hrvatski"
+    },
+    {
+      "code": "hu-HU",
+      "name": "Magyar"
+    },
+    {
+      "code": "it-IT",
+      "name": "Italiano"
+    },
+    {
+      "code": "lt-LT",
+      "name": "Lietuvių"
+    },
+    {
+      "code": "lv-LV",
+      "name": "Latviešu"
+    },
+    {
+      "code": "mt-MT",
+      "name": "Malti"
+    },
+    {
+      "code": "nl-NL",
+      "name": "Nederlands"
+    },
+    {
+      "code": "pl-PL",
+      "name": "Polski"
+    },
+    {
+      "code": "pt-PT",
+      "name": "Português (Portugal)"
+    },
+    {
+      "code": "ro-RO",
+      "name": "Română"
+    },
+    {
+      "code": "sk-SK",
+      "name": "Slovenčina"
+    },
+    {
+      "code": "sl-SI",
+      "name": "Slovenščina"
+    },
+    {
+      "code": "sv-SE",
+      "name": "Svenska"
+    },
+    {
+      "code": "uk-UA",
+      "name": "Українська"
+    }
+  ]
+}

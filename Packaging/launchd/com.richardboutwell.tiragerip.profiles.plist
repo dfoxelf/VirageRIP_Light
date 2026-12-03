@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.richardboutwell.tiragerip.profiles</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Library/Printers/TirageRIP/TirageRIP.bundle/Contents/MacOS/tirage-queue</string>
+		<string>refresh-all</string>
+		<string>--if-changed</string>
+	</array>
+	<key>WatchPaths</key>
+	<array>
+		<string>/Library/Printers/TirageRIP/Curves</string>
+	</array>
+	<key>StartInterval</key>
+	<integer>30</integer>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Library/Printers/TirageRIP/Logs/profiles-watcher.log</string>
+	<key>StandardOutPath</key>
+	<string>/Library/Printers/TirageRIP/Logs/profiles-watcher.log</string>
+</dict>
+</plist>

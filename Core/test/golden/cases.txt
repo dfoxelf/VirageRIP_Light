@@ -1,0 +1,30 @@
+# name              driver         channels  resolution
+p800-raw8-default   escp2-p800     8         -
+p800-raw8-1440x720  escp2-p800     8         1440x720sw
+p800-raw8-2880x1440 escp2-p800     8         2880x1440sw
+p800-rgb-default    escp2-p800     rgb       -
+3880-raw8-default   escp2-3880     8         -
+3880-raw8-1440x720  escp2-3880     8         1440x720mw
+3880-raw8-2880x1440 escp2-3880     8         2880x1440mw
+3880-rgb-default    escp2-3880     rgb       -
+9900-raw10-default  escp2-9900     10        -
+9900-raw8-default   escp2-9900     8         -
+p9000-raw10-default escp2-p9000    10        -
+4900-raw10-default  escp2-4900     10        -
+p5000se-raw10-def   escp2-p5000se  10        -
+7600-raw7-default   escp2-7600     7         -
+7500-raw6-default   escp2-7500     6         -
+r2880-raw8-default  escp2-r2880    8         -
+p600-raw8-default   escp2-p600     8         -
+p400-raw8-default   escp2-p400     8         -
+1430-raw6-default   escp2-artisan1430 6      -
+# TirageRIP additions (no upstream baseline; sums generated from the first TirageRIP definition)
+p900-raw10-default  escp2-p900     10        -
+p900-raw10-2880x1440 escp2-p900    10        2880x1440sw
+p900-raw8-default   escp2-p900     8         -
+p900-rgb-default    escp2-p900     rgb       -
+p700-raw10-default  escp2-p700     10        -
+# Synthetic 600-dpi / 150-nozzle test head (no hardware; weave/unit regression only)
+t600-raw10-2400x1200 escp2-tirage600  10       2400x1200t
+t600-raw10-600x600  escp2-tirage600   10       600x600t
+t600-raw10-2400x2400 escp2-tirage600  10       2400x2400t

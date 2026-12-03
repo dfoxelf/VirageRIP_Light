@@ -1,0 +1,47 @@
+/* SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+ * SPDX-License-Identifier: GPL-3.0-only */
+
+@page {size:A4;margin:0}
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:#dce4ed;color:#172d45;font-family:"Segoe UI",Arial,sans-serif}
+body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{width:210mm;height:297mm;position:relative;background:white;margin:8mm auto;page-break-after:always;break-after:page;box-shadow:0 5px 35px #132b4933}
+.sheet:last-child{page-break-after:auto;break-after:auto}
+.header{position:absolute;left:18mm;right:18mm;top:12mm;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #dce5ef;padding-bottom:4mm}
+.brand{font-size:16pt;font-weight:750;letter-spacing:-.7px;color:#0c2342}.brand em{font-style:normal;color:#ed7300}.brand .brand-light{display:inline-block;width:2em;height:.92em;margin-left:.08em;vertical-align:-.45em;transform:rotate(-7deg);color:#276b9b;background:currentColor;mask:url(light-signature.svg) center/contain no-repeat;print-color-adjust:exact}
+.header-label{font-size:7.8pt;letter-spacing:1.1px;color:#6b7f95;text-transform:uppercase}
+.main{position:absolute;left:18mm;right:18mm;top:31mm;bottom:19mm;font-size:9.6pt;line-height:1.47}
+.eyebrow{font-size:8pt;font-weight:750;letter-spacing:1.8px;color:#b95a00;margin:0 0 3mm;text-transform:uppercase}
+h1{font-size:27pt;line-height:1.12;letter-spacing:-.7px;color:#0c2342;margin:0 0 4mm;font-weight:750}
+.lead{font-size:11pt;line-height:1.45;color:#4f657d;margin:0 0 5mm}
+p{margin:2.5mm 0 3mm}p.small{font-size:8.3pt;color:#61768c}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.93em;color:#164a70;overflow-wrap:anywhere}
+.code{border:1px solid #d9e3ee;border-left:3px solid #528ab4;border-radius:4px;margin:3.5mm 0 4mm;background:#f0f5fa;break-inside:avoid}
+.code-label{font-size:6.6pt;letter-spacing:1px;padding:2mm 3mm 1.2mm;color:#55758e;font-weight:700;border-bottom:1px solid #dce6ef}
+pre{margin:0;padding:2.6mm 3mm 3mm;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;font:8.3pt/1.4 Consolas,"Cascadia Mono",monospace;color:#18344e}
+table{width:100%;border-collapse:collapse;margin:3.5mm 0 4mm;table-layout:fixed;font-size:8.8pt;line-height:1.4}
+th{padding:2.3mm 2.5mm;background:#153655;color:white;font-weight:650;text-align:left;vertical-align:top}
+td{padding:2.2mm 2.5mm;border-bottom:1px solid #dce5ee;vertical-align:top;overflow-wrap:anywhere}
+tr:nth-child(even) td{background:#f4f7fa}tr{break-inside:avoid}
+.note{border-left:3px solid #327eac;background:#eef5fb;padding:3mm 3.4mm;margin:4mm 0;font-size:9pt;line-height:1.45;break-inside:avoid}
+.note b{display:block;color:#133f64;margin-bottom:1.1mm}.note.orange{background:#fff4e8;border-color:#ec780e}.note.orange b{color:#8c4600}
+.duo{display:flex;gap:4mm;margin:5mm 0}.card{width:50%;border:1px solid #dce5ee;border-radius:6px;padding:4mm;background:#f8fafc;font-size:9.2pt}
+.card.preferred{border-top:4px solid #f47b08}.card h3{font-size:15pt;line-height:1.2;margin:3mm 0;color:#183b59}
+.pill{display:inline-block;font-size:6.9pt;letter-spacing:.8px;font-weight:700;color:#a14d00;background:#ffead4;padding:1mm 1.8mm;border-radius:3px}.pill.secondary{background:#dfebf5;color:#315f83}
+.flow{display:flex;gap:1.4mm;align-items:center;margin:6mm 0}.flow div{flex:1;background:#eaf1f8;border-radius:5px;padding:3mm 1.5mm;text-align:center;font-size:8.2pt;font-weight:650;color:#234d70}.flow span{color:#d76600;font-size:15pt}
+ul{padding-left:5mm;margin:2mm 0}li{margin:2mm 0}
+.footer{position:absolute;left:18mm;right:18mm;bottom:9mm;border-top:1px solid #dce5ef;padding-top:2.5mm;font-size:7.4pt;color:#6b8197;display:flex;justify-content:space-between}
+.footer strong{color:#c56300;font-weight:700}
+.mock{margin:5mm 0;border:1px solid #c8d7e5;border-radius:7px;background:#f6f9fc;padding:4mm;box-shadow:0 3px 10px #183b5810}
+.mock-title{font-size:14pt;font-weight:700;padding-bottom:3mm;color:#183d60}.mock-row{display:grid;grid-template-columns:25mm 1fr 37mm;gap:3mm;align-items:center;margin-bottom:3mm;font-size:9pt}
+.mock-row b{background:white;border:1px solid #cbd8e5;border-radius:3px;padding:2mm;font-weight:500}.mock-row button{font:8.2pt "Segoe UI";padding:2mm;background:#e5edf5;color:#1e4364;border:1px solid #bfcfdf;border-radius:3px}
+.mock-state{font-size:8.8pt;color:#287443}.mock-caption{font-size:7.2pt;color:#74879b;margin-top:3mm}
+.toc{display:grid;grid-template-columns:1fr 1fr;gap:1mm 5mm;font-size:8.4pt;margin-top:3mm}.toc a{text-decoration:none;color:#294d70;border-bottom:1px solid #dce5ee;display:flex;justify-content:space-between;padding:1.2mm 0}.toc b{color:#b85b00}
+.cover{background:#091e38;color:white;overflow:hidden}.cover:before{content:"";position:absolute;left:-30mm;top:177mm;width:280mm;height:125mm;border:2.5mm solid #f47b08;border-left-color:transparent;border-bottom-color:transparent;border-radius:50%;transform:rotate(-21deg);opacity:.9}
+.cover:after{content:"";position:absolute;left:-38mm;top:168mm;width:280mm;height:125mm;border:1px solid #7ca4c9;border-left-color:transparent;border-bottom-color:transparent;border-radius:50%;transform:rotate(-21deg);opacity:.5}
+.cover-inner{position:absolute;left:20mm;right:20mm;top:23mm;bottom:22mm;z-index:1}.cover .brand{color:white;font-size:34pt;letter-spacing:-1.5px}.cover .brand em{color:#ff8b25}.cover .brand .brand-light{color:#a9d7f5}
+.cover-kicker{margin-top:22mm;letter-spacing:3px;color:#8fbedf;font-size:9pt;font-weight:600}.cover h1{font-size:43pt;line-height:1.1;color:white;margin:6mm 0 8mm;letter-spacing:-1.3px}.cover .subtitle{font-size:16pt;line-height:1.4;color:#bfd5e9;max-width:148mm}
+.cover .cover-note{margin-top:10mm;padding-left:4mm;border-left:3px solid #ff8a25;font-size:11pt;line-height:1.5;max-width:130mm;color:#d5e2ef}
+.cover-tags{display:flex;gap:3mm;margin-top:10mm}.cover-tags span{font-size:8pt;border:1px solid #476581;border-radius:20px;padding:2mm 3mm;color:#c6dbee}
+.cover-bottom{position:absolute;bottom:0;left:0;right:0;font-size:9pt;line-height:1.7;color:#a5c0d7}.cover-bottom b{color:#f6fbff}.cover-bottom .line{height:1px;background:#45627e;margin-bottom:4mm}
+.cover .footer{color:#9bb3ca;border-color:#45627e}
+@media print{html,body{background:white}.sheet{margin:0;box-shadow:none}}

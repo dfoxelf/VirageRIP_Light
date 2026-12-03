@@ -1,0 +1,8 @@
+/* SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+ * SPDX-License-Identifier: GPL-3.0-only */
+#ifndef VIRAGERIP_RELEASE_VERSION_H
+#define VIRAGERIP_RELEASE_VERSION_H
+#ifndef VIRAGERIP_VERSION
+#define VIRAGERIP_VERSION "@VIRAGERIP_VERSION@"
+#endif
+#endif

@@ -1,0 +1,19 @@
+SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+SPDX-License-Identifier: GPL-3.0-only
+
+Windows port contributions
+Copyright (C) 2026 Alexander Eichhorn
+
+Our Windows port code, build scripts, tests, documentation and contributions
+to modified source files are licensed under GNU GPL version 3 only.
+See LICENSES/GPL-3.0-only.txt (licenses/GPL-3.0-only.txt in the binary package).
+
+The combined VirageRIP Light distribution is licensed under GPL-3.0-only.
+The top-level LICENSE contains GPLv3. Original TirageRIP and Gutenprint
+copyright and licensing notices remain in their source files. The original
+GPLv2 text is preserved in LICENSES/GPL-2.0-or-later.txt for provenance;
+upstream GPL-2.0-or-later grants permit combination under GPLv3.
+
+Original libtiff and zlib sources and their license notices are unchanged.
+The current combined Windows port is distributed under GPL-3.0-only, with
+the upstream notices and third-party license texts included.

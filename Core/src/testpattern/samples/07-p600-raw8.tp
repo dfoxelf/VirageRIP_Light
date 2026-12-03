@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+# SPDX-License-Identifier: GPL-3.0-only
+# Только запись PRN, без отправки принтеру.
+output "07-p600-raw8.prn";
+printer escp2-p600;
+mode extended 8 16;
+parameter PageSize A4;
+parameter InputSlot Standard;
+parameter Resolution 720sw;
+parameter ColorCorrection Raw;
+hsize 0.2; vsize 0.2; left 0; top 0;
+blackline 0; steps 16;
+xpattern 0 1 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1;
+xpattern 0 0 1 0 1 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1;
+xpattern 0 0 1 0 0 1 0 1 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1;
+xpattern 0 0 1 0 0 1 0 0 1 0 1 1 0 0 1 0 0 1 0 0 1 0 0 1;
+xpattern 0 0 1 0 0 1 0 0 1 0 0 1 0 1 1 0 0 1 0 0 1 0 0 1;
+xpattern 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 1 1 0 0 1 0 0 1;
+xpattern 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 1 1 0 0 1;
+xpattern 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 1 1;

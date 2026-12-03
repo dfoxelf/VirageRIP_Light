@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+# SPDX-License-Identifier: GPL-3.0-only
+output "02-gray-gradients.tif";
+target custom_gray;
+target_label -1 0 0 12 "Gradients and rings";
+target_ramp -1 0 7 100 10 1 0;
+target_vramp -1 0 22 10 60 0 1;
+target_radial -1 20 22 60 60 1 21;
+end;

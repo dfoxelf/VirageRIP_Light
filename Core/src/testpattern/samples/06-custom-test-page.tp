@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+# SPDX-License-Identifier: GPL-3.0-only
+# Собственная композиция. Текст только ASCII.
+output "06-custom-test-page.tif";
+target custom_gray;
+size_mode mm;
+target_option header 1;
+target_info title "Custom print test";
+target_info printer "Epson P600";
+target_ramp -1 0 0 150 12 1 0;
+target_radial -1 0 20 60 60 1 0;
+target_radial -1 70 20 60 60 0 21;
+target_label -1 0 84 10 "Continuous";
+target_label -1 70 84 10 "21 rings";
+target_rect -1 0 94 1 12 1;
+target_rect -1 1 94 10 12 0;
+target_rect -1 11 94 0.5 12 0.75;
+target_rect -1 11.5 94 10 12 0.5;
+target_rect -1 21.5 94 0.5 12 0;
+target_rect -1 22 94 10 12 1;
+end;

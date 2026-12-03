@@ -1,0 +1,11 @@
+<!-- TirageRIP additions to the escp2 printer registry (merged by tools/curate_xml.py) -->
+      <printer translate="name" name="Epson SureColor P900" driver="escp2-p900" manufacturer="Epson" model="900" parameters="standard_params">TirageRIP: channel codes from an offline driver stream capture stream capture; not yet verified on hardware</printer>
+      <printer translate="name" name="Epson SureColor P700" driver="escp2-p700" manufacturer="Epson" model="700" parameters="standard_params">TirageRIP: channel codes from an offline driver stream capture stream capture; not yet verified on hardware</printer>
+      <printer translate="name" name="TirageRIP 600-dpi Test Head (150 nozzles)" driver="escp2-tirage600" manufacturer="Epson" model="601" parameters="standard_params">SYNTHETIC test definition, not a real printer</printer>
+      <printer translate="name" name="Epson SureColor P9570" driver="escp2-p9570" manufacturer="Epson" model="957" parameters="standard_params">EXPERIMENTAL: PrecisionCore PRO12 head on the P9000 command set, 600-dpi grid; unverified on hardware.</printer>
+      <printer translate="name" name="Epson SureColor P7570" driver="escp2-p7570" manufacturer="Epson" model="757" parameters="standard_params">EXPERIMENTAL: PrecisionCore PRO12 head on the P9000 command set, 600-dpi grid; unverified on hardware.</printer>
+      <printer translate="name" name="Epson Expression Photo XP-750" driver="escp2-xp750" manufacturer="Epson" model="196" parameters="claria_params" />
+      <printer translate="name" name="Epson Expression Photo XP-760" driver="escp2-xp760" manufacturer="Epson" model="196" parameters="claria_params" />
+      <printer translate="name" name="Epson Expression Photo XP-950" driver="escp2-xp950" manufacturer="Epson" model="133" parameters="standard_params" />
+      <printer translate="name" name="Epson Expression Photo XP-970" driver="escp2-xp970" manufacturer="Epson" model="133" parameters="standard_params" />
+      <printer translate="name" name="Epson Expression Photo XP-980" driver="escp2-xp980" manufacturer="Epson" model="133" parameters="standard_params" />

@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+
+<gutenprint xmlns="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0"
+xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+xsi:schemaLocation="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0 gutenprint.xsd">
+<!-- SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+     SPDX-License-Identifier: GPL-3.0-only -->
+<!-- XP-750 and XP-760 share PX700W head geometry with their own paper paths. -->
+<escp2Model id="196" base="escp2/model/model_96.xml">
+ <inputSlots src="escp2/inputslots/xp750.xml"/>
+</escp2Model>
+</gutenprint>

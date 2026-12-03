@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+# SPDX-License-Identifier: GPL-3.0-only
+output "05-tonal-test.tif";
+target test;
+target_info title "Tonal Test";
+target_info note "Print at 100 percent through the selected profile";
+end;

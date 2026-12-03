@@ -1,0 +1,75 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: AMD64
+            arch: x64
+            runner: windows-2022
+            generator: Visual Studio 17 2022
+          - label: ARM64
+            arch: arm64
+            runner: windows-11-vs2026-arm
+            generator: Visual Studio 18 2026
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          architecture: ${{ matrix.arch }}
+
+      - name: Build, test and package
+        shell: powershell
+        env:
+          VIRAGE_ARCH: ${{ matrix.arch }}
+          VIRAGE_GENERATOR: ${{ matrix.generator }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
+          $python = (Get-Command python.exe).Source
+          ./Build-Windows.ps1 -Version $version -Architecture $env:VIRAGE_ARCH -CMakeGenerator $env:VIRAGE_GENERATOR -PythonExecutable $python
+          ./Gui/Tests/Test-InkStatusRouting.ps1
+          $env:STP_DATA_PATH = Join-Path (Resolve-Path dist).Path 'xml'
+          ./Gui/Tests/Test-DeviceStatus.ps1 -RuntimeDirectory (Resolve-Path dist).Path
+          foreach ($kind in @('Setup', 'Windows')) {
+            $extension = if ($kind -eq 'Setup') { 'exe' } else { 'zip' }
+            $file = "packages/VirageRIP-Light-$kind-$env:VIRAGE_ARCH-$version.$extension"
+            foreach ($path in @($file, "$file.sha256")) {
+              if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+                throw "Missing expected package file $path"
+              }
+            }
+          }
+
+      - name: Keep build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: VirageRIP-Light-Windows-${{ matrix.arch }}
+          path: |
+            packages/VirageRIP-Light-Setup-${{ matrix.arch }}-*.exe
+            packages/VirageRIP-Light-Setup-${{ matrix.arch }}-*.exe.sha256
+            packages/VirageRIP-Light-Windows-${{ matrix.arch }}-*.zip
+            packages/VirageRIP-Light-Windows-${{ matrix.arch }}-*.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

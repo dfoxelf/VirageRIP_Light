@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+# SPDX-License-Identifier: GPL-3.0-only
+output "04-linearization-21.tif";
+target linearization;
+size_mode mm;
+target_option steps 21;
+target_option patch 8;
+target_info title "Linearization 21";
+target_info note "Actual size - 8 mm patches";
+end;

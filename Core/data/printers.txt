@@ -1,0 +1,77 @@
+# TirageRIP curated printer list — one Gutenprint escp2 driver id per line.
+# The build's XML curation (tools/curate_xml.py) keeps only these <printer>
+# entries and the model/ink/media/... files they reference.
+# Lines starting with # are comments. Keep one canonical name per printer
+# (not the "-s" Series aliases).
+
+# Owned / first bring-up
+escp2-p800
+escp2-p900
+escp2-p700
+escp2-3880
+escp2-p9000
+escp2-9880
+escp2-7880
+
+# Stylus Pro UltraChrome K3 / K3VM (180-nozzle, printer weave)
+escp2-3800
+escp2-4800
+escp2-7800
+escp2-9800
+escp2-4880
+escp2-11880
+escp2-7890
+escp2-9890
+
+# Stylus Pro x700
+escp2-7700
+escp2-9700
+
+# Stylus Pro x900 / SureColor P-series (10 channels: + Orange, Green)
+escp2-4900
+escp2-7900
+escp2-9900
+escp2-p5000se
+escp2-p5000ce
+escp2-p6000
+escp2-p7000
+escp2-p7000c
+escp2-p8000
+escp2-p9000c
+escp2-p10000
+escp2-p20000
+
+# Pre-UltraChrome / early UltraChrome large format
+escp2-7500
+escp2-9500
+escp2-10000
+escp2-7600
+escp2-9600
+
+# Desktop photo models with per-channel control
+escp2-p400
+escp2-p600
+escp2-r2400
+escp2-r2880
+escp2-r3000
+escp2-r1800
+escp2-r1900
+escp2-1400
+escp2-artisan1430
+
+# Expression Photo and Stylus Photo
+escp2-xp750
+escp2-xp760
+escp2-xp950
+escp2-xp960
+escp2-xp970
+escp2-xp980
+escp2-xp15000
+escp2-p50
+
+# Synthetic 600-dpi / 150-nozzle test head (weave and unit checks only)
+escp2-tirage600
+
+# SureColor P7570/P9570 (PrecisionCore PRO12, 600-dpi grid) — experimental, unverified on hardware
+escp2-p9570
+escp2-p7570

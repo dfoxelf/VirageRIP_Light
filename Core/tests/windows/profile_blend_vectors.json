@@ -1,0 +1,627 @@
+{
+  "cases": [
+    {
+      "source": "linear",
+      "gamma": -15,
+      "limit": -50,
+      "weights": [
+        [
+          100,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "5fc0f02a130e31ed463531b0b8ccfc5bf955d0ff61716e9704d55b3c08d56562"
+    },
+    {
+      "source": "linear",
+      "gamma": -15,
+      "limit": 0,
+      "weights": [
+        [
+          100,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "6f2ce8ef0d492be848a1ef3090838942517a14ce0175f44ae3a38089ab1cfcb5"
+    },
+    {
+      "source": "linear",
+      "gamma": -15,
+      "limit": 50,
+      "weights": [
+        [
+          100,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "3c749b5cde06953c389779a8d34b3a26a29bfe460ef7df540e4042f89f412ca9"
+    },
+    {
+      "source": "linear",
+      "gamma": 0,
+      "limit": -50,
+      "weights": [
+        [
+          100,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "a799f70bd763053e79c3d9de6acdda97523fe54632105756c4252dc33d51c815"
+    },
+    {
+      "source": "linear",
+      "gamma": 0,
+      "limit": 0,
+      "weights": [
+        [
+          100,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "f393097e80ec38db493eb054a0886181eb2c0e8cf7b5cdf1de392fbe94b0d1f5"
+    },
+    {
+      "source": "linear",
+      "gamma": 0,
+      "limit": 50,
+      "weights": [
+        [
+          100,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "696b62696125771c3ea28a068c409134f81da83e100be7a67cc44d11dc473c04"
+    },
+    {
+      "source": "linear",
+      "gamma": 15,
+      "limit": -50,
+      "weights": [
+        [
+          100,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "b66c50b042fba513206149a3934fb2aa6fb66c86f223b3fe8818cfa7e37288d1"
+    },
+    {
+      "source": "linear",
+      "gamma": 15,
+      "limit": 0,
+      "weights": [
+        [
+          100,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "4b979c41e184c0fe75c6f7e22f01a8657ce8644241a57161cd169838ef89c6ae"
+    },
+    {
+      "source": "linear",
+      "gamma": 15,
+      "limit": 50,
+      "weights": [
+        [
+          100,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "5f9862a72b0731c695d4b53b3689b58e1579a1c139a2481979d6c6b7861569b6"
+    },
+    {
+      "source": "on",
+      "gamma": -15,
+      "limit": 0,
+      "weights": [
+        [
+          100,
+          0,
+          0
+        ],
+        [
+          0,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "0ec442c30bcbae7dae6c27a4705dce0421335f55baac8b17d21676bf412a046b"
+    },
+    {
+      "source": "on",
+      "gamma": 0,
+      "limit": 0,
+      "weights": [
+        [
+          100,
+          0,
+          0
+        ],
+        [
+          0,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "4f573f3a2883da31dece20cbd7aead4e687d601c6355bd82d25b760650543ae4"
+    },
+    {
+      "source": "on",
+      "gamma": 15,
+      "limit": 0,
+      "weights": [
+        [
+          100,
+          0,
+          0
+        ],
+        [
+          0,
+          100,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "696fe0128fa36108b4acec1c9ece16ddd524f335806d923741ae88107df7ac1e"
+    },
+    {
+      "source": "on",
+      "gamma": -15,
+      "limit": 0,
+      "weights": [
+        [
+          0,
+          100,
+          0
+        ],
+        [
+          100,
+          0,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "bf30e1873c9f421192433a12a4e8d006ff48910a18381b10604c779723843d07"
+    },
+    {
+      "source": "on",
+      "gamma": 0,
+      "limit": 0,
+      "weights": [
+        [
+          0,
+          100,
+          0
+        ],
+        [
+          100,
+          0,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "bed3871a19cf3803cfc406bf96815ce88b3021cc29b92972bec012832bd4abfa"
+    },
+    {
+      "source": "on",
+      "gamma": 15,
+      "limit": 0,
+      "weights": [
+        [
+          0,
+          100,
+          0
+        ],
+        [
+          100,
+          0,
+          100
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "58b69bf04caa2270cf4f3ea699b903d249fa676b9a8aecdb42f92ef4060c20ff"
+    },
+    {
+      "source": "on",
+      "gamma": -15,
+      "limit": 0,
+      "weights": [
+        [
+          0,
+          0,
+          100
+        ],
+        [
+          100,
+          100,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "467fcd54b04783f03cd27359b0703f1fd9854e5c1c74286aa51301f0a26c1636"
+    },
+    {
+      "source": "on",
+      "gamma": 0,
+      "limit": 0,
+      "weights": [
+        [
+          0,
+          0,
+          100
+        ],
+        [
+          100,
+          100,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "d74c187f4618de6f31293b13c2174a728105b82d4bcf7d15681b7b61a97b1b8a"
+    },
+    {
+      "source": "on",
+      "gamma": 15,
+      "limit": 0,
+      "weights": [
+        [
+          0,
+          0,
+          100
+        ],
+        [
+          100,
+          100,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "table_sha256": "8347db1c8b6dca8de7636124d312cd3e7f59d8ca9cb7ace938d1183151e0e218"
+    },
+    {
+      "source": "mixed",
+      "gamma": -15,
+      "limit": -50,
+      "weights": [
+        [
+          60,
+          20,
+          10
+        ],
+        [
+          30,
+          50,
+          20
+        ],
+        [
+          10,
+          30,
+          70
+        ]
+      ],
+      "table_sha256": "7cc2bc393d1b8f899ab20cba8b7d609ffde70d35ca25d2bf6910050af76087bd"
+    },
+    {
+      "source": "mixed",
+      "gamma": -15,
+      "limit": 0,
+      "weights": [
+        [
+          60,
+          20,
+          10
+        ],
+        [
+          30,
+          50,
+          20
+        ],
+        [
+          10,
+          30,
+          70
+        ]
+      ],
+      "table_sha256": "f4577938c3e509e823387e8be932b3316376eea3838fc19e5040a74043d7854b"
+    },
+    {
+      "source": "mixed",
+      "gamma": -15,
+      "limit": 50,
+      "weights": [
+        [
+          60,
+          20,
+          10
+        ],
+        [
+          30,
+          50,
+          20
+        ],
+        [
+          10,
+          30,
+          70
+        ]
+      ],
+      "table_sha256": "bd7edd3b872b1bae922fabb94d4b13ef0deac7aacf789efb7a785846687cb9cb"
+    },
+    {
+      "source": "mixed",
+      "gamma": 0,
+      "limit": -50,
+      "weights": [
+        [
+          60,
+          20,
+          10
+        ],
+        [
+          30,
+          50,
+          20
+        ],
+        [
+          10,
+          30,
+          70
+        ]
+      ],
+      "table_sha256": "04a75128f15efc027b638c540afa628f40488acf6d4cc536c6867d168aa288db"
+    },
+    {
+      "source": "mixed",
+      "gamma": 0,
+      "limit": 0,
+      "weights": [
+        [
+          60,
+          20,
+          10
+        ],
+        [
+          30,
+          50,
+          20
+        ],
+        [
+          10,
+          30,
+          70
+        ]
+      ],
+      "table_sha256": "c6c1b9d2f9889af86f3d61c6fb8cf3f38e79ee2bea8acd0f0048c79b6d96310b"
+    },
+    {
+      "source": "mixed",
+      "gamma": 0,
+      "limit": 50,
+      "weights": [
+        [
+          60,
+          20,
+          10
+        ],
+        [
+          30,
+          50,
+          20
+        ],
+        [
+          10,
+          30,
+          70
+        ]
+      ],
+      "table_sha256": "a6db9a620638e465270fca8185a812b90199824edbddd0cbfef28fd10f4451d6"
+    },
+    {
+      "source": "mixed",
+      "gamma": 15,
+      "limit": -50,
+      "weights": [
+        [
+          60,
+          20,
+          10
+        ],
+        [
+          30,
+          50,
+          20
+        ],
+        [
+          10,
+          30,
+          70
+        ]
+      ],
+      "table_sha256": "c3e77fb6fdac441a6ae58661bbf2d4d76ff03a73932d74e338e840694f2a12a4"
+    },
+    {
+      "source": "mixed",
+      "gamma": 15,
+      "limit": 0,
+      "weights": [
+        [
+          60,
+          20,
+          10
+        ],
+        [
+          30,
+          50,
+          20
+        ],
+        [
+          10,
+          30,
+          70
+        ]
+      ],
+      "table_sha256": "56dd89abd76c83d3b42970026e1887588c98d7f0ce2ec272c6f8dedc1228b0fd"
+    },
+    {
+      "source": "mixed",
+      "gamma": 15,
+      "limit": 50,
+      "weights": [
+        [
+          60,
+          20,
+          10
+        ],
+        [
+          30,
+          50,
+          20
+        ],
+        [
+          10,
+          30,
+          70
+        ]
+      ],
+      "table_sha256": "4cf0462fb3a8a80328676ceee9ab00ff89017adaee572f89bca85e314e92dd29"
+    }
+  ],
+  "SPDX-FileCopyrightText": "2026 Alexander Eichhorn",
+  "SPDX-License-Identifier": "GPL-3.0-only"
+}

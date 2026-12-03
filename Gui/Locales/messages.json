@@ -1,0 +1,1783 @@
+{
+  "SPDX-FileCopyrightText": "2026 Alexander Eichhorn",
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "copyright": "2026 Alexander Eichhorn",
+  "license": "GPL-3.0-only",
+  "messages": [
+    {
+      "id": "Status.LoadingModel",
+      "source": "Загрузка параметров модели {0}…",
+      "english": "Loading settings for {0}…"
+    },
+    {
+      "id": "Status.ModelLoaded",
+      "source": "Модель {0} · Параметры загружены",
+      "english": "{0} · Model settings loaded"
+    },
+    {
+      "id": "Status.PrintersFound",
+      "source": "Найдено: {0} · Выберите принтер",
+      "english": "Printers found: {0} · Select a printer"
+    },
+    {
+      "id": "Status.SelectionCanceled",
+      "source": "Выбор принтера отменён",
+      "english": "Printer selection canceled"
+    },
+    {
+      "id": "Status.PrinterApplied",
+      "source": "IP {0} подставлен · На вкладке «Печать» выбрана модель {1}",
+      "english": "IP {0} set · {1} selected on the Print tab"
+    },
+    {
+      "id": "Status.PrinterOptionsFailed",
+      "source": "IP {0} подставлен · Не удалось загрузить параметры модели {1}",
+      "english": "IP {0} set · Could not load settings for {1}"
+    },
+    {
+      "id": "Status.ModelRequired",
+      "source": "IP {0} подставлен · Выберите модель для {1} на вкладке «Печать»",
+      "english": "IP {0} set · Select the model for {1} on the Print tab"
+    },
+    {
+      "id": "Status.InkLevelsUpdated",
+      "source": "Уровни чернил обновлены · См. вкладку «Соединение»",
+      "english": "Ink levels updated · See the Connection tab"
+    },
+    {
+      "id": "Connection.PrinterName",
+      "source": "Имя принтера",
+      "english": "Printer name"
+    },
+    {
+      "id": "Connection.IPAddress",
+      "source": "IP-адрес",
+      "english": "IP address"
+    },
+    {
+      "id": "Connection.Identifying",
+      "source": "Определение модели принтера…",
+      "english": "Identifying printer model…"
+    },
+    {
+      "id": "Connection.ModelSelected",
+      "source": "Модель принтера выбрана: {0}",
+      "english": "Printer model selected: {0}"
+    },
+    {
+      "id": "Connection.ChooseModelOnPrint",
+      "source": "Выберите модель принтера на вкладке «Печать».",
+      "english": "Select the printer model on the Print tab."
+    },
+    {
+      "id": "Connection.Find",
+      "source": "Найти принтеры",
+      "english": "Find printers"
+    },
+    {
+      "id": "Connection.Searching",
+      "source": "Поиск принтеров Epson в сети…",
+      "english": "Searching for Epson printers on the network…"
+    },
+    {
+      "id": "Connection.Title",
+      "source": "Сетевые принтеры Epson",
+      "english": "Epson network printers"
+    },
+    {
+      "id": "Connection.UseAddress",
+      "source": "Использовать адрес",
+      "english": "Use address"
+    },
+    {
+      "id": "Connection.Cancel",
+      "source": "Отмена",
+      "english": "Cancel"
+    },
+    {
+      "id": "Connection.None",
+      "source": "В сети не найдено принтеров Epson.",
+      "english": "No Epson printers found on the network."
+    },
+    {
+      "id": "Connection.SearchFailed",
+      "source": "Ошибка поиска принтеров: ",
+      "english": "Printer search failed: "
+    },
+    {
+      "id": "Connection.CheckingQueue",
+      "source": "Проверка принтера очереди Windows…",
+      "english": "Checking the printer for the Windows queue…"
+    },
+    {
+      "id": "Connection.QueueConnected",
+      "source": "Принтер очереди Windows доступен. Печатные данные не отправлялись.",
+      "english": "The printer for the Windows queue is reachable. No print data was sent."
+    },
+    {
+      "id": "Connection.QueueOffline",
+      "source": "Принтер очереди Windows недоступен. Проверьте питание и подключение.",
+      "english": "The printer for the Windows queue is unreachable. Check power and connection."
+    },
+    {
+      "id": "Connection.QueueUnverified",
+      "source": "Для этого порта Windows не удалось подтвердить подключение принтера.",
+      "english": "Printer connectivity could not be verified for this Windows port."
+    },
+    {
+      "id": "Connection.QueueCheckFailed",
+      "source": "Проверка принтера не выполнена: ",
+      "english": "Printer check failed: "
+    },
+    {
+      "id": "AdvancedPrint.Panel",
+      "source": "Расширенные параметры печати",
+      "english": "Advanced print settings"
+    },
+    {
+      "id": "AdvancedPrint.PageDryTime",
+      "source": "Сушка после страницы",
+      "english": "Drying after page"
+    },
+    {
+      "id": "AdvancedPrint.ScanDryTime",
+      "source": "Сушка после прохода",
+      "english": "Drying after pass"
+    },
+    {
+      "id": "AdvancedPrint.ScanMinDryTime",
+      "source": "Минимальная сушка после прохода",
+      "english": "Minimum drying after pass"
+    },
+    {
+      "id": "AdvancedPrint.PlatenGap",
+      "source": "Зазор печатающей головки",
+      "english": "Platen gap"
+    },
+    {
+      "id": "AdvancedPrint.PaperThickness",
+      "source": "Толщина бумаги",
+      "english": "Paper thickness"
+    },
+    {
+      "id": "AdvancedPrint.VacuumIntensity",
+      "source": "Вакуумный прижим",
+      "english": "Paper suction"
+    },
+    {
+      "id": "AdvancedPrint.FeedAdjustment",
+      "source": "Коррекция подачи бумаги",
+      "english": "Paper feed adjustment"
+    },
+    {
+      "id": "AdvancedPrint.Weave",
+      "source": "Чередование проходов",
+      "english": "Weave"
+    },
+    {
+      "id": "AdvancedPrint.BandEnhancement",
+      "source": "Дополнительные проходы",
+      "english": "Extra passes"
+    },
+    {
+      "id": "AdvancedPrint.Default",
+      "source": "По настройкам бумаги / принтера",
+      "english": "Paper / printer default"
+    },
+    {
+      "id": "AdvancedPrint.Code",
+      "source": "Код ",
+      "english": "Code "
+    },
+    {
+      "id": "AdvancedPrint.Wide",
+      "source": "Wide",
+      "english": "Wide"
+    },
+    {
+      "id": "AdvancedPrint.Wider",
+      "source": "Wider",
+      "english": "Wider"
+    },
+    {
+      "id": "AdvancedPrint.Narrow",
+      "source": "Narrow",
+      "english": "Narrow"
+    },
+    {
+      "id": "Units.Measurement",
+      "source": "Measurement units",
+      "english": "Measurement units"
+    },
+    {
+      "id": "Units.Millimeters",
+      "source": "Millimeters (mm)",
+      "english": "Millimeters (mm)"
+    },
+    {
+      "id": "Units.Inches",
+      "source": "Inches (in)",
+      "english": "Inches (in)"
+    },
+    {
+      "id": "Button.OpenPrintQueue",
+      "source": "Open print queue",
+      "english": "Open print queue"
+    },
+    {
+      "id": "Message.221bdbfbfcaced46",
+      "source": " (код ",
+      "english": " (code "
+    },
+    {
+      "id": "Message.3b1ee7f190c76c00",
+      "source": " указан вес, но не выбран файл.",
+      "english": " has a weight but no file selected."
+    },
+    {
+      "id": "Message.d3376382b1fe5da2",
+      "source": ". Вывод листа не подтверждён.",
+      "english": ". Sheet ejection is not confirmed."
+    },
+    {
+      "id": "Message.b5a8c963702d3763",
+      "source": ". Подробности в журнале.",
+      "english": ". See the log for details."
+    },
+    {
+      "id": "Message.807bb01905e942b3",
+      "source": "; разрешений: ",
+      "english": "; resolutions: "
+    },
+    {
+      "id": "Message.92f3a4b44247c5b3",
+      "source": "; физических подач: ",
+      "english": "; physical feeds: "
+    },
+    {
+      "id": "Message.9f2a04da229a69c6",
+      "source": "{0} · {1:0.#} × {2:0.#} мм",
+      "english": "{0} · {1:0.#} × {2:0.#} mm"
+    },
+    {
+      "id": "Message.afbe1519f4f06954",
+      "source": "{0} · {1:N1} МБ",
+      "english": "{0} · {1:N1} MB"
+    },
+    {
+      "id": "Message.147c860d6570021c",
+      "source": "» должна быть 100, сейчас ",
+      "english": " must total 100; current total: "
+    },
+    {
+      "id": "Message.0b8306695b0eba82",
+      "source": "0 — без поправки. Ползунки автоматически сохраняют сумму 100%. В калибровке профили и поправки не применяются.",
+      "english": "0 means no adjustment. Sliders automatically total 100%. Calibration does not use profiles or these adjustments."
+    },
+    {
+      "id": "Message.684617eb20844267",
+      "source": "16 бит на канал",
+      "english": "16 bits per channel"
+    },
+    {
+      "id": "Message.ee214b51eb09f512",
+      "source": "16 бит сохраняет точность исходника. Перевод в 8 бит уменьшает её построчно.",
+      "english": "16-bit preserves source precision. Conversion to 8-bit is performed row by row."
+    },
+    {
+      "id": "Message.589ad95b6ce57711",
+      "source": "8 бит на канал",
+      "english": "8 bits per channel"
+    },
+    {
+      "id": "Message.8ecef2a98368f3c5",
+      "source": "90° по часовой стрелке",
+      "english": "90° clockwise"
+    },
+    {
+      "id": "Message.fe1e22b4170dca90",
+      "source": "Gamma: целое число от -15 до +15.",
+      "english": "Gamma must be an integer from -15 to +15."
+    },
+    {
+      "id": "Message.92ce017e47bda1c7",
+      "source": "GUI проверен: один канал, три профиля, остановка своего RIP. Физических заданий не отправлялось.",
+      "english": "GUI checked: single channel, three profiles and owned-process stop. No physical print jobs were sent."
+    },
+    {
+      "id": "Message.7310d91db4a5461c",
+      "source": "Ink Limit: целое число от -50 до +50.",
+      "english": "Ink Limit must be an integer from -50 to +50."
+    },
+    {
+      "id": "Message.448e469a04ddbbf8",
+      "source": "IP-адрес или имя",
+      "english": "IP address or host"
+    },
+    {
+      "id": "Message.0f233567f09d76a6",
+      "source": "PPI изображения должно быть больше нуля.",
+      "english": "Image PPI must be greater than zero."
+    },
+    {
+      "id": "Message.dee31a8ed3de09b2",
+      "source": "PPI исходника",
+      "english": "Source PPI"
+    },
+    {
+      "id": "Message.9a9ac1a5d559e319",
+      "source": "PRN-файл",
+      "english": "PRN file"
+    },
+    {
+      "id": "Message.a8ea4a89cd1fb2a5",
+      "source": "PRN-файл сформирован",
+      "english": "PRN file created"
+    },
+    {
+      "id": "Message.a89864391e166fe1",
+      "source": "RGB-таблица каналов",
+      "english": "RGB channel chart"
+    },
+    {
+      "id": "Message.8a73977a03404616",
+      "source": "RIP не вернул физические источники подачи.",
+      "english": "The RIP did not return physical paper feeds."
+    },
+    {
+      "id": "Message.14d832d3a53ac4c9",
+      "source": "RIP остановлен",
+      "english": "RIP stopped"
+    },
+    {
+      "id": "Message.0a0e5577abf3b327",
+      "source": "TCP/IP — принтер в сети",
+      "english": "TCP/IP — network printer"
+    },
+    {
+      "id": "Message.5e9061e794cd0c08",
+      "source": "TCP-порт",
+      "english": "TCP port"
+    },
+    {
+      "id": "Message.6248fadcbe9fd332",
+      "source": "TCP-порт: от 1 до 65535.",
+      "english": "TCP port must be from 1 to 65535."
+    },
+    {
+      "id": "Message.04ad9f14b4f9e040",
+      "source": "TCP-соединение установлено. Печатные данные не отправлялись.",
+      "english": "TCP connection established. No print data was sent."
+    },
+    {
+      "id": "Message.cd9c309be30b3dab",
+      "source": "USB — прямое подключение",
+      "english": "USB — direct connection"
+    },
+    {
+      "id": "Message.93679b9db51b6d3a",
+      "source": "USB-принтер",
+      "english": "USB printer"
+    },
+    {
+      "id": "Message.95388bf3f273cc6d",
+      "source": "USB-устройств: ",
+      "english": "USB devices: "
+    },
+    {
+      "id": "Message.14870441c0ab7129",
+      "source": "USB-устройство найдено; печатные данные не отправлялись.",
+      "english": "USB device found; no print data was sent."
+    },
+    {
+      "id": "Message.5dc49c15fb33d0ef",
+      "source": "USB-устройство не найдено.",
+      "english": "USB device not found."
+    },
+    {
+      "id": "Message.ec17a1670dbeaabf",
+      "source": "X подачи, мм",
+      "english": "Feed X, mm"
+    },
+    {
+      "id": "Message.1af3f514e09da91a",
+      "source": "Y подачи, мм",
+      "english": "Feed Y, mm"
+    },
+    {
+      "id": "Message.f728013a857673c7",
+      "source": "Автоматически: 0° или 90°",
+      "english": "Automatic: 0° or 90°"
+    },
+    {
+      "id": "Message.186835b817746040",
+      "source": "Автоповорот работает вместе с подгонкой под лист.",
+      "english": "Automatic rotation requires fit to page."
+    },
+    {
+      "id": "Message.5d802d82c3202314",
+      "source": "Альбомная (Landscape)",
+      "english": "Landscape"
+    },
+    {
+      "id": "Message.cb76052cb21fc48e",
+      "source": "Аргумент содержит нулевой символ.",
+      "english": "An argument contains a null character."
+    },
+    {
+      "id": "Message.8098509b5d00b814",
+      "source": "Без отправки печати",
+      "english": "No print submission"
+    },
+    {
+      "id": "Message.d2306b3152ea3b11",
+      "source": "Без поворота",
+      "english": "No rotation"
+    },
+    {
+      "id": "Message.0309a171b9976c83",
+      "source": "В обе стороны",
+      "english": "Bidirectional"
+    },
+    {
+      "id": "Message.ab0e900dca9a8b3e",
+      "source": "В одну сторону",
+      "english": "Unidirectional"
+    },
+    {
+      "id": "Message.9a6c013125a8f37f",
+      "source": "Веса смешивания: от 0 до 100.",
+      "english": "Blend weights must be from 0 to 100."
+    },
+    {
+      "id": "Message.3681a2658ab51b2d",
+      "source": "Вписать",
+      "english": "Fit"
+    },
+    {
+      "id": "Message.655d9486d96cb29d",
+      "source": "Вписать в печатную область и центрировать",
+      "english": "Fit to printable area and center"
+    },
+    {
+      "id": "Message.a6eafcd1f38be589",
+      "source": "Входной и выходной файлы должны различаться.",
+      "english": "Input and output files must differ."
+    },
+    {
+      "id": "Message.7050b30fff309559",
+      "source": "Выберите TIFF / PGM / PPM",
+      "english": "Select a TIFF / PGM / PPM image"
+    },
+    {
+      "id": "Message.273bb294bde8b1e2",
+      "source": "Выберите USB-принтер или укажите его точный идентификатор.",
+      "english": "Select a USB printer or enter its exact identifier."
+    },
+    {
+      "id": "Message.2db756598af591d9",
+      "source": "Выберите USB-принтер.",
+      "english": "Select a USB printer."
+    },
+    {
+      "id": "Message.a44ab1f237367b03",
+      "source": "Выберите изображение",
+      "english": "Select an image"
+    },
+    {
+      "id": "Message.53139c14020b841c",
+      "source": "Выберите канал калибровки.",
+      "english": "Select a calibration channel."
+    },
+    {
+      "id": "Message.6914a4363f669051",
+      "source": "Выберите очередь Windows.",
+      "english": "Select a Windows printer queue."
+    },
+    {
+      "id": "Message.30171c2b5fcc5e78",
+      "source": "Выберите первый профиль.",
+      "english": "Select the first profile."
+    },
+    {
+      "id": "Message.01b25d91ad686057",
+      "source": "Выберите способ отправки.",
+      "english": "Select an output destination."
+    },
+    {
+      "id": "Message.65f079201df39ddb",
+      "source": "Выберите существующий TIFF, PGM или PPM.",
+      "english": "Select an existing TIFF, PGM or PPM file."
+    },
+    {
+      "id": "Message.6b3c3ad9f9109496",
+      "source": "Выберите файл или перетащите его в окно. Изображение обрабатывает RIP построчно.",
+      "english": "Select a file or drop it onto this window. The RIP processes the image row by row."
+    },
+    {
+      "id": "Message.a4050cff41911adc",
+      "source": "Выберите физический источник подачи.",
+      "english": "Select a physical paper feed."
+    },
+    {
+      "id": "Message.a413d0a1c6ad9bde",
+      "source": "Выбрать…",
+      "english": "Browse…"
+    },
+    {
+      "id": "Message.2aa795751861d525",
+      "source": "Высота, мм",
+      "english": "Height, mm"
+    },
+    {
+      "id": "Message.bf3ec1c6101a1db1",
+      "source": "Выходная папка не существует.",
+      "english": "The output directory does not exist."
+    },
+    {
+      "id": "Message.f4439f37509b8b24",
+      "source": "Выходной файл",
+      "english": "Output file"
+    },
+    {
+      "id": "Message.07408305b9cb4d76",
+      "source": "Глянцевая (GlossyPhoto)",
+      "english": "Glossy (GlossyPhoto)"
+    },
+    {
+      "id": "Message.ef05d57959cfde50",
+      "source": "Готово",
+      "english": "Ready"
+    },
+    {
+      "id": "Message.7102f1a93d2c85c8",
+      "source": "Дизеринг",
+      "english": "Dithering"
+    },
+    {
+      "id": "Message.be62fcf9edbef773",
+      "source": "Для одного канала выберите серое изображение. Для RGB-таблицы нужен калибровочный файл, в котором цвет кодирует канал и количество чернил.",
+      "english": "Use a grayscale image for a single channel. An RGB chart must encode the channel and ink amount in its pixel colors."
+    },
+    {
+      "id": "Message.13bcebc6abac74e8",
+      "source": "Для профиля ",
+      "english": "Profile "
+    },
+    {
+      "id": "Message.93a9fcb97cef50ea",
+      "source": "Для ручного выбора 8/16 бит сначала пересоберите RIP. Текущий EXE берёт разрядность из файла.",
+      "english": "Rebuild the RIP to select 8/16-bit input manually. This EXE preserves the file depth."
+    },
+    {
+      "id": "Message.97c459a6bb7c9174",
+      "source": "Журнал",
+      "english": "Log"
+    },
+    {
+      "id": "Message.a164648aa7b2ff8d",
+      "source": "Журнал текущего сеанса",
+      "english": "Current session log"
+    },
+    {
+      "id": "Message.6e6be01af8e57005",
+      "source": "Загрузка изображения…",
+      "english": "Loading image…"
+    },
+    {
+      "id": "Message.cfda7e76f8dc4e85",
+      "source": "Задание завершилось с ошибкой, код ",
+      "english": "Job failed with exit code "
+    },
+    {
+      "id": "Message.097d08a0f0ecfdbc",
+      "source": "Задать положение вручную",
+      "english": "Set position manually"
+    },
+    {
+      "id": "Message.d2b421c5e2b5a895",
+      "source": "Запрошена отмена: прекращаем чтение изображения, завершаем сформированные проходы и страницу. Ожидайте завершения передачи.",
+      "english": "Cancellation requested: stopping source reads and finishing pending passes and the page. Waiting for transmission to finish."
+    },
+    {
+      "id": "Message.cea1694bd7be71ae",
+      "source": "Запуск: ",
+      "english": "Started: "
+    },
+    {
+      "id": "Message.21756a808e2695bd",
+      "source": "Запустите GUI через VirageRIP.exe (режим STA).",
+      "english": "Start the GUI with VirageRIP.exe (STA mode)."
+    },
+    {
+      "id": "Message.e5f534734c3678af",
+      "source": "Изображение",
+      "english": "Image"
+    },
+    {
+      "id": "Message.9746fa6101f0ab78",
+      "source": "Изображение {0:0.#} × {1:0.#} мм. Перетащите мышью; пунктир — печатная область. Оранжевый треугольник — начало печати.",
+      "english": "Image {0:0.#} × {1:0.#} mm. Drag to position; dashed lines mark printable bounds. The orange triangle marks the print start."
+    },
+    {
+      "id": "Message.81df42851cee4dee",
+      "source": "Изображения TIFF / PGM / PPM|*.tif;*.tiff;*.pgm;*.ppm|Все файлы|*.*",
+      "english": "TIFF / PGM / PPM images|*.tif;*.tiff;*.pgm;*.ppm|All files|*.*"
+    },
+    {
+      "id": "Message.88e7f7622d9a3cc1",
+      "source": "Истекло время получения параметров RIP.",
+      "english": "The RIP parameter query timed out."
+    },
+    {
+      "id": "Message.860c7c2ed7c269a3",
+      "source": "Как в исходном файле",
+      "english": "Preserve source depth"
+    },
+    {
+      "id": "Message.8564a3e8e71320a4",
+      "source": "Калибровка",
+      "english": "Calibration"
+    },
+    {
+      "id": "Message.c4934c21862c40f0",
+      "source": "Калибровка одного канала",
+      "english": "Single-channel calibration"
+    },
+    {
+      "id": "Message.56765693966f34d3",
+      "source": "Калибровочная RGB-таблица каналов",
+      "english": "RGB channel calibration chart"
+    },
+    {
+      "id": "Message.16f85365856fc9af",
+      "source": "Калибровочный лимит: от 0 до 100.",
+      "english": "Calibration limit must be from 0 to 100."
+    },
+    {
+      "id": "Message.a9cd3794fd35fd0a",
+      "source": "Канал",
+      "english": "Channel"
+    },
+    {
+      "id": "Message.eccb16f0063a1ec8",
+      "source": "Книжная (Portrait)",
+      "english": "Portrait"
+    },
+    {
+      "id": "Message.8ad7cb8a7278e7cb",
+      "source": "Количество активных профилей: от 1 до 3.",
+      "english": "The number of active profiles must be from 1 to 3."
+    },
+    {
+      "id": "Message.464827a24adcdfe4",
+      "source": "Количество копий: от 1 до 999.",
+      "english": "The number of copies must be from 1 to 999."
+    },
+    {
+      "id": "Message.d302ab62a893210e",
+      "source": "Команда PowerShell",
+      "english": "PowerShell command"
+    },
+    {
+      "id": "Message.52f5adfe4b670da5",
+      "source": "Копий",
+      "english": "Copies"
+    },
+    {
+      "id": "Message.1ecddf40bfeb28ab",
+      "source": "Копировать",
+      "english": "Copy"
+    },
+    {
+      "id": "Message.b3ea61250550ce72",
+      "source": "Кривые",
+      "english": "Curves"
+    },
+    {
+      "id": "Message.e17745a70c0ccc82",
+      "source": "Лимит 100% означает полную калибровочную подачу. Он не связан с поправкой Ink Limit на вкладке «Кривые».",
+      "english": "100% means full calibration ink demand. This is separate from the Ink Limit adjustment on the Curves tab."
+    },
+    {
+      "id": "Message.49753a37d1de19b7",
+      "source": "Лимит, % (0…100)",
+      "english": "Limit, % (0…100)"
+    },
+    {
+      "id": "Message.634296051ffc94f9",
+      "source": "Листовая подача (Standard)",
+      "english": "Sheet feed (Standard)"
+    },
+    {
+      "id": "Message.9bf6af5a13127e1a",
+      "source": "Лоток CD/DVD",
+      "english": "CD/DVD tray"
+    },
+    {
+      "id": "Message.91377953a789cace",
+      "source": "Масштабирование",
+      "english": "Scaling"
+    },
+    {
+      "id": "Message.38255aa8fb5c1b3d",
+      "source": "Матовая (Matte)",
+      "english": "Matte"
+    },
+    {
+      "id": "Message.f807c6ec743b9561",
+      "source": "Модель принтера",
+      "english": "Printer model"
+    },
+    {
+      "id": "Message.40952bc2727953bc",
+      "source": "Модель: ",
+      "english": "Model: "
+    },
+    {
+      "id": "Message.7d55ed3f19e15de4",
+      "source": "Направление печати",
+      "english": "Print direction"
+    },
+    {
+      "id": "Message.2797a26fd0c2170a",
+      "source": "Настройки не сохранены: ",
+      "english": "Settings were not saved: "
+    },
+    {
+      "id": "Message.231f86344287bcde",
+      "source": "Не задан файл уменьшенного предпросмотра.",
+      "english": "No thumbnail output file was specified."
+    },
+    {
+      "id": "Message.c5da4a3a89345467",
+      "source": "Не найден virage-print.exe. Разместите GUI рядом с каталогом dist.",
+      "english": "virage-print.exe was not found. Place the GUI beside the dist directory."
+    },
+    {
+      "id": "Message.c94c79ba8565268a",
+      "source": "Не удалось восстановить настройки: ",
+      "english": "Could not restore settings: "
+    },
+    {
+      "id": "Message.b966e7066c07a836",
+      "source": "Не удалось запустить RIP.",
+      "english": "Could not start the RIP."
+    },
+    {
+      "id": "Message.d5e7785ec9612466",
+      "source": "Не удалось открыть VirageRIP Light: ",
+      "english": "Could not open VirageRIP Light: "
+    },
+    {
+      "id": "Message.b2f4e6e91522b583",
+      "source": "Не удалось получить полный каталог параметров модели.",
+      "english": "Could not obtain the complete model capabilities."
+    },
+    {
+      "id": "Message.aa983dfafa57ae5b",
+      "source": "Неактивный профиль смешивания.",
+      "english": "The blend profile is inactive."
+    },
+    {
+      "id": "Message.06171084281c7cce",
+      "source": "Недоступное значение: ",
+      "english": "Unavailable value: "
+    },
+    {
+      "id": "Message.ff5ad6a99436d885",
+      "source": "Неизвестный режим печати.",
+      "english": "Unknown print mode."
+    },
+    {
+      "id": "Message.a1f4adea80184fb6",
+      "source": "Нет ответа за 4 секунды. Проверьте адрес, порт и питание принтера.",
+      "english": "No response within 4 seconds. Check the address, port and printer power."
+    },
+    {
+      "id": "Message.1978dd26a64b3faf",
+      "source": "Нет соединения: ",
+      "english": "Connection failed: "
+    },
+    {
+      "id": "Message.603e460bf59cac0f",
+      "source": "Обновить",
+      "english": "Refresh"
+    },
+    {
+      "id": "Message.160f656fcdb76cd5",
+      "source": "Общая смесь: ",
+      "english": "Overall blend: "
+    },
+    {
+      "id": "Message.32d41ff1d79d3a4e",
+      "source": "Обычная (Plain)",
+      "english": "Plain"
+    },
+    {
+      "id": "Message.0058d0a5e7de7574",
+      "source": "Обычная печать с профилями",
+      "english": "Print with profiles"
+    },
+    {
+      "id": "Message.1e1601eff20d35c7",
+      "source": "Один канал: ",
+      "english": "Single channel: "
+    },
+    {
+      "id": "Message.5aaf249424bfe08e",
+      "source": "Оранжевый треугольник — начало печати, физический край подачи листа.",
+      "english": "The orange triangle marks the print start at the sheet's physical leading edge."
+    },
+    {
+      "id": "Message.0f9b4f005a7d197a",
+      "source": "Ориентация макета",
+      "english": "Layout orientation"
+    },
+    {
+      "id": "Message.cf603305afaedeee",
+      "source": "Останавливает текущий процесс RIP. Уже переданные принтеру данные могут продолжить печататься.",
+      "english": "Requests cancellation of the current RIP job. Already transmitted data may continue printing."
+    },
+    {
+      "id": "Message.9d1aafa40f488121",
+      "source": "Отмена печати",
+      "english": "Cancel printing"
+    },
+    {
+      "id": "Message.4da4ce37aaa9a671",
+      "source": "Остановить текущий RIP и закрыть окно?",
+      "english": "Stop the current RIP job and close this window?"
+    },
+    {
+      "id": "Message.6727809b8ac96ce6",
+      "source": "От края загрузки",
+      "english": "From feed edge"
+    },
+    {
+      "id": "Message.0df7e18370131f50",
+      "source": "Открыть…",
+      "english": "Open…"
+    },
+    {
+      "id": "Message.2bd622c8fc8794c0",
+      "source": "Отмена: завершение страницы · ",
+      "english": "Cancelling: finishing page · "
+    },
+    {
+      "id": "Message.eed8f38edd15b253",
+      "source": "Отмена: поток страницы завершён; ожидайте вывода листа",
+      "english": "Cancelled: page stream finished; waiting for sheet ejection"
+    },
+    {
+      "id": "Message.f78438c50ee33dd7",
+      "source": "Отправить в",
+      "english": "Output destination"
+    },
+    {
+      "id": "Message.9e52fbe078dfe965",
+      "source": "Очередей Windows: ",
+      "english": "Windows queues: "
+    },
+    {
+      "id": "Message.2bc64615a71fddac",
+      "source": "Очередь RAW",
+      "english": "RAW queue"
+    },
+    {
+      "id": "Message.52156575141c0f71",
+      "source": "Очередь Windows",
+      "english": "Windows queue"
+    },
+    {
+      "id": "Message.9c428b5770691830",
+      "source": "Очередь Windows — RAW",
+      "english": "Windows queue — RAW"
+    },
+    {
+      "id": "Message.23a8475c84beb4e0",
+      "source": "Очередь Windows найдена; печатные данные не отправлялись.",
+      "english": "Windows queue found; no print data was sent."
+    },
+    {
+      "id": "Message.6f185910e90a81d1",
+      "source": "Очередь Windows не найдена.",
+      "english": "Windows queue not found."
+    },
+    {
+      "id": "Message.8965271d3c97c79d",
+      "source": "Очистить",
+      "english": "Clear"
+    },
+    {
+      "id": "Message.a9ad0cdbe41e987d",
+      "source": "Ошибка при отмене, код ",
+      "english": "Cancellation failed with exit code "
+    },
+    {
+      "id": "Message.37eceb9f52a56f08",
+      "source": "Ошибка: ",
+      "english": "Error: "
+    },
+    {
+      "id": "Message.994fb7f4ad33b6e3",
+      "source": "Параметры модели загружены",
+      "english": "Model capabilities loaded"
+    },
+    {
+      "id": "Message.f791b770bdf14ed7",
+      "source": "Параметры модели не загружены.",
+      "english": "Model capabilities are not loaded."
+    },
+    {
+      "id": "Message.65bde9d1919f18d2",
+      "source": "Передача растра в RIP",
+      "english": "Input raster depth"
+    },
+    {
+      "id": "Message.557d8dce39fc7ec0",
+      "source": "Перезаписать выходной PRN-файл?",
+      "english": "Overwrite the output PRN file?"
+    },
+    {
+      "id": "Message.81ce609214859f2d",
+      "source": "пересоберите|пересборки",
+      "english": "rebuild"
+    },
+    {
+      "id": "Message.0403865b640e44c1",
+      "source": "Печатать",
+      "english": "Print"
+    },
+    {
+      "id": "Message.26834363c1b94b36",
+      "source": "Печатать калибровку",
+      "english": "Print calibration"
+    },
+    {
+      "id": "Message.fbef416c7b1a814e",
+      "source": "Печатный поток PRN|*.prn",
+      "english": "PRN print stream|*.prn"
+    },
+    {
+      "id": "Message.0e08cc3c93f97d7b",
+      "source": "Печатный поток будет записан в файл. Принтер не открывается.",
+      "english": "The print stream will be written to a file. No printer will be opened."
+    },
+    {
+      "id": "Message.e922cbb3580383e4",
+      "source": "Печать",
+      "english": "Print"
+    },
+    {
+      "id": "Message.a4b99edb1e7ca751",
+      "source": "Плотная матовая (MatteHeavy)",
+      "english": "Heavy matte (MatteHeavy)"
+    },
+    {
+      "id": "Message.93f3d6b8dc129aff",
+      "source": "По центру",
+      "english": "Center"
+    },
+    {
+      "id": "Message.2d4cea9260543708",
+      "source": "Поворот",
+      "english": "Rotation"
+    },
+    {
+      "id": "Message.ae42e86a46be7544",
+      "source": "Подача бумаги",
+      "english": "Paper feed"
+    },
+    {
+      "id": "Message.32e954866209d61c",
+      "source": "Подготовка предпросмотра…",
+      "english": "Preparing preview…"
+    },
+    {
+      "id": "Message.30c7d66068e470cf",
+      "source": "Показать команду",
+      "english": "Show command"
+    },
+    {
+      "id": "Message.8b0130c9c16325d9",
+      "source": "Положение",
+      "english": "Position"
+    },
+    {
+      "id": "Message.2ca9481b59288e50",
+      "source": "Полуглянцевая (Semigloss)",
+      "english": "Semigloss"
+    },
+    {
+      "id": "Message.a0015cf510bdaa6e",
+      "source": "Полутона",
+      "english": "Midtones"
+    },
+    {
+      "id": "Message.8e37eaa0084b19e2",
+      "source": "Полутона · M",
+      "english": "Midtones · M"
+    },
+    {
+      "id": "Message.6b4d59d502a44820",
+      "source": "Поля принтера сохраняются. При ручном положении начало изображения должно находиться в печатной области.",
+      "english": "Printer margins are preserved. A manual image origin must lie inside the printable area."
+    },
+    {
+      "id": "Message.e7764e3cb8b576ab",
+      "source": "Поправки",
+      "english": "Adjustments"
+    },
+    {
+      "id": "Message.4b61f4c5e5b865c8",
+      "source": "Поток передан принтеру",
+      "english": "Stream sent to printer"
+    },
+    {
+      "id": "Message.02e2026a5314d7ee",
+      "source": "Потоковая печать · TIFF 8/16 бит",
+      "english": "Streaming printing · TIFF 8/16-bit"
+    },
+    {
+      "id": "Message.40f13a385e6628a8",
+      "source": "Предпросмотр и размещение",
+      "english": "Preview and placement"
+    },
+    {
+      "id": "Message.5e1a3da0a115c3da",
+      "source": "Предпросмотр не получен за 30 секунд.",
+      "english": "No preview received within 30 seconds."
+    },
+    {
+      "id": "Message.36eb685ae99555ca",
+      "source": "Предпросмотр превышает 1024 пикселя.",
+      "english": "The preview exceeds 1024 pixels."
+    },
+    {
+      "id": "Message.5001b2a0082199b7",
+      "source": "Предпросмотр: ",
+      "english": "Preview: "
+    },
+    {
+      "id": "Message.585b6a75abbb191b",
+      "source": "Принтер и бумага",
+      "english": "Printer and paper"
+    },
+    {
+      "id": "Message.87cb1172f2cd5834",
+      "source": "Проверить связь",
+      "english": "Test connection"
+    },
+    {
+      "id": "Message.e56a412d12852fef",
+      "source": "Проверка",
+      "english": "Test"
+    },
+    {
+      "id": "Message.a8132384b8f24d61",
+      "source": "Проверка TCP-соединения…",
+      "english": "Testing TCP connection…"
+    },
+    {
+      "id": "Message.2eda8005ec6cde1f",
+      "source": "Проверка связи не отправляет печатные данные. Передача потока не означает завершение механической печати.",
+      "english": "Connection tests send no print data. Stream transmission does not confirm mechanical print completion."
+    },
+    {
+      "id": "Message.30c61037264baafe",
+      "source": "Профили",
+      "english": "Profiles"
+    },
+    {
+      "id": "Message.4ff5454236cd36b1",
+      "source": "Профили|*.quad;*.tcp;*.tiragecurves|Все файлы|*.*",
+      "english": "Profiles|*.quad;*.tcp;*.tiragecurves|All files|*.*"
+    },
+    {
+      "id": "Message.30e5aa68aa0a48a6",
+      "source": "Профиль ",
+      "english": "Profile "
+    },
+    {
+      "id": "Message.571c3cf597f3c2af",
+      "source": "Профиль не найден: ",
+      "english": "Profile not found: "
+    },
+    {
+      "id": "Message.8cc4edf91b2098a7",
+      "source": "Профильная печать",
+      "english": "Profile printing"
+    },
+    {
+      "id": "Message.ceea1a7ba15f6b3c",
+      "source": "Прямой USB",
+      "english": "Direct USB"
+    },
+    {
+      "id": "Message.eb26a20b1bb80885",
+      "source": "Раздельно: света, полутона и тени",
+      "english": "Separate highlights, midtones and shadows"
+    },
+    {
+      "id": "Message.366a9d97c3f87751",
+      "source": "Размер без подгонки",
+      "english": "Size without fitting"
+    },
+    {
+      "id": "Message.701c1d44570edb47",
+      "source": "Размер бумаги недоступен для модели.",
+      "english": "This paper size is unavailable for the model."
+    },
+    {
+      "id": "Message.9de3e75e42283a67",
+      "source": "Размер листа проверяется RIP перед отправкой.",
+      "english": "The RIP checks the sheet size before sending."
+    },
+    {
+      "id": "Message.37403fb837232d29",
+      "source": "Масштаб, %",
+      "english": "Scaling, %"
+    },
+    {
+      "id": "Message.b90a4f61c3ddf243",
+      "source": "Размещение",
+      "english": "Layout"
+    },
+    {
+      "id": "Message.96ac3bcb29bb3551",
+      "source": "Размещение и печать",
+      "english": "Layout and printing"
+    },
+    {
+      "id": "Message.adc3b01f3c15512f",
+      "source": "Разрешение",
+      "english": "Resolution"
+    },
+    {
+      "id": "Message.8e8076c031e8804d",
+      "source": "Разрядность растра: как в файле, 8 или 16 бит.",
+      "english": "Raster depth must be source, 8 or 16 bits."
+    },
+    {
+      "id": "Message.4891cd4a924dc51e",
+      "source": "Режим задания",
+      "english": "Job mode"
+    },
+    {
+      "id": "Message.8a991acb3a463ba1",
+      "source": "Режим: ",
+      "english": "Mode: "
+    },
+    {
+      "id": "Message.b2d042b7ac8ac9d5",
+      "source": "Режим: профильная печать",
+      "english": "Mode: profile printing"
+    },
+    {
+      "id": "Message.3e6d84661e4dd43f",
+      "source": "Рулон (Roll)",
+      "english": "Roll"
+    },
+    {
+      "id": "Message.052cf51531d26ec4",
+      "source": "Сверху (Y), мм",
+      "english": "Top (Y), mm"
+    },
+    {
+      "id": "Message.9739bb16d42ff5e5",
+      "source": "Света",
+      "english": "Highlights"
+    },
+    {
+      "id": "Message.c737d433bb4c9811",
+      "source": "Света / полутона / тени",
+      "english": "Highlights / midtones / shadows"
+    },
+    {
+      "id": "Message.c95ebbd9957f0687",
+      "source": "Света · H",
+      "english": "Highlights · H"
+    },
+    {
+      "id": "Message.b5311f8310fc61e4",
+      "source": "Свой размер",
+      "english": "Custom size"
+    },
+    {
+      "id": "Message.fb9a46851c72a674",
+      "source": "Сейчас — как в файле. Ручные 8/16 бит станут доступны после пересборки RIP.",
+      "english": "Source depth is preserved. Rebuild the RIP to enable manual 8/16-bit selection."
+    },
+    {
+      "id": "Message.6999f26de02a7b3f",
+      "source": "Слева (X), мм",
+      "english": "Left (X), mm"
+    },
+    {
+      "id": "Message.d5f8f92d901a2343",
+      "source": "Смешивание",
+      "english": "Blending"
+    },
+    {
+      "id": "Message.de22a007e86bce1d",
+      "source": "Сначала обновите параметры выбранной модели.",
+      "english": "Refresh the selected model's capabilities first."
+    },
+    {
+      "id": "Message.828dd2b32ee80bdd",
+      "source": "Соединение",
+      "english": "Connection"
+    },
+    {
+      "id": "Message.02a8c39eb7c52014",
+      "source": "Сохранить PRN-файл",
+      "english": "Save PRN file"
+    },
+    {
+      "id": "Message.ee96e239c644632e",
+      "source": "Сохранить…",
+      "english": "Save…"
+    },
+    {
+      "id": "Message.4ab65b2f42e7b044",
+      "source": "Список использует USBPRINT Windows. Также можно ввести точный путь или уникальный идентификатор устройства.",
+      "english": "The list uses Windows USBPRINT. You can also enter an exact path or a unique device identifier."
+    },
+    {
+      "id": "Message.0d1f339f62d904c1",
+      "source": "Способ отправки",
+      "english": "Output method"
+    },
+    {
+      "id": "Message.321d5862b2e009a1",
+      "source": "Сумма весов в области «",
+      "english": "Blend weights for "
+    },
+    {
+      "id": "Message.aabcafff9859bbc1",
+      "source": "Сумма: света {0} / полутона {1} / тени {2}   (нужно по 100)",
+      "english": "Totals: highlights {0} / midtones {1} / shadows {2}   (100 each)"
+    },
+    {
+      "id": "Message.45743b9f5bfcf683",
+      "source": "Сформировать PRN",
+      "english": "Create PRN"
+    },
+    {
+      "id": "Message.6488b06aa2138f65",
+      "source": "Тени",
+      "english": "Shadows"
+    },
+    {
+      "id": "Message.f8582d0e90c85e1e",
+      "source": "Тени · S",
+      "english": "Shadows · S"
+    },
+    {
+      "id": "Message.b2d84e8dad422e19",
+      "source": "Тип бумаги",
+      "english": "Paper type"
+    },
+    {
+      "id": "Message.8fbab32535fce75f",
+      "source": "Только профиль 1",
+      "english": "Profile 1 only"
+    },
+    {
+      "id": "Message.5226b0b4bca46856",
+      "source": "У модели нет физического источника подачи.",
+      "english": "The model has no physical paper feed."
+    },
+    {
+      "id": "Message.e93f6040411a5daa",
+      "source": "Укажите IP-адрес или имя принтера без http:// и номера порта.",
+      "english": "Enter a printer IP address or hostname without http:// or a port number."
+    },
+    {
+      "id": "Message.adf3c00ae901d600",
+      "source": "Укажите адрес принтера.",
+      "english": "Enter the printer address."
+    },
+    {
+      "id": "Message.46daf8936da72cd9",
+      "source": "Укажите выходной PRN-файл на вкладке «Соединение».",
+      "english": "Specify the output PRN file on the Connection tab."
+    },
+    {
+      "id": "Message.995242964717d78e",
+      "source": "Укажите размер листа в миллиметрах.",
+      "english": "Enter the sheet size in millimeters."
+    },
+    {
+      "id": "Message.f09b0d3eaf72475a",
+      "source": "Уменьшенное изображение превышает 4 МБ.",
+      "english": "The thumbnail exceeds 4 MB."
+    },
+    {
+      "id": "Message.4fee8337a366b513",
+      "source": "Установленный движок не поддерживает предпросмотр. Пересоберите RIP: .\\Build-Windows.ps1 -VerifyTiff, затем перезапустите GUI.",
+      "english": "The installed engine does not support previews. Rebuild with .\\Build-Windows.ps1 -VerifyTiff, then restart the GUI."
+    },
+    {
+      "id": "Message.451e6f4aee3db94f",
+      "source": "Установленный чёрный",
+      "english": "Installed black"
+    },
+    {
+      "id": "Message.96030ed43490cfdd",
+      "source": "Формат листа",
+      "english": "Sheet size"
+    },
+    {
+      "id": "Message.874af133a998cdcd",
+      "source": "Форматы .quad, .tcp, .tiragecurves. Первый профиль обязателен; остальные можно оставить пустыми.",
+      "english": "Formats: .quad, .tcp, .tiragecurves. The first profile is required; the others may be left empty."
+    },
+    {
+      "id": "Message.cabbeddd93315c63",
+      "source": "Формирование PRN остановлено; файл может быть неполным.",
+      "english": "PRN creation stopped; the file may be incomplete."
+    },
+    {
+      "id": "Message.94da7f88faee49f3",
+      "source": "Формирование и передача · ",
+      "english": "Rendering and sending · "
+    },
+    {
+      "id": "Message.b8686bb7d58f3a67",
+      "source": "Фотобумага (Photo)",
+      "english": "Photo paper (Photo)"
+    },
+    {
+      "id": "Message.16540a261e88f691",
+      "source": "Чёрные чернила",
+      "english": "Black ink"
+    },
+    {
+      "id": "Message.a8fd9b8cb1dedf98",
+      "source": "Ширина, мм",
+      "english": "Width, mm"
+    },
+    {
+      "id": "Message.f6b8da18017ed484",
+      "source": "Этот EXE не поддерживает штатную отмену. Процесс остановлен без гарантии вывода листа; требуется пересборка RIP.",
+      "english": "This EXE does not support cooperative cancellation. The process was stopped without guaranteed sheet ejection; rebuild the RIP."
+    },
+    {
+      "id": "Message.a4fe65264ef7dbb3",
+      "source": "Language",
+      "english": "Language"
+    },
+    {
+      "id": "Message.bdb9451f02fbbc94",
+      "source": "Photo Black",
+      "english": "Photo Black"
+    },
+    {
+      "id": "Message.af217fac00a340a5",
+      "source": "Matte Black",
+      "english": "Matte Black"
+    },
+    {
+      "id": "Message.03f44b3e120c5d76",
+      "source": "Gamma (−15…+15)",
+      "english": "Gamma (−15…+15)"
+    },
+    {
+      "id": "Message.2bb8e962f4c0be7a",
+      "source": "Ink Limit (−50…+50)",
+      "english": "Ink Limit (−50…+50)"
+    },
+    {
+      "id": "Message.03f3609cf4344e10",
+      "source": "Loading interface modules...",
+      "english": "Loading interface modules..."
+    },
+    {
+      "id": "Message.2508ad5fddbc8e4c",
+      "source": "Loading printers and paper sizes...",
+      "english": "Loading printers and paper sizes..."
+    },
+    {
+      "id": "Message.3c130f99d00e1340",
+      "source": "Preparing the workspace...",
+      "english": "Preparing the workspace..."
+    },
+    {
+      "id": "Message.3e77403b37bd16fe",
+      "source": "Loading printer options and preferences...",
+      "english": "Loading printer options and preferences..."
+    },
+    {
+      "id": "Message.40a0f060ca46474f",
+      "source": "16-bit RGB ink selectors. R and B select the ink; G controls coverage. No color management.",
+      "english": "16-bit RGB ink selectors. R and B select the ink; G controls coverage. No color management."
+    },
+    {
+      "id": "Message.cfb30477c4abb124",
+      "source": "16-bit grayscale patches on A4. Print through the profile you are linearizing.",
+      "english": "16-bit grayscale patches on A4. Print through the profile you are linearizing."
+    },
+    {
+      "id": "Message.041c8364cf9158c2",
+      "source": "A4 tonal test page",
+      "english": "A4 tonal test page"
+    },
+    {
+      "id": "Message.2d7c349e1cfed010",
+      "source": "Channel names",
+      "english": "Channel names"
+    },
+    {
+      "id": "Message.bdfec3c4f1337b7c",
+      "source": "Choose a different file from the current input image.",
+      "english": "Choose a different file from the current input image."
+    },
+    {
+      "id": "Message.42798b475ae9b967",
+      "source": "Select TCP/IP, direct USB or a Windows print queue to read ink levels.",
+      "english": "Select TCP/IP, direct USB or a Windows print queue to read ink levels."
+    },
+    {
+      "id": "Message.f74f4d14f2ee286c",
+      "source": "Generate TIFF...",
+      "english": "Generate TIFF..."
+    },
+    {
+      "id": "Message.456e64a8f20b4d01",
+      "source": "Generate calibration target",
+      "english": "Generate calibration target"
+    },
+    {
+      "id": "Message.4ae80af638f136aa",
+      "source": "Generate linearization patches",
+      "english": "Generate linearization patches"
+    },
+    {
+      "id": "Message.03b4bcf7ab1ce362",
+      "source": "Head cleaning",
+      "english": "Head cleaning"
+    },
+    {
+      "id": "Message.736dd96ab166d559",
+      "source": "Ink Limit, % (0–100)",
+      "english": "Ink Limit, % (0–100)"
+    },
+    {
+      "id": "Message.284341b56142688b",
+      "source": "Ink cartridge status",
+      "english": "Ink cartridge status"
+    },
+    {
+      "id": "Message.67349ea609f16ea3",
+      "source": "Ink channels",
+      "english": "Ink channels"
+    },
+    {
+      "id": "Message.ce0a8590f911e3f6",
+      "source": "Ink levels are unavailable. Check SNMP access or the USB connection.",
+      "english": "Ink levels are unavailable. Check SNMP access or the USB connection."
+    },
+    {
+      "id": "Message.d2d1587b3abbf94b",
+      "source": "Load A4 paper. The test uses the current paper, feed, resolution and curve profiles. The lower scales run from black on the left to white on the right.",
+      "english": "Load A4 paper. The test uses the current paper, feed, resolution and curve profiles. The lower scales run from black on the left to white on the right."
+    },
+    {
+      "id": "Message.cc92b45d26f507a6",
+      "source": "Load a blank A4 sheet in the selected printer. Print the native nozzle check?",
+      "english": "Load a blank A4 sheet in the selected printer. Print the native nozzle check?"
+    },
+    {
+      "id": "Message.0b6206a2c3fe51fb",
+      "source": "Load a blank A4 sheet. One tonal test page will be printed using the selected paper, feed, resolution and curve profiles. Continue?",
+      "english": "Load a blank A4 sheet. One tonal test page will be printed using the selected paper, feed, resolution and curve profiles. Continue?"
+    },
+    {
+      "id": "Message.17ccfa5b681e3e7b",
+      "source": "Maintenance",
+      "english": "Maintenance"
+    },
+    {
+      "id": "Message.f1cd66930b7f7d3d",
+      "source": "Maintenance command saved: ",
+      "english": "Maintenance command saved: "
+    },
+    {
+      "id": "Message.2cdea1764e8f9677",
+      "source": "Maintenance command sent. Wait for the printer to finish.",
+      "english": "Maintenance command sent. Wait for the printer to finish."
+    },
+    {
+      "id": "Message.8247dd799215fa18",
+      "source": "Nozzle check",
+      "english": "Nozzle check"
+    },
+    {
+      "id": "Message.b0fe327b0c3432da",
+      "source": "Number of patches",
+      "english": "Number of patches"
+    },
+    {
+      "id": "Message.b0640f0fc46040e7",
+      "source": "Numbers",
+      "english": "Numbers"
+    },
+    {
+      "id": "Message.3f60a05890f9620b",
+      "source": "Patch size, mm",
+      "english": "Patch size, mm"
+    },
+    {
+      "id": "Message.64ddf5e64bf97039",
+      "source": "Print A4 test page...",
+      "english": "Print A4 test page..."
+    },
+    {
+      "id": "Message.758252e350212027",
+      "source": "Printer maintenance",
+      "english": "Printer maintenance"
+    },
+    {
+      "id": "Message.f8882e2cbdd1c6e1",
+      "source": "Printer-generated nozzle pattern",
+      "english": "Printer-generated nozzle pattern"
+    },
+    {
+      "id": "Message.f8bcf79e5f546d17",
+      "source": "Read ink levels",
+      "english": "Read ink levels"
+    },
+    {
+      "id": "Message.809fec9d1266dbad",
+      "source": "Reading ink levels...",
+      "english": "Reading ink levels..."
+    },
+    {
+      "id": "Message.4f64c6a46803136b",
+      "source": "Reported by the printer. Unknown levels are shown as --.",
+      "english": "Reported by the printer. Unknown levels are shown as --."
+    },
+    {
+      "id": "Message.570c03945223c820",
+      "source": "Reverse patch order",
+      "english": "Reverse patch order"
+    },
+    {
+      "id": "Message.08c11d4e276d4990",
+      "source": "Run one standard head-cleaning cycle? This uses ink. Wait until the printer is idle. Once accepted by the printer, the cleaning cycle cannot be cancelled.",
+      "english": "Run one standard head-cleaning cycle? This uses ink. Wait until the printer is idle. Once accepted by the printer, the cleaning cycle cannot be cancelled."
+    },
+    {
+      "id": "Message.909131fb16869bf3",
+      "source": "Select TCP/IP, direct USB or a Windows print queue, then read the ink levels. No automatic polling during printing.",
+      "english": "Select TCP/IP, direct USB or a Windows print queue, then read the ink levels. No automatic polling during printing."
+    },
+    {
+      "id": "Message.2f6e307efdb1ddd6",
+      "source": "Select a Windows print queue.",
+      "english": "Select a Windows print queue."
+    },
+    {
+      "id": "Message.63ca889e20ea2107",
+      "source": "Select a curve profile before printing the tonal test page.",
+      "english": "Select a curve profile before printing the tonal test page."
+    },
+    {
+      "id": "Message.194465bc6eb26320",
+      "source": "Separators",
+      "english": "Separators"
+    },
+    {
+      "id": "Message.6e81714503c71700",
+      "source": "Specify the printer address.",
+      "english": "Specify the printer address."
+    },
+    {
+      "id": "Message.8d841f54f2893075",
+      "source": "Standard cleaning cycle",
+      "english": "Standard cleaning cycle"
+    },
+    {
+      "id": "Message.d227ba092c73de06",
+      "source": "Target resolution",
+      "english": "Target resolution"
+    },
+    {
+      "id": "Message.ed9b110f5dc54943",
+      "source": "Target saved: ",
+      "english": "Target saved: "
+    },
+    {
+      "id": "Message.30b37c4988130acd",
+      "source": "This will save a maintenance command to the selected PRN file.",
+      "english": "This will save a maintenance command to the selected PRN file."
+    },
+    {
+      "id": "Message.d5f60e87a11da62e",
+      "source": "Tool failed, exit code: ",
+      "english": "Tool failed, exit code: "
+    },
+    {
+      "id": "Message.48710d4bce1023ff",
+      "source": "Use a blank A4 sheet for the nozzle check. Do not run maintenance while the printer is busy.",
+      "english": "Use a blank A4 sheet for the nozzle check. Do not run maintenance while the printer is busy."
+    },
+    {
+      "id": "Target.Header",
+      "source": "Include header",
+      "english": "Include header"
+    },
+    {
+      "id": "Target.Title",
+      "source": "Title (Latin)",
+      "english": "Title (Latin)"
+    },
+    {
+      "id": "Target.Note",
+      "source": "Note (Latin)",
+      "english": "Note (Latin)"
+    },
+    {
+      "id": "Target.ActualSize",
+      "source": "16-bit grayscale patches cropped to content. Print at actual size through the profile you are linearizing.",
+      "english": "16-bit grayscale patches cropped to content. Print at actual size through the profile you are linearizing."
+    },
+    {
+      "id": "Preview.ResetCrop",
+      "source": "Reset crop",
+      "english": "Reset crop"
+    },
+    {
+      "id": "Preview.Handles",
+      "source": "Corners resize; white edge handles crop. Orange triangle marks print start. ←↑→↓: 0.1 mm · Shift + ←↑→↓: 1 mm",
+      "english": "Corners resize; white edge handles crop. Orange triangle marks print start. ←↑→↓: 0.1 mm · Shift + ←↑→↓: 1 mm"
+    },
+    {
+      "id": "Preview.Flip",
+      "source": "Flip (mirror)",
+      "english": "Flip (mirror)"
+    },
+    {
+      "id": "Feed.Xml.0",
+      "source": "Standard",
+      "english": "Standard"
+    },
+    {
+      "id": "Feed.Xml.1",
+      "source": "Manual Feed",
+      "english": "Manual Feed"
+    },
+    {
+      "id": "Feed.Xml.2",
+      "source": "Manual Feed (Front)",
+      "english": "Manual Feed (Front)"
+    },
+    {
+      "id": "Feed.Xml.3",
+      "source": "Manual Sheet Guide",
+      "english": "Manual Sheet Guide"
+    },
+    {
+      "id": "Feed.Xml.4",
+      "source": "Print to CD",
+      "english": "Print to CD"
+    },
+    {
+      "id": "Feed.Xml.5",
+      "source": "Roll Feed",
+      "english": "Roll Feed"
+    },
+    {
+      "id": "Feed.Xml.6",
+      "source": "Roll Feed (cut each page)",
+      "english": "Roll Feed (cut each page)"
+    },
+    {
+      "id": "Feed.Xml.7",
+      "source": "Roll Feed (do not cut)",
+      "english": "Roll Feed (do not cut)"
+    },
+    {
+      "id": "Feed.Xml.8",
+      "source": "Roll Feed (borderless with double cut)",
+      "english": "Roll Feed (borderless with double cut)"
+    },
+    {
+      "id": "Feed.Xml.9",
+      "source": "Roll Feed (borderless with single cut)",
+      "english": "Roll Feed (borderless with single cut)"
+    },
+    {
+      "id": "Preview.Clipped",
+      "source": "Обрезается при печати",
+      "english": "Clipped at print"
+    },
+    {
+      "id": "Preview.KeyboardMove",
+      "source": "Щёлкните по изображению и двигайте его стрелками  ← ↑ → ↓  0,1 мм · Shift  1 мм",
+      "english": "Click the image and move it with the arrow keys  ← ↑ → ↓  0.1 mm · Shift  1 mm"
+    },
+    {
+      "id": "Preview.CenterVertical",
+      "source": "Центрировать по вертикали",
+      "english": "Center vertically"
+    },
+    {
+      "id": "Preview.CenterHorizontal",
+      "source": "Центрировать по горизонтали",
+      "english": "Center horizontally"
+    },
+    {
+      "id": "Preview.ScaleHint",
+      "source": "100% — размер при вписывании в печатную область.",
+      "english": "100% is the size when fitted to the printable area."
+    },
+    {
+      "id": "Curves.Show",
+      "source": "Показать кривую",
+      "english": "Show curve"
+    },
+    {
+      "id": "Curves.PreviewTitle",
+      "source": "Кривые профиля",
+      "english": "Profile curves"
+    },
+    {
+      "id": "Curves.InputTone",
+      "source": "Входной тон, %",
+      "english": "Input tone, %"
+    },
+    {
+      "id": "Curves.InkOutput",
+      "source": "Подача чернил, %",
+      "english": "Ink output, %"
+    },
+    {
+      "id": "Curves.NoSeries",
+      "source": "В профиле нет кривых для отображения.",
+      "english": "The profile contains no curves to display."
+    },
+    {
+      "id": "Curves.Close",
+      "source": "Закрыть",
+      "english": "Close"
+    },
+    {
+      "id": "JobMode.ProfileHint",
+      "source": "Печать чёрно-белых фотографий. Кривые профиля распределяют тон изображения по чернилам.",
+      "english": "Print black-and-white photographs. Profile curves distribute image tones across the inks."
+    },
+    {
+      "id": "JobMode.SingleHint",
+      "source": "Одна краска из поля «Канал». Используйте серую шкалу линеаризации или RGB TIFF с тоном в G.",
+      "english": "Print with the selected ink only. Use a grayscale linearization strip or an RGB TIFF with tone in G."
+    },
+    {
+      "id": "JobMode.ChartHint",
+      "source": "RGB-мишень для проверки чернил. R и B выбирают канал, G задаёт подачу. Мишень можно создать ниже.",
+      "english": "Print an RGB ink target. R and B select the ink, and G sets the amount. Generate the target below."
+    }
+  ]
+}

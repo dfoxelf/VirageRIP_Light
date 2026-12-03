@@ -1,0 +1,40 @@
+#!/bin/sh
+# TirageRIP postinstall: ownership, user-writable folders, generic PPDs.
+set -e
+ROOT=/Library/Printers/TirageRIP
+BUNDLE="$ROOT/TirageRIP.bundle"
+# Generic PPDs go at the top level of the system PPD folder: macOS's driver
+# lister does not descend into subfolders there. Named TirageRIP-<driver>.ppd.gz.
+PPDROOT=/Library/Printers/PPDs/Contents/Resources
+PPDDIR=$PPDROOT/TirageRIP
+chown -R root:wheel "$BUNDLE"
+chmod -R go-w "$BUNDLE"
+chmod 755 "$BUNDLE"/Contents/MacOS/*
+# The print dialog extension beside the bundle (named by every PPD).
+if [ -d "$ROOT/plugin" ]; then chown -R root:wheel "$ROOT/plugin"; chmod -R go-w "$ROOT/plugin"; fi
+mkdir -p "$ROOT/Curves" "$ROOT/Logs"
+chown root:admin "$ROOT/Curves" "$ROOT/Logs"
+chmod 1777 "$ROOT/Curves" "$ROOT/Logs"
+# Generic (queue-less) PPDs so the printers can be added from System Settings.
+rm -rf "$PPDDIR" "$PPDROOT"/TirageRIP-*.ppd "$PPDROOT"/TirageRIP-*.ppd.gz
+grep -vE '^\s*(#|$)' "$BUNDLE/Contents/Resources/printers.txt" | while read -r drv; do
+  "$BUNDLE/Contents/MacOS/tirage-genppd" --driver "$drv" --output "$PPDROOT/TirageRIP-$drv.ppd" 2>/dev/null && gzip -f "$PPDROOT/TirageRIP-$drv.ppd"
+done
+chown root:wheel "$PPDROOT"/TirageRIP-*.ppd.gz 2>/dev/null || true
+chmod 644 "$PPDROOT"/TirageRIP-*.ppd.gz 2>/dev/null || true
+# Command-line tools on the PATH.
+mkdir -p /usr/local/bin
+for t in tirage-queue tirage-curves tirage-print; do
+  ln -sf "$BUNDLE/Contents/MacOS/$t" "/usr/local/bin/$t"
+done
+# Profile watcher: keeps every queue's Profile popup in step with its Curves folder.
+PL=/Library/LaunchDaemons/com.richardboutwell.tiragerip.profiles.plist
+if [ -f "$PL" ]; then
+  chown root:wheel "$PL"; chmod 644 "$PL"
+  launchctl bootout system "$PL" 2>/dev/null || true
+  launchctl bootstrap system "$PL" 2>/dev/null || launchctl load -w "$PL" 2>/dev/null || true
+fi
+# Existing queues: regenerate their PPDs with this version's generator (also
+# drops the Install Profiles script into each profile folder).
+"$BUNDLE/Contents/MacOS/tirage-queue" refresh-all 2>/dev/null || true
+exit 0

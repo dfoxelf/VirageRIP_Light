@@ -1,0 +1,311 @@
+﻿VirageRIP Light — аудит Core/src
+Дата: 16.11.2026. Снимок исходников; после изменений выводы необходимо перепроверить.
+SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+SPDX-License-Identifier: GPL-3.0-only
+
+1. Результат
+Проверено 469 файлов, 7,798,925 байт: 140 файлов кода/интерфейсов/примеров и 329 XML-входов.
+79 файлов .c непосредственно подключены к Windows-проектам; ещё 12 .c/.m — к ветке macOS/CUPS.
+Не обнаружено ни одного .c/.m, не объявленного хотя бы в одной из этих сборок.
+Это подтверждает подключение файлов, но не достижимость каждой функции и не использование всех режимов во время печати.
+Четыре старых .in-шаблона тестового инструментария не подключены к текущим CMake, установке и CTest.
+222 XML-файла (2,797,767 байт) не входят в выбранные 42 модели; это резерв каталога, а не доказанный мусор.
+Все 11 файлов xml-tirage участвуют в текущем каталоге. Их удалять нельзя.
+По запросу пользователя удалён старый src/tools/tirage-print.c и его macOS CLI-target/строка установки. Затем Core/windows разделён на src/windows, src/image, src/tools, tests/windows, cmake, packaging/windows и third_party. Сохранена внешняя резервная копия. Алгоритмы печати и байты сторонних библиотек при переносе не изменялись. Контрольная компиляция и 24 CTest-проверки прошли; принтер не открывался.
+
+2. Как проверялось
+- Прочитаны обе ветки CMake, Windows packaging manifest и исходники генераторов XML/головок.
+- Перечень файлов Windows взят из заново созданных .vcxproj и сверен с src-путями текущего cmake/windows/CMakeLists.txt.
+- Найдены локальные #include/#import и обратные связи; для заголовков выполнен обход зависимостей.
+- Условные ветви препроцессора статически не вычислялись: связи заголовков являются консервативным приближением.
+- Для других платформ проверены объявления CMake; сборка macOS/Linux не запускалась.
+- Штатный tools/curate_xml.py создал каталог во временной папке: 42 модели, 106 выходных XML.
+- Все 106 выходных XML совпали с dist/xml по именам и байтам. Проверены base/src-ссылки и обязательные ALWAYS-данные.
+- Проверены SHA-256 всех 469 файлов; контрольные суммы и размер каждого файла сохранены в CSV/JSON.
+- Сам факт попадания в source ZIP не считается доказательством функционального использования.
+
+3. Границы компонентов и направление зависимостей
+
+Печать Windows:
+  PowerShell GUI -> src/windows/tirage-print.c -> src/tirage -> src/main -> ESC/P2 bytes
+  TIFF/раскладка -> src/image/tiff_input.c, page_layout.c; смешивание -> src/image/profile_blend.c
+  Выходные bytes -> src/windows/stream_output.c -> файл / TCP / USB / Windows RAW queue
+  src/windows/usb_devices.c отвечает за поиск и операции USBPRINT.
+  Рабочий C-код теперь находится в Core/src; CMake, проверки и упаковка отделены от него.
+  Старый src/tools/tirage-print.c и его macOS CLI-цель удалены по решению пользователя; CUPS-фильтр сохранён.
+
+Обслуживание:
+  GUI -> escputil.exe -> src/escputil/escputil.c -> протоколы D4/BDC/REMOTE1/SNMP
+  Windows I/O -> escputil-win32.c + src/windows/usb_devices.c + stream_output.c
+  escputil-protocol — общий протокольный слой; escputil-win32 — транспортная адаптация.
+  Не смешивать обслуживание, которое читает ответы устройства, с односторонней передачей RAW-задания.
+
+Основные границы:
+  src/main: Gutenprint API, параметры, XML, цвет, растрирование, геометрия, плетение, команды ESC/P2.
+  src/tirage: профили, LUT, карта каналов, калибровка и настройка задания поверх Gutenprint.
+  src/escputil: обслуживание и статус; не механизм обработки изображения.
+  src/testpattern: единый сценарный генератор TIFF/потока, встроенный шрифт и CLI моделей/параметров.
+  src/cups: интеграция с CUPS, фильтры растров/команд, создание PPD и очередей.
+  src/pde: расширение системного диалога печати macOS; не Windows GUI.
+  src/tools: CLI профилей и PPD; исходные macOS/POSIX CLI и генератор CUPS raster.
+  src/image: переносимые TIFF, раскладка, смешивание, разрядность и уменьшенный предпросмотр.
+  src/windows: потоковый Windows CLI, USBPRINT, RAW spooler, TCP-транспорт и слой совместимости.
+  src/xml + src/xml-tirage: исходные данные; это не результаты сборки.
+
+Публичные интерфейсы вынесены в Core/include/gutenprint и Core/include/tirage.
+Внутренние заголовки src/main не следует превращать в интерфейс GUI.
+Core/config и src/windows/compat также нужны: общая конфигурация и адаптация системных функций.
+Внешние зависимости Windows: статические zlib/libtiff, Winspool, Winsock, SetupAPI и системные API Windows.
+CUPS/Cocoa нужны отдельной платформенной ветке, а не Windows CLI.
+
+4. XML: источники, наследование и выбранный каталог
+  Core/data/printers.txt задаёт 42 driver ID.
+  src/xml/printers/escp2.xml + xml-tirage/printers/escp2-tirage.xml дают индекс моделей.
+  Из моделей обходятся base= и ссылки на media/inputSlots/mediaSizes/printerWeaves/resolutions/inkGroup/qualityPresets.
+  Всегда добавляются стандартные размеры, defaultblack и базовые матрицы растрирования.
+  Оверлей xml-tirage имеет приоритет над базовыми данными.
+  107 входных XML создают 106 выходных файлов: два входа индекса принтеров объединяются в один.
+  Нельзя проверять исходные XML против dist простым равенством байтов: генератор также добавляет custom ink/paper и возможности бумаги.
+  Для проверки использована повторная генерация штатным алгоритмом, затем сравнение готовых выходов.
+  В SOURCE_FILES.csv у активного XML указаны runtime_output и все выбранные модели-потребители.
+  В SOURCE_DEPENDENCIES.json сохранены цепочки наследования и граф входов XML.
+  Удаление 222 невыбранных XML при фиксированном списке моделей не меняет текущую выдачу генератора;
+  однако лишает исходный каталог части моделей и данных для будущего расширения. Поэтому автоматическое удаление не рекомендовано.
+
+5. Кандидаты на первую очистку
+Эти четыре файла не имеют действующей интеграции с текущей сборкой или проверками:
+  src/testpattern/compare-checksums.in — Старый Perl-шаблон сравнения результатов проверок (11553 байт)
+  src/testpattern/compare-image-files.in — Старый shell-шаблон сравнения точек ESC/P2 через unprint и ImageMagick (1761 байт)
+  src/testpattern/compress-checksums.in — Старый Perl-шаблон сжатия результатов проверок (18948 байт)
+  src/testpattern/run-testpattern-2.in — Старый Perl-шаблон массового регрессионного запуска (35485 байт)
+Это кандидаты на вынесение в отдельный архив с исходными лицензиями, затем удаление из рабочего дерева.
+compare-image-files содержит идею сравнения положения точек ESC/P2, полезную для геометрии;
+если этот инструмент понадобится, его следует адаптировать и подключить к проверкам, а не считать существующим рабочим тестом.
+Текущий golden-тест использует testpattern.sample и не вызывает эти четыре шаблона.
+
+Не удалять:
+- testpatterny.y и testpatternl.l: первоисточники грамматики и сканера.
+- testpatterny.c, testpatterny.h и testpatternl.c: сгенерированные версии, используемые сборкой без Bison/Flex.
+- testpattern.sample: читается test/golden/run-golden.sh.
+- extended.sample: полезный пример расширенных каналов, хотя автоматического потребителя не найдено.
+- CUPS/PDE/macOS CLI: платформенный код; для его удаления нужно решение о поддерживаемых платформах.
+- модули плетения, каналов, разрешений и бумаги: они критичны для геометрии и подачи.
+- цветовой модуль и варианты dithering: они зарегистрированы/выбираются драйвером; отсутствие прямого вызова из CLI не делает их лишними.
+
+6. Выявленные архитектурные особенности
+1) Общая ветка !WIN32 пока macOS-ориентированная: задаёт Apple architectures/deployment target,
+   без условия включает Objective-C, Cocoa, ApplicationServices и пакет PDE. Это не готовая конфигурация Linux.
+   Для Linux нужна отдельная CMake-развилка с необязательным PDE, CUPS-зависимостями и подходящей раскладкой установки.
+2) src/cups/tirage-queue.c использует notify.h (macOS). Его также нужно оградить/адаптировать для Linux.
+3) Удалённый src/tools/tirage-print.c хранил полный PGM/PPM в памяти; Windows CLI имеет отдельную реализацию.
+   При переносе на Linux нужно переносить потоковую инфраструктуру, а не восстанавливать эту старую реализацию.
+4) src/tirage/tirage-tcp.c — чтение файла профиля .tcp, а не сеть. TCP-транспорт Windows находится в src/windows/stream_output.c.
+5) src/tirage/tirage-resample.c — специализированное преобразование сетки 2880→2400 (6:5),
+   а не универсальный механизм масштабирования/размещения TIFF.
+6) testpattern.exe теперь входит в runtime и объединяет исходные печатные сценарии и новые TIFF-target-команды.
+   Сохранены .l/.y и регенерированные C/H; обычная сборка не требует Flex/Bison. TIFF и шрифт отделены от GP API.
+   Старый отдельный src/tools/virage-pattern.c заменён, сохранена внешняя копия. Подробнее TESTPATTERN_RU.txt.
+   CLI перечня моделей/параметров остаются отдельными. Печать 27 исходных golden-сценариев совпала побайтово.
+7) PPD не требуется Windows CLI для получения возможностей из XML, однако генератор virage-genppd и PPD-тесты остаются действующими.
+   Поэтому tirage-ppd.c подключён обоснованно, даже если GUI не читает PPD.
+
+7. Статусы и объём
+  ACTIVE_XML: 107 файлов, 2,949,601 байт
+  BUILD_RESOURCE_TEMPLATE: 1 файлов, 893 байт
+  GENERATOR_SOURCE_KEEP: 2 файлов, 20,938 байт
+  HEADER_DEPENDENCY: 2 файлов, 3,797 байт
+  MACOS_COMPILE: 12 файлов, 252,134 байт
+  MACOS_INSTALL_DATA: 1 файлов, 868 байт
+  SAMPLE_KEEP: 9 файлов, 17,445 байт
+  UNSELECTED_XML: 222 файлов, 2,797,767 байт
+  UNWIRED_LEGACY_TEMPLATE: 4 файлов, 67,747 байт
+  WINDOWS_COMPILE: 79 файлов, 1,611,153 байт
+  WINDOWS_HEADER: 30 файлов, 76,582 байт
+
+WINDOWS_COMPILE — непосредственный исходник Windows target.
+WINDOWS_HEADER — транзитивный локальный заголовок Windows target (условные ветви не вычислялись).
+MACOS_COMPILE — объявлен в текущей macOS/CUPS-ветке CMake, не входит в Windows.
+HEADER_DEPENDENCY — заголовок другого платформенного модуля.
+ACTIVE_XML — вход генерации текущего каталога.
+UNSELECTED_XML — не выбран текущим перечнем моделей; не означает ошибку или устаревание.
+GENERATOR_SOURCE_KEEP — исходная грамматика/сканер, не непосредственная единица компиляции.
+UNWIRED_LEGACY_TEMPLATE — старый шаблон скрипта без действующей интеграции.
+SAMPLE_KEEP — пример сценария; использованный golden-пример указан отдельно.
+MACOS_INSTALL_DATA — данные установки macOS/CUPS.
+
+8. Реестр всех файлов кода, интерфейсов, примеров и шаблонов
+Подробные зависимости и SHA-256 — в CSV/JSON.
+
+
+cups/
+  command.types: MIME-тип команд обслуживания CUPS. [MACOS_INSTALL_DATA]
+  commandtoepson.c: CUPS command-фильтр обслуживания Epson. [MACOS_COMPILE]
+  cups-genppd.c: CLI генератора общего PPD Gutenprint. [MACOS_COMPILE]
+  genppd.c: Реализация общего генератора PPD Gutenprint. [MACOS_COMPILE]
+  genppd.h: Интерфейс общего генератора PPD. [HEADER_DEPENDENCY]
+  gutenprint.c: Динамический источник PPD для CUPS. [MACOS_COMPILE]
+  i18n.c: Локализация CUPS-инструментов. [MACOS_COMPILE]
+  i18n.h: Интерфейс локализации CUPS-инструментов. [HEADER_DEPENDENCY]
+  rastertogutenprint.c: Общий CUPS raster-фильтр Gutenprint. [MACOS_COMPILE]
+  rastertotirage.c: CUPS raster-фильтр профилей и калибровки. [MACOS_COMPILE]
+  tirage-genppd.c: CLI генератора PPD профилированного драйвера. [MACOS_COMPILE]
+  tirage-queue.c: Создание и обновление CUPS-очередей; содержит macOS notify.h. [MACOS_COMPILE]
+
+escputil/
+  d4-win32.h: Подключение Windows-операций чтения/записи к D4. [WINDOWS_HEADER]
+  d4lib.c: Обмен Epson D4: каналы, кредиты, пакеты и подтверждения. [Windows: escputil-protocol]
+  d4lib.h: Объявления D4. [WINDOWS_HEADER]
+  escputil-core.h: Общий интерфейс протокола и структуры статуса. [WINDOWS_HEADER]
+  escputil-remote.c: Сеансы команд обслуживания REMOTE1. [Windows: escputil-protocol]
+  escputil-snmp.c: Чтение статуса по SNMP с fallback Printer-MIB. [Windows: escputil-protocol]
+  escputil-status.c: Разбор статуса BDC/ST2, каналов и уровней; JSON. [Windows: escputil-protocol]
+  escputil-win32.c: Windows-адаптер ввода/вывода и выбора устройства. [Windows: escputil]
+  escputil-win32.h: Интерфейс Windows-адаптера обслуживания. [WINDOWS_HEADER]
+  escputil.c: Основная CLI обслуживания: проверка сопел, очистка, статус, идентификация. [Windows: escputil]
+
+image/
+  page_layout.c: Раскладка, поворот и позиционирование изображения. [Windows: test-page-layout; tirage-print]
+  page_layout.h: Интерфейс раскладки и поворота. [WINDOWS_HEADER]
+  profile_blend.c: Смешивание профилей и тоновых зон. [Windows: test-profile-blend; tirage-print]
+  profile_blend.h: Интерфейс смешивания профилей. [WINDOWS_HEADER]
+  raster_precision.h: Сохранение и преобразование разрядности растра. [WINDOWS_HEADER]
+  thumbnail_preview.h: Общий алгоритм уменьшенного предпросмотра. [WINDOWS_HEADER]
+  tiff_input.c: Ограниченное по памяти чтение TIFF 8/16 bit через libtiff. [Windows: test-tiff-reader; tirage-print]
+  tiff_input.h: Переносимый интерфейс чтения TIFF. [WINDOWS_HEADER]
+
+main/
+  array.c: Массивы и индексированные коллекции Gutenprint. [Windows: tiragecore]
+  bit-ops.c: Упаковка битов и растровых плоскостей. [Windows: tiragecore]
+  buffer-image.c: Буферный адаптер stp_image_t. [Windows: tiragecore]
+  channel.c: Каналы чернил, субканалы и разделение тонов. [Windows: tiragecore]
+  color-conversion.h: Внутренние объявления преобразования цвета. [WINDOWS_HEADER]
+  color-conversions.c: Преобразования цветовых моделей и входных отсчётов. [Windows: tiragecore]
+  color.c: Регистрация цветового модуля и параметры преобразования. [Windows: tiragecore]
+  curve-cache.c: Кэш подготовленных тоновых кривых. [Windows: tiragecore]
+  curve.c: Кривые Gutenprint: разбор, интерполяция, масштабирование. [Windows: tiragecore]
+  dither-ed.c: Диффузия ошибки при растрировании. [Windows: tiragecore]
+  dither-eventone.c: Растрирование EvenTone. [Windows: tiragecore]
+  dither-impl.h: Внутренние структуры растрирования. [WINDOWS_HEADER]
+  dither-inks.c: Наборы капель и уровни чернил для растрирования. [Windows: tiragecore]
+  dither-inlined-functions.h: Встраиваемые операции растрирования. [WINDOWS_HEADER]
+  dither-main.c: Диспетчер алгоритмов растрирования. [Windows: tiragecore]
+  dither-ordered.c: Упорядоченное растрирование. [Windows: tiragecore]
+  dither-predithered.c: Вход с уже выполненным растрированием. [Windows: tiragecore]
+  dither-very-fast.c: Быстрое растрирование. [Windows: tiragecore]
+  escp2-channels.c: Чтение геометрии и наборов каналов из XML. [Windows: tiragecore]
+  escp2-driver.c: Загрузка возможностей и наследования модели ESC/P2. [Windows: tiragecore]
+  escp2-papers.c: Загрузка бумаги, размеров и трактов из XML. [Windows: tiragecore]
+  escp2-resolutions.c: Загрузка режимов разрешения и плетения из XML. [Windows: tiragecore]
+  generic-options.c: Общие параметры драйвера. [Windows: tiragecore]
+  generic-options.h: Объявления общих параметров. [WINDOWS_HEADER]
+  gutenprint-internal.h: Внутренний интерфейс ядра Gutenprint. [WINDOWS_HEADER]
+  image.c: Обёртки вызовов интерфейса входного изображения. [Windows: tiragecore]
+  module.c: Регистрация модулей Gutenprint. [Windows: tiragecore]
+  mxml-attr.c: Атрибуты внутреннего XML-парсера. [Windows: tiragecore]
+  mxml-file.c: Чтение и запись внутреннего XML-парсера. [Windows: tiragecore]
+  mxml-node.c: Узлы внутреннего XML-парсера. [Windows: tiragecore]
+  mxml-search.c: Поиск узлов внутреннего XML-парсера. [Windows: tiragecore]
+  path.c: Поиск файлов и каталогов данных. [Windows: tiragecore]
+  print-color.c: Рабочая цветовая обработка строки растра. [Windows: tiragecore]
+  print-dither-matrices.c: Загрузка и построение матриц растрирования. [Windows: tiragecore]
+  print-escp2-data.c: Статические таблицы параметров ESC/P2. [Windows: tiragecore]
+  print-escp2.c: Формирование команд ESC/P2, проходов и подачи. [Windows: tiragecore]
+  print-escp2.h: Внутренние состояния, геометрия и интерфейсы ESC/P2. [WINDOWS_HEADER]
+  print-list.c: Универсальные списки Gutenprint. [Windows: tiragecore]
+  print-papers.c: Каталог размеров бумаги. [Windows: tiragecore]
+  print-util.c: Общие функции памяти, ошибок и вывода. [Windows: tiragecore]
+  print-vars.c: Хранение и проверка параметров задания. [Windows: tiragecore]
+  print-version.c: Версия библиотеки Gutenprint. [Windows: tiragecore]
+  print-weave.c: Планирование плетения, проходов и подачи листа. [Windows: tiragecore]
+  printers.c: Реестр драйверов и доступных моделей. [Windows: tiragecore]
+  refcache.c: Кэш загруженных объектов с разделяемыми ссылками. [Windows: tiragecore]
+  sequence.c: Числовые последовательности для кривых и таблиц. [Windows: tiragecore]
+  string-list.c: Списки строк и параметров. [Windows: tiragecore]
+  xml.c: Общие функции разбора XML-данных Gutenprint. [Windows: tiragecore]
+
+pde/
+  TirageRIPPDE.m: Расширение системного диалога печати macOS (Objective-C/Cocoa). [MACOS_COMPILE]
+
+testpattern/
+  compare-checksums.in: Старый Perl-шаблон сравнения результатов проверок. [UNWIRED_LEGACY_TEMPLATE]
+  compare-image-files.in: Старый shell-шаблон сравнения точек ESC/P2 через unprint и ImageMagick. [UNWIRED_LEGACY_TEMPLATE]
+  compress-checksums.in: Старый Perl-шаблон сжатия результатов проверок. [UNWIRED_LEGACY_TEMPLATE]
+  extended.sample: Пример сценария с расширенными каналами. [SAMPLE_KEEP]
+  printer_options.c: CLI перечисления параметров драйвера. [Windows: printer_options]
+  printers.c: CLI перечисления моделей; в Windows virage-models.exe. [Windows: printers]
+  run-testpattern-2.in: Старый Perl-шаблон массового регрессионного запуска. [UNWIRED_LEGACY_TEMPLATE]
+  samples/01-gray-patch.tp: Сценарий генерации шаблона; установлен в patterns/. [SAMPLE_KEEP]
+  samples/02-gray-gradients.tp: Сценарий генерации шаблона; установлен в patterns/. [SAMPLE_KEEP]
+  samples/03-rgb-separation-10.tp: Сценарий генерации шаблона; установлен в patterns/. [SAMPLE_KEEP]
+  samples/04-linearization-21.tp: Сценарий генерации шаблона; установлен в patterns/. [SAMPLE_KEEP]
+  samples/05-tonal-test.tp: Сценарий генерации шаблона; установлен в patterns/. [SAMPLE_KEEP]
+  samples/06-custom-test-page.tp: Сценарий генерации шаблона; установлен в patterns/. [SAMPLE_KEEP]
+  samples/07-p600-raw8.tp: Сценарий генерации шаблона; установлен в patterns/. [SAMPLE_KEEP]
+  testpattern-font.c: Собственный встроенный контурный ASCII-шрифт и ограниченный кэш глифов. [Windows: testpattern]
+  testpattern-font.h: Интерфейс встроенного шрифта без системных зависимостей. [WINDOWS_HEADER]
+  testpattern-target.c: Построчный TIFF-рендерер, геометрические примитивы и готовые шаблоны. [Windows: testpattern]
+  testpattern-target.h: Интерфейс TIFF-расширений сценарного генератора. [WINDOWS_HEADER]
+  testpattern.c: Интерпретатор сценариев testpattern и генерация потока печати. [Windows: testpattern]
+  testpattern.h: Общие структуры интерпретатора testpattern. [WINDOWS_HEADER]
+  testpattern.sample: RGB-сценарий, используется golden-тестом. [SAMPLE_KEEP]
+  testpatternl.c: Готовый Flex-сканер, собирается без установленного Flex. [Windows: testpattern]
+  testpatternl.l: Исходные правила Flex: обязательный источник генерации. [GENERATOR_SOURCE_KEEP]
+  testpatterny.c: Готовый Bison-парсер, собирается без установленного Bison. [Windows: testpattern]
+  testpatterny.h: Сгенерированные токены Bison для сканера и парсера. [WINDOWS_HEADER]
+  testpatterny.y: Исходная грамматика Bison: обязательный источник генерации. [GENERATOR_SOURCE_KEEP]
+
+tirage/
+  mode_density.h: Коэффициенты плотности режима для задания и теста mode-density. [WINDOWS_HEADER]
+  tirage-curveset.c: Загрузка и проверка набора кривых. [Windows: tirage]
+  tirage-heads-util.c: Выбор карты каналов по драйверу и числу чернил. [Windows: tirage]
+  tirage-job.c: Согласование профиля, калибровки и параметров с ядром печати. [Windows: tirage]
+  tirage-json.c: Внутренний JSON-парсер профилей. [Windows: tirage]
+  tirage-lut.c: Таблицы преобразования 65536 отсчётов и применение кривых. [Windows: tirage]
+  tirage-ppd.c: Создание PPD, отображение режимов и списка профилей. [Windows: tirage]
+  tirage-quad.c: Чтение и импорт профилей .quad. [Windows: tirage]
+  tirage-resample.c: Полифазный ресэмплер 2880→2400 (6:5); не универсальное масштабирование. [Windows: tirage]
+  tirage-tcp.c: Чтение формата профиля .tcp; не TCP/IP-транспорт. [Windows: tirage]
+  tirage.c: Инициализация библиотеки и поиск каталога XML. [Windows: tirage]
+
+tools/
+  mkraster.c: Создание CUPS raster для проверок фильтра. [MACOS_COMPILE]
+  tirage-curves.c: CLI работы с профилями для macOS; Windows использует windows/virage-curves.c. [MACOS_COMPILE]
+  virage-curves.c: CLI проверки и преобразования профилей Windows-комплекта. [Windows: tirage-curves]
+  virage-genppd.c: CLI генерации PPD Windows-комплекта. [Windows: tirage-genppd]
+
+windows/
+  cli_aliases.c: Совместимые названия и преобразование параметров CLI. [Windows: tirage-print]
+  cli_aliases.h: Интерфейс совместимых параметров CLI. [WINDOWS_HEADER]
+  compat/config.h: Windows-совместимость C/POSIX: config.h. [WINDOWS_HEADER]
+  compat/dirent.h: Windows-совместимость C/POSIX: dirent.h. [WINDOWS_HEADER]
+  compat/getopt.c: Windows-совместимость C/POSIX: getopt.c. [Windows: wincompat]
+  compat/getopt.h: Windows-совместимость C/POSIX: getopt.h. [WINDOWS_HEADER]
+  compat/strings.h: Windows-совместимость C/POSIX: strings.h. [WINDOWS_HEADER]
+  compat/sys/param.h: Windows-совместимость C/POSIX: sys/param.h. [WINDOWS_HEADER]
+  compat/unistd.h: Windows-совместимость C/POSIX: unistd.h. [WINDOWS_HEADER]
+  compat/windows_compat.c: Windows-совместимость C/POSIX: windows_compat.c. [Windows: wincompat]
+  compat/windows_compat.h: Windows-совместимость C/POSIX: windows_compat.h. [WINDOWS_HEADER]
+  compat/windows_entry.c: Windows-совместимость C/POSIX: windows_entry.c. [Windows: escputil; test-tiff-reader; testpattern; tirage-curves; tirage-genppd; tirage-print]
+  stream_output.c: Два ограниченных выходных буфера; файл, TCP, USB, Windows RAW. [Windows: escputil; test-device-io; tirage-print; tirage-submit]
+  stream_output.h: Интерфейс потоковой передачи и счётчиков. [WINDOWS_HEADER]
+  tirage-print.c: Действующий потоковый Windows CLI печати TIFF/PGM/PPM. [Windows: tirage-print]
+  tirage-submit.c: Windows CLI передачи готового потока. [Windows: tirage-submit]
+  usb_devices.c: Поиск USBPRINT и ограниченные Windows I/O операции. [Windows: escputil; test-device-io; tirage-print; tirage-submit]
+  usb_devices.h: Интерфейс выбора и операций USBPRINT. [WINDOWS_HEADER]
+  virage-gui.c: Нативный запускатель WinForms GUI через PowerShell без консоли. [Windows: virage-gui]
+  virage-gui.rc.in: Шаблон иконки и сведений о версии запускателя, компилируемых в EXE. [BUILD_RESOURCE_TEMPLATE]
+
+9. Порядок последующей очистки
+1. Зафиксировать, сохраняем ли macOS/CUPS и полный резерв каталога моделей.
+2. Сохранить внешний архив только выбранных кандидатов с SHA-256 и лицензиями.
+3. Удалить только утверждённый список; обновить явные source manifests/ссылки, если затронуты.
+4. Сравнить до/после 42 driver ID, 106 XML-файлов, generated heads и потоковые golden-эталоны.
+5. При изменении C-кода выполнить соответствующие unit/CLI/streaming/geometry tests; полную сборку запускать по отдельному запросу.
+6. После изменения структуры обновить source ZIP, проверив пути исходников, тестов и лицензий. Контрольная сборка выполнена во внешнем build-каталоге.
+
+Приложения:
+  SOURCE_FILES.csv — все 469 файлов, назначение, статус, цели сборки, include-связи, XML-потребители, SHA-256.
+  SOURCE_DEPENDENCIES.json — те же сведения плюс граф targets, наследование XML и результаты проверок.
+
+Ограничение: это структурный аудит файлов и зависимостей. Он не доказывает корректность алгоритмов,
+геометрии каждой модели или отсутствие мёртвых отдельных функций в статических библиотеках.

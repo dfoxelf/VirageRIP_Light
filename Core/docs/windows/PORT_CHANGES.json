@@ -1,0 +1,171 @@
+{
+  "source_version": "0.2.1",
+  "windows_port_version": "0.2.1-win4",
+  "modified": [
+    {
+      "path": "Core/CMakeLists.txt",
+      "original_sha256": "78f27ecd5deaee17a828addb985832f954b03c4a742ea927046748e062c7dffe",
+      "modified_sha256": "95a75353c1f2b7916e981c3cf69264763b68beeee41ae6eda93a60e17b1ecabb"
+    },
+    {
+      "path": "Core/src/main/bit-ops.c",
+      "original_sha256": "58b80f039bac7a6172bbbf551554ed241968d722da285578e25b48d558d5a611",
+      "modified_sha256": "1e2c47e84bc01b78b01ef3bbc65e548fc79cda852deed2a68762bd56bf3246dc"
+    },
+    {
+      "path": "Core/src/main/channel.c",
+      "original_sha256": "4a763366ddd916fdd99345b362c730b7d3beb0e30efbaf51daf584ffb3fe1653",
+      "modified_sha256": "faa0d7fd3139694adc3e74e2365e124679cb46aa9fbac5111df9ac7a188939e3"
+    },
+    {
+      "path": "Core/src/main/color-conversions.c",
+      "original_sha256": "3567825f2bd54b0fb6306b9ea1a5036127f6ed7ebab5a9c96ec2bdcefe4a0c8a",
+      "modified_sha256": "2801f4bba0a361b4a8b3e69c8560fffc1c78d892d479444bc109cc2f45d1253f"
+    },
+    {
+      "path": "Core/src/main/path.c",
+      "original_sha256": "feee26d54d60e91c48a2456b445a0616da5b3fcac6158808c1ff0f4e8da6c3f9",
+      "modified_sha256": "8f0419fc1419ea6234a45a5daf7e99f61979f202c9ce9826fb3361b506a26098"
+    },
+    {
+      "path": "Core/src/tirage/tirage-ppd.c",
+      "original_sha256": "fe45ad58b5263995d955470d8e63f7678e2e0cb4074dd91260ecea63896e8466",
+      "modified_sha256": "506526403ec1a6ca5dcf96a7f36548fd791925f7442a29d97589f9040d322ef2"
+    },
+    {
+      "path": "Core/src/tirage/tirage.c",
+      "original_sha256": "d7b9a90ac73fd5bc54beb1d1524ae598a35597da931cf00d233f5673db38a7da",
+      "modified_sha256": "eb5c53cb17eed4d6f878de2b1bdf62bb0a90f9001488aa9cf6abb3eeea529850"
+    },
+    {
+      "path": "Core/test/tests/test-curveset.c",
+      "original_sha256": "935768abecfc681c633e65ce7227dc94e435b554ba7187e0340753c122f580d0",
+      "modified_sha256": "b6d744573d5311d1933d39696ffa9be9657024a5f6468361dc1ea741da32a775"
+    },
+    {
+      "path": "Core/test/tests/test-ppd-profiles.c",
+      "original_sha256": "dc27f51881c3509fe7f1bc5e3ebfee01292d0e19aefeb0ecf9f785ff9ad8a829",
+      "modified_sha256": "e065a16ca381c76274c31e479d50f98808993a946f44900cf2e1bbd059b2a65d"
+    },
+    {
+      "path": "Core/test/tests/test-tcp.c",
+      "original_sha256": "46d3596bc885ec008607005036a05f15c389ea0c284d664e85e6988f26f14bdf",
+      "modified_sha256": "0ca7f528f600c8b8d99c69b7a49b1f21180006f7125b64d3cbb525cd4dd7be9c"
+    },
+    {
+      "path": "Core/tools/curate_xml.py",
+      "original_sha256": "0b373044ae7af85584870a6fd94d7e72a504d003ebd0e4d744808272c38009d2",
+      "modified_sha256": "49751b0f05be03a4265e1b5155c26f07e08c3c546d76c1e552e36f3c4aea5c73"
+    }
+  ],
+  "added": [
+    "Build-Windows.ps1",
+    "Core/cmake/windows/CMakeLists.txt",
+    "Core/docs/windows/PORT_CHANGES.json",
+    "Core/docs/windows/PORT_CHANGES.json.license",
+    "Core/docs/windows/PORT_CHANGES.txt",
+    "Core/tests/windows/aliases_check.py",
+    "Core/src/windows/cli_aliases.c",
+    "Core/src/windows/cli_aliases.h",
+    "Core/cmake/modules/FindZLIB.cmake",
+    "Core/src/windows/compat/config.h",
+    "Core/src/windows/compat/dirent.h",
+    "Core/src/windows/compat/getopt.c",
+    "Core/src/windows/compat/getopt.h",
+    "Core/src/windows/compat/strings.h",
+    "Core/src/windows/compat/sys/param.h",
+    "Core/src/windows/compat/unistd.h",
+    "Core/src/windows/compat/windows_compat.c",
+    "Core/src/windows/compat/windows_compat.h",
+    "Core/src/windows/compat/windows_entry.c",
+    "Core/cmake/dependencies/CMakeLists.txt",
+    "Core/tests/windows/golden_check.py",
+    "Core/src/image/page_layout.c",
+    "Core/src/image/page_layout.h",
+    "Core/tests/windows/page_layout_check.py",
+    "Core/tests/windows/requirements-tests.txt",
+    "Core/src/windows/stream_output.c",
+    "Core/src/windows/stream_output.h",
+    "Core/tests/windows/streaming_check.py",
+    "Core/tests/windows/test_page_layout.c",
+    "Core/tests/windows/test_tiff_reader.c",
+    "Core/third_party/SOURCES.json",
+    "Core/third_party/SOURCES.json.license",
+    "Core/tests/windows/tiff_check.py",
+    "Core/src/image/tiff_input.c",
+    "Core/src/image/tiff_input.h",
+    "Core/src/windows/tirage-print.c",
+    "Core/src/windows/tirage-submit.c",
+    "Core/src/windows/usb_devices.c",
+    "Core/src/windows/usb_devices.h",
+    "LICENSES/GPL-3.0-only.txt",
+    "LICENSE_WINDOWS.txt",
+    "README_WINDOWS_EN.txt",
+    "README_WINDOWS_RU.txt"
+  ],
+  "physical_print_tested": false,
+  "original_golden_checksums_modified": false,
+  "win2": {
+    "feature": "Native bounded unsigned Gray/RGB TIFF 8/16-bit input",
+    "dependencies": [
+      {
+        "archive": "tiff-4.7.2.tar.gz",
+        "url": "https://download.osgeo.org/libtiff/tiff-4.7.2.tar.gz",
+        "sha256": "672bd7d10aee4606171afb864f3570b83340f6a33e2c186dc0512f7145ffdf6a"
+      },
+      {
+        "archive": "zlib-1.4.tar.gz",
+        "url": "https://zlib.net/zlib-1.4.tar.gz",
+        "sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
+      }
+    ],
+    "new_windows_files": [
+      "Core/cmake/modules/FindZLIB.cmake",
+      "Core/cmake/windows/CMakeLists.txt",
+      "Core/src/windows/compat/config.h",
+      "Core/src/windows/compat/dirent.h",
+      "Core/src/windows/compat/getopt.c",
+      "Core/src/windows/compat/getopt.h",
+      "Core/src/windows/compat/strings.h",
+      "Core/src/windows/compat/sys/param.h",
+      "Core/src/windows/compat/unistd.h",
+      "Core/src/windows/compat/windows_compat.c",
+      "Core/src/windows/compat/windows_compat.h",
+      "Core/src/windows/compat/windows_entry.c",
+      "Core/cmake/dependencies/CMakeLists.txt",
+      "Core/tests/windows/golden_check.py",
+      "Core/docs/windows/PORT_CHANGES.txt",
+      "Core/tests/windows/requirements-tests.txt",
+      "Core/src/windows/stream_output.c",
+      "Core/src/windows/stream_output.h",
+      "Core/tests/windows/streaming_check.py",
+      "Core/tests/windows/test_tiff_reader.c",
+      "Core/tests/windows/tiff_check.py",
+      "Core/src/image/tiff_input.c",
+      "Core/src/image/tiff_input.h",
+      "Core/src/windows/tirage-print.c",
+      "Core/src/windows/tirage-submit.c",
+      "Core/src/windows/usb_devices.c",
+      "Core/src/windows/usb_devices.h"
+    ]
+  },
+  "copyright_metadata": {
+    "holder": "Alexander Eichhorn",
+    "year": 2026,
+    "license": "GPL-3.0-only",
+    "scope": "Windows port contributions; original authorship retained"
+  },
+  "win3": {
+    "feature": "Fit printable area, center and auto-rotate 90 degrees",
+    "rotation_band_limit_bytes": 8388608,
+    "rotation_band_max_rows": 256,
+    "whole_page_RAM_or_temp_file": false,
+    "model_geometry_changed": false
+  },
+  "win4": {
+    "feature": "Familiar Windows CLI argument aliases",
+    "renderer_changed": false,
+    "XML_is_capability_source": true,
+    "ambiguous_resolution_mapping": "reject"
+  }
+}

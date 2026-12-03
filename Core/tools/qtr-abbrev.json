@@ -1,0 +1,12 @@
+{
+  "_comment": "QuadToneRIP channel abbreviations for Gutenprint subchannel names, per ink file. 'default' applies unless a file-specific map overrides an entry.",
+  "default": {
+    "Black": "K", "LightBlack": "LK", "LightLightBlack": "LLK",
+    "Cyan": "C", "LightCyan": "LC", "Magenta": "M", "LightMagenta": "LM",
+    "Yellow": "Y", "DarkYellow": "DY", "Orange": "OR", "Green": "GR",
+    "Red": "R", "Blue": "B", "Violet": "V", "MatteBlack": "MK", "Gloss": "GL",
+    "PhotoBlack": "PK"
+  },
+  "cmykrb.xml": { "Black": "PK", "MatteBlack": "MK", "Red": "R", "Blue": "B", "Gloss": "GL" },
+  "cmykro.xml": { "Black": "PK", "MatteBlack": "MK", "Red": "R", "Orange": "OR", "Gloss": "GL" }
+}

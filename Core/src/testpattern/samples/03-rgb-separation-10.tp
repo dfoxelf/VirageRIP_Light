@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+# SPDX-License-Identifier: GPL-3.0-only
+output "03-rgb-separation-10.tif";
+target calibration;
+size_mode mm;
+target_option channels 10;
+target_option dpi 360;
+target_option channel_gap 1.5;
+target_info title "Ink Separation";
+target_info printer "10-channel printer";
+target_info note "RGB selectors - print with cal-image";
+end;

@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+     SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="author" content="Alexander Eichhorn">
+<title>VirageRIP Light — шаблон документации</title>
+<link rel="stylesheet" href="virage-docs.css">
+</head><body>
+<section class="sheet cover" id="cover"><div class="cover-inner">
+ <div class="brand">Virage<em>RIP</em> <span class="brand-light" role="img" aria-label="Light"></span></div>
+ <div class="cover-kicker">РУКОВОДСТВО ПОЛЬЗОВАТЕЛЯ</div>
+ <h1>Название<br>руководства</h1>
+ <div class="subtitle">Краткое описание документа<br>и задачи читателя</div>
+ <div class="cover-note">Главное, что пользователь сможет сделать,<br>прочитав это руководство.</div>
+ <div class="cover-tags"><span>Платформа</span><span>Версия</span><span>Язык</span></div>
+ <div class="cover-bottom"><div class="line"></div>
+ <b>Alexander Eichhorn</b><br>Версия · Дата<br>© 2026 Alexander Eichhorn · GPL-3.0-only</div>
+</div><div class="footer"><span>VirageRIP Light · Документация</span><span class="page-number">1 / 3</span></div></section>
+
+<section class="sheet" id="example"><div class="header">
+ <div class="brand">Virage<em>RIP</em> <span class="brand-light" role="img" aria-label="Light"></span></div><div class="header-label">РУКОВОДСТВО · RU</div>
+</div><main class="main">
+ <div class="eyebrow">01 · НАЗВАНИЕ ГЛАВЫ</div>
+ <h1>Название раздела</h1>
+ <p class="lead">Вводное предложение: какую задачу решает эта страница.</p>
+ <p>Основной текст. Здесь будет конкретное действие пользователя и ожидаемый результат.</p>
+ <div class="duo"><div class="card preferred"><span class="pill">ОСНОВНОЙ ВАРИАНТ</span>
+ <h3>Название способа</h3><p>Когда и как его применять.</p></div>
+ <div class="card"><span class="pill secondary">ДРУГОЙ ВАРИАНТ</span>
+ <h3>Название способа</h3><p>Когда требуется этот вариант.</p></div></div>
+ <div class="flow"><div>Шаг 1</div><span>→</span><div>Шаг 2</div><span>→</span><div>Результат</div></div>
+ <table><thead><tr><th>Параметр</th><th>Назначение</th></tr></thead>
+ <tbody><tr><td>Название</td><td>Краткое объяснение</td></tr>
+ <tr><td>Название</td><td>Краткое объяснение</td></tr></tbody></table>
+ <aside class="note"><b>Полезное пояснение</b><div>Только сведения, помогающие выполнить действие.</div></aside>
+</main><div class="footer"><span>Версия · Дата · Alexander Eichhorn</span><span class="page-number">2 / 3</span></div></section>
+
+<section class="sheet" id="code-example"><div class="header">
+ <div class="brand">Virage<em>RIP</em> <span class="brand-light" role="img" aria-label="Light"></span></div><div class="header-label">ПРИЛОЖЕНИЕ · RU</div>
+</div><main class="main">
+ <div class="eyebrow">ПРИЛОЖЕНИЕ A</div><h1>Пример оформления кода</h1>
+ <p class="lead">Программный пример добавляется только там, где он нужен аудитории документа.</p>
+ <div class="code"><div class="code-label">PYTHON · ПРИМЕР ОФОРМЛЕНИЯ</div><pre><span style="color:#194c9a;font-weight:bold">from</span> pathlib <span style="color:#194c9a;font-weight:bold">import</span> Path
+
+document = Path(<span style="color:#20733d">"example.txt"</span>)
+<span style="color:#006873">print</span>(document.name)</pre></div>
+ <p>Под примером объясняются входные значения, результат и способ проверки.</p>
+ <aside class="note orange"><b>Важное различие</b><div>Оранжевое выделение используется для действительно важных условий, а не для каждого абзаца.</div></aside>
+</main><div class="footer"><span>Версия · Дата · Alexander Eichhorn</span><span class="page-number">3 / 3</span></div></section>
+<script>
+window.addEventListener('load',()=>{
+ const pages=[...document.querySelectorAll('.sheet')];
+ pages.forEach((page,index)=>{const n=page.querySelector('.page-number');if(n)n.textContent=(index+1)+' / '+pages.length;});
+ const report=pages.filter(p=>!p.classList.contains('cover')).map(p=>{
+  const m=p.querySelector('.main');return {id:p.id,overflow:m.scrollHeight-m.clientHeight};});
+ document.documentElement.dataset.layout=JSON.stringify(report);
+});
+</script></body></html>

@@ -1,0 +1,88 @@
+VirageRIP Light — структура исходников после разделения Core/windows
+16.11.2026
+SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+SPDX-License-Identifier: GPL-3.0-only
+
+Core/src/
+  main/               Gutenprint, параметры, XML, растрирование, ESC/P2 и плетение
+  tirage/             Профили, кривые, LUT, карта каналов, подготовка задания
+  image/              TIFF 8/16 bit, размещение/поворот, смешивание, точность растра,
+                      общий алгоритм уменьшенного предпросмотра
+  windows/            Windows CLI печати/передачи, два буфера, USBPRINT, RAW,
+                      TCP-транспорт и совместимые имена параметров
+    compat/           Windows-реализации недостающих C/POSIX-интерфейсов
+  tools/              CLI профилей и PPD; утилиты CUPS
+  escputil/           Команды обслуживания, D4, BDC/ST2, SNMP, Windows I/O адаптер
+  cups/               Фильтры и интеграция CUPS
+  pde/                Расширение диалога печати macOS
+  testpattern/        Сценарный генератор TIFF/потоков, шрифт, Bison/Flex, CLI каталога
+  xml/, xml-tirage/   Исходный каталог моделей и его дополнения
+
+Core/include/         Публичные интерфейсы Gutenprint и tirage
+Core/config/          Общая конфигурация исходного ядра
+
+Core/cmake/
+  windows/            CMakeLists.txt Windows-сборки
+  dependencies/       Подключение статических zlib/libtiff
+  modules/            FindZLIB.cmake
+  virage_version.h.in Шаблон версии программы
+
+Core/third_party/     Зафиксированные исходники zlib/libtiff и исходные лицензии
+Core/tests/windows/   Нативные и Python-проверки Windows-порта, фикстуры,
+                      требования к тестовому окружению и проверка установщика
+Core/test/            Сохранённые тесты исходного ядра и golden-эталоны
+
+Core/packaging/windows/
+  package_windows.py  Проверяемая упаковка portable runtime и исходников
+  stage_installer.py  Подготовка списка файлов установщика
+  release_version.py  Разбор версии и сверка метаданных EXE
+  source-package-files.json
+                      Явный состав и исключения архива исходников
+
+Core/docs/
+  SOURCE_AUDIT_RU.txt       Актуальный аудит Core/src
+  SOURCE_FILES.csv          Назначение и зависимости каждого файла Core/src
+  SOURCE_DEPENDENCIES.json  Графы сборки/include/XML и SHA-256
+  SOURCE_LAYOUT_RU.txt      Этот документ
+  windows/                 Исторические сведения об адаптации Windows
+
+Gui/                  PowerShell + WinForms, локализация и изображения интерфейса
+Installer/            Скрипт Inno Setup и графические ресурсы
+Packaging/            Общие вспомогательные скрипты версии
+
+Команды пользователя остались прежними:
+  .\Build-Windows.ps1 -VerifyStreams -VerifyTiff -VerifyLayout -VerifyProfiles
+  .\Package-Windows.ps1
+  .\Build-InnoSetup.ps1
+
+Тестовые Python-зависимости:
+  .\.venv\Scripts\python.exe -m pip install -r .\Core\tests\windows\requirements-tests.txt
+
+Рабочие файлы в build-каталоге по-прежнему находятся в windows/Release:
+это выходной путь CMake, а не оставшаяся папка исходников Core/windows.
+
+Переносимые модули src/image отделены от Windows API по расположению и интерфейсам.
+Windows CMake уже использует их по новым путям. Готовая сборка Linux в рамках
+этого изменения не добавлялась; macOS-ветка CMake по-прежнему требует отдельной
+адаптации для Linux. Алгоритмы, параметры моделей и данные библиотек не менялись.
+
+Проверки после переноса:
+  CMake configure и компиляция Release — успешно;
+  24 CTest-проверки — успешно;
+  исходные golden-потоки — 27/27 совпали;
+  потоковая передача — 10 проверок;
+  TIFF — 72 проверки;
+  размещение/поворот — 27 проверок;
+  профили/смешивание — 43 проверки;
+  шаблоны — 4–10 каналов, 360/720 DPI, 16 бит, физическая геометрия патчей и обрезка по содержимому.
+Физическая печать не выполнялась.
+
+Единый генератор: testpattern.exe. Основные новые файлы — testpattern-target.c/.h,
+testpattern-font.c/.h; язык — testpatternl.l/testpatterny.y и регенерированные C/H.
+Сценарии samples/*.tp устанавливаются в patterns/. Руководство — TESTPATTERN_RU.txt.
+Старый отдельный virage-pattern.c заменён; внешняя резервная копия сохранена.
+
+Windows GUI запускается через src/windows/virage-gui.c → VirageRIP.exe.
+Это Win32 GUI-процесс, который запускает штатный PowerShell без консоли.
+virage-gui.rc.in — шаблон встроенной иконки/версии; CMake подставляет данные,
+RC компилирует ресурс в EXE. В runtime отдельный .rc не требуется.

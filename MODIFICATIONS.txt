@@ -1,0 +1,234 @@
+TirageRIP 0.2.1 is a modified version of Gutenprint 5.3.5
+(gutenprint-5.3.5.tar.xz, https://gimp-print.sourceforge.io/), distributed under
+the GNU General Public License, version 2 or later (see LICENSE).
+
+Gutenprint's top-level directories are under Core/ here: include/gutenprint,
+src/main, src/cups, src/xml, src/testpattern, src/escputil and test.
+
+Files of Gutenprint 5.3.5 that were changed, with the date of the last change
+(16):
+
+  2026-09-03  Core/include/gutenprint/gutenprint-intl-internal.h
+  2026-09-03  Core/include/gutenprint/gutenprint-intl.h
+  2026-09-03  Core/include/gutenprint/module.h
+  2026-09-03  Core/include/gutenprint/util.h
+  2026-09-03  Core/src/cups/cups-genppd.c
+  2026-09-03  Core/src/cups/genppd.c
+  2026-09-03  Core/src/cups/i18n.c
+  2026-10-31  Core/src/main/channel.c
+  2026-09-03  Core/src/main/curve.c
+  2026-09-03  Core/src/main/gutenprint-internal.h
+  2026-09-03  Core/src/main/module.c
+  2026-09-03  Core/src/main/path.c
+  2026-09-04  Core/src/main/print-escp2.c
+  2026-09-03  Core/src/main/print-util.c
+  2026-09-03  Core/src/main/print-vars.c
+  2026-09-03  Core/src/main/xml.c
+
+Files of Gutenprint 5.3.5 kept unchanged: 414.
+
+Files of the imported Gutenprint 5.3.5 subset that are not in this release (10):
+
+  Core/include/gutenprint/gutenprint-version.h.in
+  Core/src/cups/Info.plist.in
+  Core/src/xml/papers/labels.xml
+  Core/src/xml/printers/canon.xml
+  Core/src/xml/printers/dpl.xml
+  Core/src/xml/printers/dyesub.xml
+  Core/src/xml/printers/lexmark.xml
+  Core/src/xml/printers/pcl.xml
+  Core/src/xml/printers/ps.xml
+  Core/src/xml/printers/raw.xml
+
+Files that are not from Gutenprint (73):
+
+  Core/CMakeLists.txt
+  Core/config/config.h
+  Core/data/TirageRIP.icns
+  Core/data/printers.txt
+  Core/data/xml-manifest.txt
+  Core/include/gutenprint/escp2-api.h
+  Core/include/gutenprint/gutenprint-version.h
+  Core/include/tirage/tirage-curveset.h
+  Core/include/tirage/tirage-heads.h
+  Core/include/tirage/tirage-json.h
+  Core/include/tirage/tirage-lut.h
+  Core/include/tirage/tirage-ppd.h
+  Core/include/tirage/tirage-resample.h
+  Core/include/tirage/tirage.h
+  Core/packaging/Info.plist.in
+  Core/packaging/PDE-Info.plist.in
+  Core/src/cups/rastertotirage.c
+  Core/src/cups/tirage-genppd.c
+  Core/src/cups/tirage-queue.c
+  Core/src/pde/TirageRIPPDE.m
+  Core/src/tirage/tirage-curveset.c
+  Core/src/tirage/tirage-heads-util.c
+  Core/src/tirage/tirage-job.c
+  Core/src/tirage/tirage-json.c
+  Core/src/tirage/tirage-lut.c
+  Core/src/tirage/tirage-ppd.c
+  Core/src/tirage/tirage-quad.c
+  Core/src/tirage/tirage-resample.c
+  Core/src/tirage/tirage-tcp.c
+  Core/src/tirage/tirage.c
+  Core/src/tools/mkraster.c
+  Core/src/tools/tirage-curves.c
+  Core/src/tools/tirage-print.c
+  Core/src/xml-tirage/escp2/inks/ultrachrome_pro10.xml
+  Core/src/xml-tirage/escp2/inks/ultrachrome_pro12.xml
+  Core/src/xml-tirage/escp2/media/ultrachrome_pro10.xml
+  Core/src/xml-tirage/escp2/media/ultrachrome_pro12.xml
+  Core/src/xml-tirage/escp2/model/base/tirage_pro600.xml
+  Core/src/xml-tirage/escp2/model/model_601.xml
+  Core/src/xml-tirage/escp2/model/model_700.xml
+  Core/src/xml-tirage/escp2/model/model_757.xml
+  Core/src/xml-tirage/escp2/model/model_900.xml
+  Core/src/xml-tirage/escp2/model/model_957.xml
+  Core/src/xml-tirage/printers/escp2-tirage.xml
+  Core/test/curves-lint.sh
+  Core/test/fixtures/Fixture Old.quad
+  Core/test/fixtures/v1-quadkind.tcp
+  Core/test/fixtures/v2-cmyk.tcp
+  Core/test/fixtures/v2-cmyk5-p800.tcp
+  Core/test/fixtures/v2-gray.tcp
+  Core/test/golden/cases.txt
+  Core/test/golden/run-golden.sh
+  Core/test/golden/sums.txt
+  Core/test/ppd-lint.sh
+  Core/test/ppd-sizes.sh
+  Core/test/tests/test-calimage.c
+  Core/test/tests/test-curveset.c
+  Core/test/tests/test-heads.c
+  Core/test/tests/test-lut.c
+  Core/test/tests/test-pde.m
+  Core/test/tests/test-ppd-profiles.c
+  Core/test/tests/test-quad.c
+  Core/test/tests/test-resample.c
+  Core/test/tests/test-tcp.c
+  Core/tools/curate_xml.py
+  Core/tools/gen_heads.py
+  Core/tools/make_chart.py
+  Core/tools/qtr-abbrev.json
+  Packaging/Build TirageRIP Package.command
+  Packaging/build-pkg.sh
+  Packaging/launchd/com.richardboutwell.tiragerip.profiles.plist
+  Packaging/scripts/postinstall
+  Packaging/signing.env.example
+
+Differences between this archive and the commit the release was built from.
+Both files are helpers for the developer's own machine; neither is compiled
+into the release or installed by it:
+
+  Packaging/signing.env.example: the Apple developer team id is replaced by a placeholder.
+  Packaging/Build TirageRIP Package.command: a line naming a folder on the build machine is removed.
+
+2026-11-14 — VirageRIP 0.1.0-dev1, Alexander Eichhorn
+Rebrand native public tools to virage-*. Upstream APIs, data format markers,
+authorship and licenses retained. XML capabilities; PPD-free runtime.
+Three-profile tonal blending, gamma -15..15, ink-limit -50..50, profile export,
+streaming copies, job titles, stdin submission and calibration limit via the
+existing per-row calibration. Original geometry and golden streams preserved.
+See README_WINDOWS_RU/EN.txt for compatibility limits; full suite parity is
+not claimed. New contributions GPL-3.0-only.
+
+2026-11-15: VirageRIP 0.1.0-dev2, Alexander Eichhorn. Preserve the first TCP error
+before socket cleanup, identify endpoint and operation, and report transport
+failures before secondary rendering aborts. Three loopback regression checks.
+
+2026-11-15: PowerShell/WinForms GUI, Alexander Eichhorn, GPL-3.0-only.
+Six thematic tabs, existing native RIP, asynchronous log draining, bounded log,
+cyclic linked blend sliders and separate all-tone/split-tone weights. GUI-only
+installer and build integration. Runtime binaries and XML unchanged. Standalone
+options source gains XML auto-discovery and unknown-model errors; native build
+deferred to the user. File-only GUI verification; no physical jobs submitted.
+
+2026-11-15: Explicit input raster depth, Alexander Eichhorn, GPL-3.0-only.
+Prepare --raster-depth auto|8|16 and meaningful QTRIP/QTRIP16 input precision,
+using at most one conversion row. Add GUI selection gated by runtime support,
+native unit and file-only integration checks. Syntax checked without object
+or EXE generation; native build and runtime precision checks left to the user.
+
+2026-11-15: Current Windows dev4 and packaging update, Alexander Eichhorn,
+GPL-3.0-only. Native input-depth conversion, read-only bounded thumbnail/layout
+queries, cooperative GUI cancellation with complete page termination, and
+post-LUT XML mode-density normalization for QUAD/calibration are installed.
+PowerShell GUI gains English default/Russian switching, layout orientation,
+leading-edge marker conventions and persistent drag positioning. Existing
+native profiles/RAW16 retain device-unit handling. Add per-checkout build-cache
+selection and dual runtime/source ZIP packaging with explicit source selection
+and per-file SHA-256 checks. Rewrite English/Russian runtime and GUI READMEs.
+Native validation: 72 TIFF, 22 raster-precision, 6 density and 6 preview checks;
+loopback cancellation validates complete packets and one sheet FF. GUI language,
+orientation and native drag confirmation checks pass. No physical print jobs
+were submitted by these automated checks. This entry supersedes the earlier
+notes describing native precision/preview support as awaiting a user build.
+
+2026-11-15: Restore the original Portrait thumbnail orientation at user request;
+remove the extra preview-only 180-degree turn. Update asymmetric-corner
+regression and both GUI READMEs. Landscape marker/geometry remain unchanged.
+
+2026-11-15: Inno Setup 6.3+ installer, Alexander Eichhorn, GPL-3.0-only.
+Per-user Windows x64-compatible installation, Start menu and optional desktop
+shortcuts, English/Russian wizard, standard uninstaller preserving preferences
+and user files. Curated/hash-verified portable payload shared with ZIP packaging.
+Add standalone Build-InnoSetup.ps1, default build integration, skip switches,
+installer-source inclusion, original V/dot icon and icon-generation source.
+Opt-in isolated install/upgrade/uninstall and installed-GUI checks use separate
+AppId/shortcut names and never send physical print jobs.
+
+2026-11-15: VirageRIP ribbon-turn branding, Alexander Eichhorn, GPL-3.0-only.
+Add transparent wordmark and emblem, matching installer sidebar/header,
+seven-size Windows icon and reproducible BMP/ICO format conversion.
+Keep the original installer icon; use versioned v2 branding assets.
+
+2026-11-15: Responsive branded startup splash, Alexander Eichhorn, GPL-3.0-only.
+Independent STA runspace owns splash controls and animation; main GUI loads
+modules, catalog and preferences behind it. Close on main-window Shown or
+startup failure; release images, thread and resources. Package required
+logo/script assets; add blocked-main-thread responsiveness/cleanup checks.
+Resizable command/session-log split; command uses half the Log tab by default.
+
+2026-11-15: System light/dark/high-contrast GUI theme, Alexander Eichhorn, GPL-3.0-only.
+Windows UISettings detection, native Windows 11 DWM title-bar attribute,
+lightweight tab painting and palette application on the existing UI timer.
+Retain print IDs, preview colors and semantic connection-success state.
+
+2026-11-15: Brand-colored main-window wordmark: Virage navy / RIP orange,
+with pale blue Virage on dark backgrounds and system text in high contrast.
+Alexander Eichhorn, GPL-3.0-only.
+
+2026-11-15: Align button height and row margins with native text fields.
+Recompute button width/height after font or language changes; retain full captions.
+Use natural wordmark width in the header. Alexander Eichhorn, GPL-3.0-only.
+
+2026-11-15: Single-layout VirageRIP wordmark; 27 offline GUI locales matching
+PyToneRIP, stable resource bindings and culture IDs, en/ru preference migration.
+Reuse licensed project UI resources; curate print/photographic terms separately
+from general translation drafts. Add complete-catalog/format/filter validation.
+Standard WinForms main message loop and splash-to-main activation handoff.
+Alexander Eichhorn, GPL-3.0-only.
+
+2026-11-16: Remove obsolete whole-image CLI src/tools/tirage-print.c and
+its macOS-only executable/install target. Keep the Windows streaming CLI
+src/windows/tirage-print.c and the CUPS rastertotirage filter unchanged.
+Alexander Eichhorn, GPL-3.0-only.
+
+2026-11-16: Split Core/windows into src/windows, src/image, src/tools,
+tests/windows, cmake, packaging/windows and third_party. Preserve source
+algorithms, vendored bytes, runtime EXE names and build output paths.
+Update CMake, verification runners, packaging manifests and documentation.
+Alexander Eichhorn, GPL-3.0-only.
+
+2026-11-16: Add persistent millimetre/inch GUI units for custom paper,
+offsets, preview coordinates and linearization patches. Keep canonical
+millimetres and CLI coordinates invariant across unit changes. Include
+27 localized unit choices and GUI regression checks for physical
+geometry, custom-page arguments and isolated preference persistence.
+Alexander Eichhorn, GPL-3.0-only.
+
+2026-11-16: Fit the Print frame and custom-size row to their content.
+Add profile/calibration mode badges with distinct light/dark colors
+and system highlight colors in high contrast. Preserve readable
+contrast and refresh mode colors on theme and job-mode changes.
+Alexander Eichhorn, GPL-3.0-only.

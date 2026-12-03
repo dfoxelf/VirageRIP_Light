@@ -1,0 +1,57 @@
+SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+SPDX-License-Identifier: GPL-3.0-only
+
+Windows port 0.2.1-win4, 14 November 2026
+
+Original TirageRIP additions: Copyright 2026 Richard Boutwell,
+GPL-2.0-or-later; Gutenprint authors and notices remain in Core/AUTHORS
+and source headers. Original license files and golden checksums are retained.
+
+The Windows build is independent of CUPS and the macOS print-dialog plug-in.
+The core and model geometry are preserved. Platform adaptations cover:
+MSVC syntax, POSIX string/directory APIs, UTF-8/Unicode paths, Windows data-path
+separators, LF-stable XML generation, and seconds-only PPD test timestamps.
+Three original $define NOINLINE typos in non-GCC branches are corrected.
+
+src/windows/tirage-print.c retains the upstream option handling with a file-backed
+row reader and a native two-buffer output adapter. The original CLI source
+is retained under src/tools. The independent sender owns transport handles.
+It supports file/stdout, Windows RAW queues, direct USBPRINT and TCP.
+Two fixed buffers default to 256 KiB each. Backpressure, partial writes,
+read/write failures and cancellation are handled without a page-sized spool.
+The USB path uses overlapped WriteFile, a 30-second transfer deadline and
+CancelIoEx; it never replaces a device driver or configures a print queue.
+
+POSIX mode-bit/symlink permission assertions are explicitly excluded from
+Windows tests; they are not treated as Windows ACL tests. Other profile,
+curve and LUT assertions remain active. Temporary test paths are adapted.
+Full source file checksums and the changed/added file inventory are in
+PORT_CHANGES.json. No physical printer job was submitted by the port tests.
+
+Windows win2 adds a native 8/16-bit TIFF input adapter using pinned libtiff
+4.7.2 and zlib 1.4 sources under third_party, with original licenses.
+The library is built statically, with mmap disabled and chunked strip reads
+enabled. Native-endian row samples preserve all 16 bits. Grayscale/RGB,
+declared alpha, planar layouts, tiles, byte orders and orientations 1..4 are
+handled without an image-sized allocation. Unsupported formats fail clearly.
+The native reader and P600 output are compared with independent TIFF fixtures;
+large single-strip and compressed-strip inputs verify bounded decoding.
+No model geometry, output transport or color/LUT algorithm changes are made.
+
+Windows win3 adds --fit-page and --rotate auto|0|90. Layout uses the actual
+driver imageable area, preserves aspect ratio and centers the selected
+orientation. A bounded lossless row-band transpose implements 90-degree
+rotation without a whole-page allocation or intermediate page file.
+Gutenprint performs fit scaling; the legacy explicit resampler remains
+available for prints at an explicitly specified DPI without --fit-page.
+Placement failures are reported before output is opened. An original
+rendering error is preserved instead of being replaced by cancellation.
+Model geometry, ink tables, transport code and original golden data are
+unchanged. Windows contribution license: GPL-3.0-only.
+
+Windows win4 adds familiar argument aliases in the Windows CLI only.
+Model aliases resolve through the initialized model catalog. Numeric mode
+labels resolve to actual XML resolution entries, with ambiguous matches
+rejected. Existing curve loading, TCP parsing, LUTs, resampling, rendering,
+weaving and transport implementations are retained. Alias/native output
+streams are compared byte-for-byte for P600 and 3880.

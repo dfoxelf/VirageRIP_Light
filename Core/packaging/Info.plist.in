@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>English</string>
+	<key>CFBundleExecutable</key>
+	<string>rastertotirage</string>
+	<key>CFBundleGetInfoString</key>
+	<string>TirageRIP @TIRAGE_VERSION@, Copyright 2026 Richard Boutwell. Based on Gutenprint 5.3.5, GPL-2.0-or-later.</string>
+	<key>CFBundleIconFile</key>
+	<string>TirageRIP.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.richardboutwell.tiragerip</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>TirageRIP</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@TIRAGE_VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@TIRAGE_VERSION@</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+</dict>
+</plist>

@@ -1,0 +1,51 @@
+{
+  "SPDX-FileCopyrightText": "2026 Alexander Eichhorn",
+  "SPDX-License-Identifier": "GPL-3.0-only",
+  "approved_on": "2026-11-16",
+  "reference": "handovers/MQPrint-DE/VirageRIP-MQPrint-Integration-DE.pdf",
+  "reference_sha256": "1e71d9557902e9a424141d6a23cf2ba40a8283fb3ad70a692959547750bb6e91",
+  "colors": {
+    "cover_background": "#091e38",
+    "brand_navy": "#0c2342",
+    "brand_orange": "#f47b08",
+    "brand_light_on_light": "#276B9B",
+    "brand_light_on_dark": "#A9D7F5",
+    "body_text": "#172d45",
+    "table_header": "#153655",
+    "code_background": "#f0f5fa",
+    "note_background": "#eef5fb",
+    "important_background": "#fff4e8"
+  },
+  "syntax_colors": {
+    "Token": "#18344e",
+    "Keyword": "bold #194c9a",
+    "Name.Function": "#006873",
+    "Name.Class": "bold #006873",
+    "String": "#20733d",
+    "Number": "#975000",
+    "Comment": "italic #66778a",
+    "Operator": "#455a70",
+    "Punctuation": "#455a70"
+  },
+  "fonts": {
+    "body": "Segoe UI, Arial, sans-serif",
+    "code": "Consolas, Cascadia Mono, monospace"
+  },
+  "page": {
+    "format": "A4 portrait",
+    "width_mm": 210,
+    "height_mm": 297,
+    "side_margin_mm": 18,
+    "main_top_mm": 31,
+    "main_bottom_mm": 19
+  },
+  "sizes_pt": {
+    "body": 9.6,
+    "lead": 11,
+    "heading": 27,
+    "code": 8.3,
+    "table": 8.8,
+    "cover_heading": 43
+  },
+  "css_source_sha256": "4cdbb2c885d0d33885603607a54786b3bb796f74183820e900fa86755f67cd12"
+}

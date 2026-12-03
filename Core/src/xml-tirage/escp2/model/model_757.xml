@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<gutenprint xmlns="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0"
+xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+xsi:schemaLocation="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0 gutenprint.xsd">
+<!-- TirageRIP: EXPERIMENTAL SureColor P7570 (24 in). See escp2/model/base/tirage_pro600.xml. -->
+<escp2Model id="757" base="escp2/model/base/tirage_pro600.xml">
+ <maximumMediaSize>1728 86400</maximumMediaSize>
+ <maximumImageableArea>1728 86400</maximumImageableArea>
+</escp2Model>
+</gutenprint>
