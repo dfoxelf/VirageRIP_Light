@@ -412,21 +412,35 @@ function Start-Maintenance([string]$Action){
         $driver=[string]$model.Value
         $modelLabel=[string]$model.Label
         $s=Get-UiSettings
+        $args=@('--input','-','--title',('VirageRIP Light '+$Action))
+        $destination=switch($s.Transport){
+            'TCP'{
+                if(-not $s.Host){throw (Get-VirageText 'Specify the printer address.')}
+                $args+=@('--host',$s.Host,'--port',[string]$s.Port)
+                $s.Host
+            }
+            'USB'{
+                if(-not $s.Usb){throw (Get-VirageText 'Select a USB printer.')}
+                $args+=@('--usb',$s.Usb)
+                $s.Usb
+            }
+            'RAW'{
+                if(-not $s.Queue){throw (Get-VirageText 'Select a Windows print queue.')}
+                $args+=@('--printer',$s.Queue)
+                $s.Queue
+            }
+            'File'{$s.Output}
+        }
         if($s.Transport -eq 'File'){$warning=Get-VirageText 'This will save a maintenance command to the selected PRN file.'}
         elseif($Action -eq 'clean'){$warning=Get-VirageText 'Run one standard head-cleaning cycle? This uses ink. Wait until the printer is idle. Once accepted by the printer, the cleaning cycle cannot be cancelled.'}
         else{$warning=Get-VirageText 'Load a blank A4 sheet in the selected printer. Print the native nozzle check?'}
-        if([Windows.Forms.MessageBox]::Show($ui.Form,($warning+"`r`n"+$modelLabel+' / '+$s.Transport+' / '+$s.Host+' '+$s.Usb+' '+$s.Queue),'VirageRIP Light','YesNo','Warning') -ne 'Yes'){return}
-        $args=@('--input','-','--title',('VirageRIP Light '+$Action))
-        switch($s.Transport){
-            'TCP'{if(-not $s.Host){throw (Get-VirageText 'Specify the printer address.')};$args+=@('--host',$s.Host,'--port',[string]$s.Port)}
-            'USB'{if(-not $s.Usb){throw (Get-VirageText 'Select a USB printer.')};$args+=@('--usb',$s.Usb)}
-            'RAW'{if(-not $s.Queue){throw (Get-VirageText 'Select a Windows print queue.')};$args+=@('--printer',$s.Queue)}
-            'File'{
-                if(-not $s.Output){Browse-Output;$s.Output=$ui.Output.Text.Trim();if(-not $s.Output){return}}
-                if(Test-Path -LiteralPath $s.Output){if([Windows.Forms.MessageBox]::Show($ui.Form,(Get-VirageText 'Перезаписать выходной PRN-файл?'),'VirageRIP Light','YesNo','Question') -ne 'Yes'){return}}
-                if($s.Input -and [IO.Path]::GetFullPath($s.Input) -eq [IO.Path]::GetFullPath($s.Output)){throw (Get-VirageText 'Choose a different file from the current input image.')}
-                [IO.File]::WriteAllBytes($s.Output,(Get-MaintenanceBytes $Action $driver));Add-Log ((Get-VirageText 'Maintenance command saved: ')+$s.Output);return
-            }
+        $summary=(@($modelLabel,$s.Transport,$destination)|Where-Object {$_}) -join ' / '
+        if([Windows.Forms.MessageBox]::Show($ui.Form,($warning+"`r`n"+$summary),'VirageRIP Light','YesNo','Warning') -ne 'Yes'){return}
+        if($s.Transport -eq 'File'){
+            if(-not $s.Output){Browse-Output;$s.Output=$ui.Output.Text.Trim();if(-not $s.Output){return}}
+            if(Test-Path -LiteralPath $s.Output){if([Windows.Forms.MessageBox]::Show($ui.Form,(Get-VirageText 'Перезаписать выходной PRN-файл?'),'VirageRIP Light','YesNo','Question') -ne 'Yes'){return}}
+            if($s.Input -and [IO.Path]::GetFullPath($s.Input) -eq [IO.Path]::GetFullPath($s.Output)){throw (Get-VirageText 'Choose a different file from the current input image.')}
+            [IO.File]::WriteAllBytes($s.Output,(Get-MaintenanceBytes $Action $driver));Add-Log ((Get-VirageText 'Maintenance command saved: ')+$s.Output);return
         }
         # Keep byte-accurate command diagnostics privately, outside the installation.
         $bytes=Get-MaintenanceBytes $Action $driver
