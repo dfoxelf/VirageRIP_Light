@@ -5,7 +5,7 @@
 <p align="center"><strong>Fine-art black-and-white photographic printing on Epson.</strong></p>
 <p align="center">A Windows RIP for museum-quality monochrome prints, measured ink curves and custom gray ink sets.</p>
 <p align="center">
-  <a href="https://github.com/dfoxelf/VirageRIP_Light/releases"><img alt="Release version" src="https://img.shields.io/github/v/release/dfoxelf/VirageRIP_Light?include_prereleases=true&amp;label=release&amp;color=E56F00"></a>
+  <a href="https://github.com/dfoxelf/VirageRIP_Light/releases"><img alt="Release version" src="https://img.shields.io/github/v/release/dfoxelf/VirageRIP_Light?include_prereleases&amp;label=prerelease&amp;color=087F67"></a>
   <a href="https://github.com/dfoxelf/VirageRIP_Light/actions/workflows/windows-build.yml"><img alt="Windows build status" src="https://github.com/dfoxelf/VirageRIP_Light/actions/workflows/windows-build.yml/badge.svg?branch=main"></a>
   <a href="#download-and-install"><img alt="Windows AMD64 and ARM64" src="https://img.shields.io/badge/Windows-AMD64%20%7C%20ARM64-235A92"></a>
   <a href="https://github.com/dfoxelf/VirageRIP_Light/releases"><img alt="Total release asset downloads" src="https://img.shields.io/github/downloads/dfoxelf/VirageRIP_Light/total?label=downloads&amp;color=087F67"></a>
