@@ -23,6 +23,8 @@ exit $ExitCode
         assert run.returncode==code,run.returncode
         info=json.loads(report.read_text(encoding='utf-8-sig'))
         assert info['ConsoleWindow']==0,'PowerShell acquired a console window'
-        assert Path(info['Runtime'])==work and Path(info['Working'])==work
+        # Windows can report the same temporary directory through an 8.3 alias.
+        for field in ('Runtime','Working'):
+            assert os.path.samefile(info[field],work),(field,info[field],str(work))
         assert info['Text']==text and info['Apartment']=='STA'
 print('Launcher: GUI subsystem, no console, Unicode/space paths, argument quoting, STA and exit status passed')
