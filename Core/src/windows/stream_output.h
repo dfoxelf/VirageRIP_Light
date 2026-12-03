@@ -12,6 +12,9 @@ tirage_stream *tirage_stream_open(const char *file,const char *printer,const cha
  const char *port,size_t buffer_bytes,int prefill,char *err,size_t errlen);
 tirage_stream *tirage_stream_open_named(const char *file,const char *printer,const char *host,const char *usb,
  const char *port,const char *title,size_t buffer_bytes,int prefill,char *err,size_t errlen);
+/* The caller keeps the Windows event handle valid until the stream is joined. */
+tirage_stream *tirage_stream_open_named_cancelable(const char *file,const char *printer,const char *host,const char *usb,
+ const char *port,const char *title,size_t buffer_bytes,int prefill,void *cancel_event,char *err,size_t errlen);
 void tirage_stream_write(void *,const char *,size_t);
 int tirage_stream_failed(tirage_stream *);
 void tirage_stream_source_row(tirage_stream *,int);

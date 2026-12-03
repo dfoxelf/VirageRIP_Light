@@ -16,7 +16,7 @@
 #include "compat/windows_compat.h"
 
 struct tirage_stream {
- CRITICAL_SECTION lock;CONDITION_VARIABLE changed;HANDLE thread;
+ CRITICAL_SECTION lock;CONDITION_VARIABLE changed;HANDLE thread,cancel_event;
  unsigned char *buffers[2];size_t lengths[2],capacity,used;
  int states[2],producer,consumer,done,prefill;
  volatile LONG abort,error,source_row;
@@ -52,8 +52,11 @@ static int describe_error(tirage_stream *s,char *message,size_t capacity) {
  else snprintf(message,capacity,"%s output failed (error %lu)%s%s",s->usb?"USB":s->printer?"Windows RAW":"File",(unsigned long)code,detail?": ":"",detail?detail:"");
  free(detail);return 1;
 }
+static int cancellation_requested(tirage_stream *s) {
+ return s->cancel_event && WaitForSingleObject(s->cancel_event,0)==WAIT_OBJECT_0;
+}
 int tirage_stream_failed(tirage_stream *s) {
- return InterlockedCompareExchange(&s->abort,0,0)||InterlockedCompareExchange(&s->error,0,0);
+ return cancellation_requested(s)||InterlockedCompareExchange(&s->abort,0,0)||InterlockedCompareExchange(&s->error,0,0);
 }
 void tirage_stream_source_row(tirage_stream *s,int row) {
  LONG old=InterlockedCompareExchange(&s->source_row,0,0);
@@ -86,6 +89,26 @@ void tirage_stream_write(void *context,const char *bytes,size_t length) {
  if(s->used && GetTickCount64()-s->last_publish>=20)publish(s);
 }
 typedef struct { FILE *file;int own_file;HANDLE printer,usb,usb_event;DWORD job;SOCKET socket;int wsa; } transport;
+static int wait_tcp_writable(tirage_stream *s,SOCKET socket,ULONGLONG deadline) {
+ while(!tirage_stream_failed(s)) {
+  ULONGLONG now=GetTickCount64();
+  if(now>=deadline)return WSAETIMEDOUT;
+  long delay=(long)(deadline-now);
+  if(delay>50)delay=50;
+  struct timeval timeout={0,delay*1000};
+  fd_set writable,exception;
+  FD_ZERO(&writable);FD_SET(socket,&writable);
+  FD_ZERO(&exception);FD_SET(socket,&exception);
+  int ready=select(0,NULL,&writable,&exception,&timeout);
+  if(ready==SOCKET_ERROR)return WSAGetLastError();
+  if(ready>0){
+   int error=0,len=sizeof error;
+   if(getsockopt(socket,SOL_SOCKET,SO_ERROR,(char *)&error,&len)==SOCKET_ERROR)return WSAGetLastError();
+   return error;
+  }
+ }
+ return WSAEINTR;
+}
 static int transport_open(tirage_stream *s,transport *t) {
  memset(t,0,sizeof *t);t->socket=INVALID_SOCKET;
  if(s->file) {
@@ -116,20 +139,30 @@ static int transport_open(tirage_stream *s,transport *t) {
   hints.ai_family=AF_UNSPEC;hints.ai_socktype=SOCK_STREAM;hints.ai_protocol=IPPROTO_TCP;
   error=getaddrinfo(s->host,s->port,&hints,&addresses);if(error){fail_at(s,error,"name lookup");return -1;}
   DWORD connection_error=WSAEHOSTUNREACH;
-  for(a=addresses;a;a=a->ai_next) {
+  for(a=addresses;a&&!tirage_stream_failed(s);a=a->ai_next) {
    t->socket=socket(a->ai_family,a->ai_socktype,a->ai_protocol);
    if(t->socket==INVALID_SOCKET){connection_error=WSAGetLastError();continue;}
-   if(connect(t->socket,a->ai_addr,(int)a->ai_addrlen)==0)break;
-   connection_error=WSAGetLastError();
+   u_long nonblocking=1;
+   if(s->cancel_event && ioctlsocket(t->socket,FIONBIO,&nonblocking)==SOCKET_ERROR)
+    connection_error=WSAGetLastError();
+   else {
+    if(connect(t->socket,a->ai_addr,(int)a->ai_addrlen)==0)break;
+    connection_error=WSAGetLastError();
+    if(s->cancel_event && connection_error==WSAEWOULDBLOCK) {
+     connection_error=wait_tcp_writable(s,t->socket,GetTickCount64()+30000);
+     if(!connection_error)break;
+    }
+   }
    closesocket(t->socket);t->socket=INVALID_SOCKET;
   }
   freeaddrinfo(addresses);
-  if(t->socket==INVALID_SOCKET){fail_at(s,connection_error,"connect");return -1;}
+  if(t->socket==INVALID_SOCKET){if(!tirage_stream_failed(s))fail_at(s,connection_error,"connect");return -1;}
   DWORD timeout=30000;setsockopt(t->socket,SOL_SOCKET,SO_SNDTIMEO,(char *)&timeout,sizeof timeout);
  }
  return 0;
 }
 static int transport_write(tirage_stream *s,transport *t,const unsigned char *p,size_t bytes) {
+ ULONGLONG deadline=GetTickCount64()+30000;
  while(bytes && !tirage_stream_failed(s)) {
   size_t n=bytes>65536?65536:bytes;DWORD written=0;
   if(t->file) {
@@ -146,14 +179,26 @@ static int transport_write(tirage_stream *s,transport *t,const unsigned char *p,
     do {wait=WaitForSingleObject(t->usb_event,100);} while(wait==WAIT_TIMEOUT && !tirage_stream_failed(s) && GetTickCount64()<deadline);
     if(wait!=WAIT_OBJECT_0||tirage_stream_failed(s)) {
      DWORD reason=tirage_stream_failed(s)?ERROR_OPERATION_ABORTED:ERROR_TIMEOUT;
-     CancelIoEx(t->usb,&operation);GetOverlappedResult(t->usb,&operation,&written,TRUE);
-     fail(s,reason);return -1;
+     CancelIoEx(t->usb,&operation);
+     if(GetOverlappedResult(t->usb,&operation,&written,TRUE)&&written<=n)s->sent+=written;
+     if(!cancellation_requested(s))fail(s,reason);
+     return -1;
     }
     if(!GetOverlappedResult(t->usb,&operation,&written,FALSE)){fail(s,GetLastError());return -1;}
    }
   } else {
    int result=send(t->socket,(const char *)p,(int)n,0);
-   if(result<=0){DWORD error=result<0?WSAGetLastError():WSAECONNRESET;fail_at(s,error,"send");return -1;}written=(DWORD)result;
+   if(result<=0){
+    DWORD error=result<0?WSAGetLastError():WSAECONNRESET;
+    if(s->cancel_event && error==WSAEWOULDBLOCK){
+     error=wait_tcp_writable(s,t->socket,deadline);
+     if(!error)continue;
+    }
+    if(!tirage_stream_failed(s))fail_at(s,error,"send");
+    return -1;
+   }
+   written=(DWORD)result;
+   deadline=GetTickCount64()+30000;
   }
   if(!written||written>n){fail(s,ERROR_WRITE_FAULT);return -1;}
   p+=written;bytes-=written;s->sent+=written;
@@ -171,7 +216,13 @@ static void transport_close(tirage_stream *s,transport *t,int success) {
   } else if(t->job)AbortPrinter(t->printer);
   ClosePrinter(t->printer);
  }
- if(t->socket!=INVALID_SOCKET){shutdown(t->socket,SD_SEND);closesocket(t->socket);}
+ if(t->socket!=INVALID_SOCKET){
+  if(cancellation_requested(s)){
+   const struct linger discard={1,0};
+   setsockopt(t->socket,SOL_SOCKET,SO_LINGER,(const char *)&discard,sizeof discard);
+  }else shutdown(t->socket,SD_SEND);
+  closesocket(t->socket);
+ }
  if(t->usb)CloseHandle(t->usb);
  if(t->usb_event)CloseHandle(t->usb_event);
  if(t->wsa)WSACleanup();
@@ -201,8 +252,8 @@ static DWORD WINAPI sender(void *context) {
  }
  transport_close(s,&t,!tirage_stream_failed(s));return 0;
 }
-tirage_stream *tirage_stream_open_named(const char *file,const char *printer,const char *host,const char *usb,
- const char *port,const char *title,size_t buffer_bytes,int prefill,char *err,size_t errlen) {
+tirage_stream *tirage_stream_open_named_cancelable(const char *file,const char *printer,const char *host,const char *usb,
+ const char *port,const char *title,size_t buffer_bytes,int prefill,void *cancel_event,char *err,size_t errlen) {
  if((!!file+!!printer+!!host+!!usb)!=1 || buffer_bytes<4096 || buffer_bytes>16*1024*1024 || prefill<1 || prefill>2){snprintf(err,errlen,"Choose exactly one output and valid buffer policy");return NULL;}
  char *end;long pn=strtol(port?port:"9100",&end,10);
  if(*end||pn<1||pn>65535){snprintf(err,errlen,"Invalid TCP port");return NULL;}
@@ -213,6 +264,7 @@ tirage_stream *tirage_stream_open_named(const char *file,const char *printer,con
  s->usb=usb?tirage_resolve_usb(usb,err,errlen):NULL;
  s->title=strdup(title?title:"VirageRIP Light streaming");
  s->capacity=buffer_bytes;s->prefill=prefill;s->source_row=-1;s->first_send_row=-1;s->last_publish=GetTickCount64();
+ s->cancel_event=cancel_event;
  if(!s->buffers[0]||!s->buffers[1]||!s->title||!s->port||(file&&!s->file)||(printer&&!s->printer)||(host&&!s->host)||(usb&&!s->usb)) {
   free(s->buffers[0]);free(s->buffers[1]);free(s->file);free(s->printer);free(s->host);free(s->port);free(s->usb);free(s->title);free(s);return NULL;
  }
@@ -235,9 +287,14 @@ int tirage_stream_finish_error(tirage_stream *s,int success,char *error,size_t e
   if(error&&error_size)snprintf(error,error_size,"%s",have_error?message:"");
   else if(have_error)fprintf(stderr,"stream: %s\n",message);
  }
- fprintf(stderr,"STREAM buffers=2 buffer_bytes=%zu output_capacity=%zu produced=%llu sent=%llu producer_wait_ms=%llu underflows=%llu first_send_source_row=%ld error=%ld cancelled=%ld\n",s->capacity,2*s->capacity,s->produced,s->sent,s->wait_ms,s->underflows,s->first_send_row,s->error,s->abort);
+ fprintf(stderr,"STREAM buffers=2 buffer_bytes=%zu output_capacity=%zu produced=%llu sent=%llu producer_wait_ms=%llu underflows=%llu first_send_source_row=%ld error=%ld cancelled=%ld\n",s->capacity,2*s->capacity,s->produced,s->sent,s->wait_ms,s->underflows,s->first_send_row,s->error,cancellation_requested(s)?1L:s->abort);
  DeleteCriticalSection(&s->lock);free(s->buffers[0]);free(s->buffers[1]);free(s->file);free(s->printer);free(s->host);free(s->port);free(s->usb);free(s->title);free(s);
  return failed?-1:0;
+}
+
+tirage_stream *tirage_stream_open_named(const char *file,const char *printer,const char *host,const char *usb,
+ const char *port,const char *title,size_t buffer_bytes,int prefill,char *err,size_t errlen) {
+ return tirage_stream_open_named_cancelable(file,printer,host,usb,port,title,buffer_bytes,prefill,NULL,err,errlen);
 }
 
 tirage_stream *tirage_stream_open(const char *file,const char *printer,const char *host,const char *usb,

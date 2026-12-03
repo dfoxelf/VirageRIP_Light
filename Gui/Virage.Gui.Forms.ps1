@@ -726,7 +726,9 @@ function Stop-GuiJob {
         $state.Cancelled=$true
         if($state.CancelEvent){
             [void]$state.CancelEvent.Set();$ui.Stop.Enabled=$false
-            Add-Log (Get-VirageText 'Запрошена отмена: прекращаем чтение изображения, завершаем сформированные проходы и страницу. Ожидайте завершения передачи.')
+            if($state.LastSettings.Transport -notin @('TCP','USB')){
+                Add-Log (Get-VirageText 'Запрошена отмена: прекращаем чтение изображения, завершаем сформированные проходы и страницу. Ожидайте завершения передачи.')
+            }
         }else{
             $state.Process.Kill()
             Add-Log $(if($state.LastSettings.Transport -eq 'File'){(Get-VirageText 'Формирование PRN остановлено; файл может быть неполным.')}else{(Get-VirageText 'Этот EXE не поддерживает штатную отмену. Процесс остановлен без гарантии вывода листа; требуется пересборка RIP.')})
@@ -750,8 +752,12 @@ function Pump-GuiJob {
         if($lines.Count){Add-Log ($lines -join [char]10)}
     }
     $elapsed=[datetime]::Now-$state.Started
-    $progressMessage=if($state.Cancelled -and $state.CancelEvent){'Отмена: завершение страницы · '}else{'Формирование и передача · '}
-    Set-VirageStatus ($progressMessage+$elapsed.ToString('hh\:mm\:ss'))
+    if($state.Cancelled -and $state.LastSettings.Transport -in @('TCP','USB')){
+        Set-VirageStatus 'Отмена печати' -Role Warning
+    }else{
+        $progressMessage=if($state.Cancelled -and $state.CancelEvent){'Отмена: завершение страницы · '}else{'Формирование и передача · '}
+        Set-VirageStatus ($progressMessage+$elapsed.ToString('hh\:mm\:ss'))
+    }
     if($state.Process.HasExited -and @($state.Streams|Where-Object{-not $_.Done}).Count -eq 0){
         $gracefulCancel=$null -ne $state.CancelEvent
         if($state.CancelEvent){$state.CancelEvent.Dispose();$state.CancelEvent=$null}
@@ -764,7 +770,8 @@ function Pump-GuiJob {
             # The sender exit status does not report the outcome of printer cancellation.
             Set-VirageStatus 'Отмена печати' -Role Warning
         }elseif($state.Cancelled){
-            if($gracefulCancel -and $exitCode -eq 130){Set-VirageStatus 'Отмена: поток страницы завершён; ожидайте вывода листа' -Role Warning}
+            if($exitCode -eq 130 -and $state.LastSettings.Transport -in @('TCP','USB')){Set-VirageStatus 'Отмена печати' -Role Warning}
+            elseif($gracefulCancel -and $exitCode -eq 130){Set-VirageStatus 'Отмена: поток страницы завершён; ожидайте вывода листа' -Role Warning}
             elseif($gracefulCancel -and $exitCode -ne 0){Set-VirageStatus ((Get-VirageText 'Ошибка при отмене, код ')+$exitCode+(Get-VirageText '. Вывод листа не подтверждён.')) -Role Warning}
             else{Set-VirageStatus 'RIP остановлен' -Role Warning}
         }elseif($exitCode -eq 0){

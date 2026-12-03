@@ -701,7 +701,9 @@ main(int argc, char **argv)
         if(fit_page&&resample)fputs("virage-print: fit-page scaling uses Gutenprint; legacy --resample is not applied\n",stderr);
         if(gui_cancel_requested(NULL)){tirage_rotation_free(turned);free(rctx.decode_row);image_close(&img);if(cs)tirage_curveset_free(cs);tirage_job_destroy(job);return 130;}
         tirage_job_set_cancel_callback(job,gui_cancel_requested,NULL);
-        out=tirage_stream_open_named(output,printer,host,usb,port,title?title:input,buffer_kib*1024,prefill,err,sizeof err);
+        HANDLE direct_cancel_event=(host||usb)?cancel_event_handle:NULL;
+        out=tirage_stream_open_named_cancelable(output,printer,host,usb,port,title?title:input,
+                                               buffer_kib*1024,prefill,direct_cancel_event,err,sizeof err);
         if(!out) {
           fprintf(stderr,"virage-print: cannot open output: %s\n",err);
           tirage_rotation_free(turned);free(rctx.decode_row);image_close(&img);return 1;
@@ -750,7 +752,12 @@ main(int argc, char **argv)
         }
         tirage_rotation_free(turned);
         free(rctx.decode_row);image_close(&img);
-        if(rc==1){fputs("CANCEL requested=1 page_stream_finished=1 (page termination transmitted according to feed policy; mechanical completion not confirmed)\n",stderr);if(cs)tirage_curveset_free(cs);tirage_job_destroy(job);return 130;}
+        if(rc==1||(direct_cancel_event&&gui_cancel_requested(NULL))){
+          fputs(direct_cancel_event?"CANCEL requested=1 direct_stream_closed=1\n":
+                "CANCEL requested=1 page_stream_finished=1 (page termination transmitted according to feed policy; mechanical completion not confirmed)\n",stderr);
+          if(cs)tirage_curveset_free(cs);
+          tirage_job_destroy(job);return 130;
+        }
 	if (rc < 0)
 	  {
 	    fprintf(stderr, "virage-print: %s\n", err);

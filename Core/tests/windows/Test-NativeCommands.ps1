@@ -17,7 +17,7 @@ $work=Join-Path $WorkDirectory ('native-cli-'+[guid]::NewGuid().ToString('N'))
 function Assert($Condition,[string]$Message) {
     if(!$Condition){throw $Message}
 }
-function Run-Tool([string]$Tool,[string[]]$Arguments,[bool]$Succeeds=$true) {
+function Start-TestTool([string]$Tool,[string[]]$Arguments) {
     $start=[Diagnostics.ProcessStartInfo]::new((Join-Path $Runtime $Tool))
     $start.Arguments=($Arguments | ForEach-Object {ConvertTo-VirageNativeArgument $_}) -join ' '
     $start.WorkingDirectory=$Runtime
@@ -25,7 +25,10 @@ function Run-Tool([string]$Tool,[string[]]$Arguments,[bool]$Succeeds=$true) {
     $start.CreateNoWindow=$true
     $start.RedirectStandardOutput=$true
     $start.RedirectStandardError=$true
-    $process=[Diagnostics.Process]::Start($start)
+    return [Diagnostics.Process]::Start($start)
+}
+function Run-Tool([string]$Tool,[string[]]$Arguments,[bool]$Succeeds=$true) {
+    $process=Start-TestTool $Tool $Arguments
     try {
         $out=$process.StandardOutput.ReadToEndAsync()
         $err=$process.StandardError.ReadToEndAsync()
@@ -103,6 +106,54 @@ foreach($rotation in '90','auto'){
     Assert ((Get-FileHash -LiteralPath $job).Hash -eq $referenceHash) "Landscape rotation $rotation feeds the wrong source edge"
 }
 
+# A receiver that stops reading must not hold up cancellation of direct TCP.
+$cancelSource=Join-Path $work 'cancel-stream.pgm'
+$inputFile=[IO.File]::Create($cancelSource)
+try {
+    $header=[Text.Encoding]::ASCII.GetBytes("P5`n4096 4096`n255`n")
+    $inputFile.Write($header,0,$header.Length)
+    $block=[byte[]]::new(65536)
+    ([Random]::new(42)).NextBytes($block)
+    for($i=0;$i -lt 256;$i++){$inputFile.Write($block,0,$block.Length)}
+}finally{$inputFile.Dispose()}
+$signalName='Local\VirageRIP-Cancel-'+[guid]::NewGuid().ToString('N')
+$signal=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,$signalName)
+$listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
+$sender=$null;$peer=$null
+try {
+    $listener.Server.ReceiveBufferSize=4096
+    $listener.Start()
+    $incoming=$listener.AcceptSocketAsync()
+    $port=[string]$listener.LocalEndpoint.Port
+    $sender=Start-TestTool 'virage-print.exe' ($printArgs+@('--input',$cancelSource,'--host','127.0.0.1','--port',$port,'--buffer-kib','4','--cancel-event',$signalName))
+    $err=$sender.StandardError.ReadToEndAsync()
+    Assert ($incoming.Wait(20000)) 'Direct print did not connect to the test receiver'
+    $peer=$incoming.Result
+    $peer.ReceiveTimeout=3000
+    $block=[byte[]]::new(4096)
+    Assert ($peer.Receive($block) -gt 0) 'Direct print did not send any data before cancellation'
+    Start-Sleep -Milliseconds 250
+    Assert (!$sender.HasExited) 'Direct print completed before cancellation could be tested'
+    $elapsed=[Diagnostics.Stopwatch]::StartNew()
+    [void]$signal.Set()
+    Assert ($sender.WaitForExit(3000)) 'Cancellation waited for the blocked TCP receiver'
+    $elapsed.Stop()
+    Assert ($sender.ExitCode -eq 130 -and $err.Result -match 'CANCEL requested=1 direct_stream_closed=1') ('Direct cancellation returned an unexpected result: '+$err.Result)
+    Assert ($err.Result -match '(?m)^STREAM .*\bsent=[1-9][0-9]*\b.*\berror=0 cancelled=1') 'Direct cancellation lost the sent-byte count or reported a transport error'
+    $reset=$false
+    try {while($peer.Receive($block) -gt 0){}}catch [Net.Sockets.SocketException]{
+        if($_.Exception.GetBaseException().SocketErrorCode -ne [Net.Sockets.SocketError]::ConnectionReset){throw}
+        $reset=$true
+    }
+    Assert $reset 'Direct cancellation drained the connection instead of resetting it'
+    "Direct TCP stream cancelled in $($elapsed.ElapsedMilliseconds) ms with receiver paused."
+}finally{
+    if($sender){if(!$sender.HasExited){$sender.Kill();$sender.WaitForExit()};$sender.Dispose()}
+    if($peer){$peer.Dispose()}
+    $listener.Stop()
+    $signal.Dispose()
+}
+
 $launcherDir=Join-Path $work ('GUI '+[char]0x0442+[char]0x0435+[char]0x0441+[char]0x0442+' with spaces')
 [void][IO.Directory]::CreateDirectory((Join-Path $launcherDir 'Gui'))
 Copy-Item -LiteralPath (Join-Path $Runtime 'VirageRIP.exe') -Destination $launcherDir
@@ -133,4 +184,4 @@ Assert ($launch.Console -eq 0 -and $launch.Apartment -eq 'STA' -and $launch.Text
 foreach($path in $launch.Runtime,$launch.Working){
     Assert ([IO.File]::ReadAllText((Join-Path $path $name)) -ceq $marker) 'GUI launcher used the wrong runtime directory'
 }
-'Version, maintenance dispatch, calibration TIFF, landscape rendering and GUI launcher passed.'
+'Version, maintenance dispatch, calibration TIFF, landscape rendering, direct TCP cancellation and GUI launcher passed.'
