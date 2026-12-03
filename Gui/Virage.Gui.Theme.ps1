@@ -96,12 +96,13 @@ namespace VirageRIP {
                     fill.Color = Color.FromArgb(127, 78, 218);
                     graphics.FillRectangle(fill, 6, 5, 28, 1);
                     graphics.FillRectangle(fill, 6, 8, 18, 1);
-                    for (int row = 0; row < 8; row++) {
-                        int red = 255 - (128 >> row);
-                        for (int col = 0; col < 21; col++) {
-                            fill.Color = Color.FromArgb(red, 255 - 255 * col / 20, 255);
-                            graphics.FillRectangle(fill, 6 + col * 4, 12 + row * 5, 3, 3);
-                        }
+                    for (int patch = 0; patch < 6; patch++) {
+                        int column = patch % 3;
+                        int row = patch / 3;
+                        int red = 255 - (128 >> patch);
+                        int green = (row == 0 ? 90 : 28) + column * 49;
+                        fill.Color = Color.FromArgb(red, green, 255);
+                        graphics.FillRectangle(fill, 16 + column * 22, 12 + row * 21, 19, 19);
                     }
                 }
             }
