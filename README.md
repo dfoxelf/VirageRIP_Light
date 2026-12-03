@@ -44,7 +44,7 @@ Use the **File** destination to write a PRN for offline checks or later submissi
 
 The curated catalog contains **53 Epson driver entries**, including ink-set variants, from desktop photo printers to large-format SureColor and Stylus Pro models. It extends the range of printers available for a QuadToneRIP-style workflow with models such as the **Stylus Photo P50** and **Expression Photo XP-750, XP-760, XP-950, XP-960, XP-970, XP-980 and XP-15000**.
 
-It also covers models such as the **SureColor P400, P600, P700, P800 and P900**, the **Stylus Photo R1900, R2400, R2880 and R3000**, and the **Stylus Pro 3880, 4880, 7880 and 9880**. P7570 and P9570 entries are experimental. The application and `virage-models.exe` show the catalog available in your build. A compatible profile is specific to the printer's ink layout, media and print mode.
+It also covers models such as the **SureColor P400, P600, P700, P800 and P900**, the **Stylus Photo R1900, R2400, R2880 and R3000**, and the **Stylus Pro 3880, 4880, 7880 and 9880**. The application and `virage-models.exe` show the catalog available in your build. A compatible profile is specific to the printer's ink layout, media and print mode.
 
 ## Download and install
 
