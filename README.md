@@ -2,7 +2,8 @@
   <img src="Installer/Assets/VirageRIP-logo-v2.png" alt="VirageRIP logo" width="460">
 </p>
 <h1 align="center">VirageRIP Light</h1>
-<p align="center">A Windows RIP for profile-driven printing and calibration on Epson ESC/P2 printers.</p>
+<p align="center"><strong>Fine-art black-and-white photographic printing on Epson.</strong></p>
+<p align="center">A Windows RIP for museum-quality monochrome prints, measured ink curves and custom gray ink sets.</p>
 <p align="center">
   <a href="https://github.com/dfoxelf/VirageRIP_Light/releases"><img alt="Release version" src="https://img.shields.io/github/v/release/dfoxelf/VirageRIP_Light?include_prereleases=true&amp;label=release&amp;color=E56F00"></a>
   <a href="https://github.com/dfoxelf/VirageRIP_Light/actions/workflows/windows-build.yml"><img alt="Windows build status" src="https://github.com/dfoxelf/VirageRIP_Light/actions/workflows/windows-build.yml/badge.svg?branch=main"></a>
@@ -16,13 +17,34 @@
   <a href="GUI_README_RU.txt">Руководство на русском</a>
 </p>
 
-## What VirageRIP Light does
+## Black-and-white printing with control of every ink
 
-- **Print from profiles.** Open 8- or 16-bit grayscale or RGB TIFF, or binary PGM/PPM. Load `.quad`, `.tcp` or `.tiragecurves` profiles. Blend up to three profiles independently in highlights, midtones and shadows, and adjust ink limits and gamma.
-- **Place images for print.** Preview the printable area, fit or position the image manually, crop it and set portrait or landscape orientation. The orange marker shows the leading edge for paper feed.
-- **Calibrate ink channels.** Print single-channel ramps or RGB channel targets and generate calibration and linearization TIFFs.
-- **Connect directly or use a Windows queue.** Send ESC/P2 over USB, TCP or a Windows RAW queue, or write a PRN file. Ink status, nozzle checks, cleaning and cancellation depend on the printer model and connection.
-- **Integrate through the CLI.** Use the same engine for automated jobs. Query model capabilities, export PPDs where needed and generate a PRN without opening a printer connection.
+VirageRIP Light is designed for photographers and printmakers producing exhibition and archival black-and-white photographs. From the lightest printable highlight to the deepest shadow, a measured profile defines the contribution of each ink for the chosen printer, ink set and paper. You can work with an Epson ink set or a dedicated multi-gray set and build a repeatable workflow around the materials you print on.
+
+Bring your existing QuadToneRIP `.quad` profiles or use `.tcp` and `.tiragecurves` profiles. Blend up to three profiles across highlights, midtones and shadows to control print toning. For example, use a warmer highlight profile, a neutral midtone profile and a cooler shadow profile in one print. Gamma and ink-limit controls are available for deliberate adjustments.
+
+## From calibration to the finished print
+
+- **Measure each ink.** Generate calibration and linearization TIFFs, print single-channel ramps, or print an RGB-encoded separation target that specifies the ink channel and coverage. Use the measurements to build and refine your curves.
+- **Choose the dot pattern.** Ordered, EvenTone and Hybrid EvenTone are available, along with other patterns exposed by the selected model. Keep the pattern, resolution and media settings consistent between your calibration target and the final print.
+- **Keep the detail in 16-bit grayscale.** The engine reads 8- or 16-bit TIFF and streams raster rows during printing. The application's preview lets you position, crop, mirror and scale the image within the printer's actual printable area.
+- **Set up the sheet and feed.** Select an actual paper path, paper size, media and resolution for the printer. Use the orange marker in the preview to see which edge feeds first in portrait or landscape.
+
+## Three ways to print
+
+| Connection | How it works |
+| --- | --- |
+| **Direct USB** | Send ESC/P2 to an attached Epson printer using Windows USBPRINT. |
+| **Direct TCP** | Send ESC/P2 to the printer's IP address using its RAW print port, typically 9100. |
+| **Windows RAW queue** | Send the rendered job to an existing Windows printer queue and use the Windows spooler. |
+
+Use the **File** destination to write a PRN for offline checks or later submission. The application can read ink levels and run nozzle checks, head cleaning and cancellation on supported printer and connection combinations.
+
+## Epson printer coverage
+
+The curated catalog contains **53 Epson driver entries**, including ink-set variants, from desktop photo printers to large-format SureColor and Stylus Pro models. It extends the range of printers available for a QuadToneRIP-style workflow with models such as the **Stylus Photo P50** and **Expression Photo XP-750, XP-760, XP-950, XP-960, XP-970, XP-980 and XP-15000**.
+
+It also covers models such as the **SureColor P400, P600, P700, P800 and P900**, the **Stylus Photo R1900, R2400, R2880 and R3000**, and the **Stylus Pro 3880, 4880, 7880 and 9880**. P7570 and P9570 entries are experimental. The application and `virage-models.exe` show the catalog available in your build. A compatible profile is specific to the printer's ink layout, media and print mode.
 
 ## Download and install
 
@@ -35,7 +57,7 @@ Choose the installer in the [Releases](https://github.com/dfoxelf/VirageRIP_Ligh
 
 Use a supported Windows version for your architecture. Find **System type** under **Settings → System → About**. The installer runs for the current user, adds a Start menu entry and offers a desktop shortcut. It includes the languages bundled with Inno Setup. Choose the application's language separately in its header.
 
-**Prerelease:** check the model, paper feed and ink setup before relying on the application for production work. Catalog inclusion does not imply a hardware test on every printer. The release page lists SHA-256 hashes for both installers.
+The first release is a prerelease. Check your printer, paper path and ink set before a production print. Hardware validation varies by model. The release page lists SHA-256 hashes for both installers.
 
 ## First print
 
@@ -44,7 +66,9 @@ Use a supported Windows version for your architecture. Find **System type** unde
 3. In **Print**, choose the paper size, media, physical feed and resolution. In **Curves**, load the profile for your printer, ink and paper.
 4. To check the setup offline, select **File** as the destination and generate a PRN. For a print, restore the printer destination and use **Log** to inspect the command and transfer progress.
 
-### CLI example
+### CLI and integration
+
+The Windows app and the CLI use the same print engine. Use the CLI to integrate a print workflow, inspect a model's options, export a PPD or verify a job to disk before connecting a printer.
 
 From the installed directory, query the printer catalog and write a P600 calibration PRN to disk.
 
