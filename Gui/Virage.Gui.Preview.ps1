@@ -45,6 +45,8 @@ function Initialize-PrintPreview($LayoutTab) {
         $ui.Rotation.SelectedIndex=$(if(Get-PreviewPageTurn){2}else{0})
         Request-PreviewUpdate
     }
+    $ui.PreviewFill=New-PreviewToolbarButton 'Fill' 'Заполнить область фотографией' {Fill-PreviewImage}
+    $ui.PreviewFillPage=New-PreviewToolbarButton 'FillPage' 'Заполнить весь лист' {Fill-PreviewImage -WholePage}
     $ui.Flip=New-Object VirageRIP.PreviewFlipButton
     $ui.Flip.Appearance='Button'
     $ui.Flip.Add_CheckedChanged({Request-PreviewUpdate})
@@ -53,7 +55,7 @@ function Initialize-PrintPreview($LayoutTab) {
         $state.Preview.ThumbnailKey='';$state.Preview.PoseKey='';Request-PreviewUpdate
     }
     $reset=New-PreviewToolbarButton 'ResetCrop' 'Reset crop' {Reset-PreviewCrop}
-    foreach($button in @($vertical,$horizontal,$center,$fit,$ui.Flip,$refresh,$reset)){$toolbar.Controls.Add($button)}
+    foreach($button in @($vertical,$horizontal,$center,$fit,$ui.PreviewFill,$ui.PreviewFillPage,$ui.Flip,$refresh,$reset)){$toolbar.Controls.Add($button)}
     $ui.PreviewCanvas=New-Object VirageRIP.PreviewPanel
     $ui.PreviewCanvas.AccessibleName=$right.Text
     $ui.PreviewCanvas.Dock='Fill';$ui.PreviewCanvas.BackColor=[Drawing.Color]::FromArgb(222,227,233)
@@ -88,7 +90,7 @@ function Initialize-PrintPreview($LayoutTab) {
         $toolTip.SetToolTip($control,(Get-VirageText '100% — размер при вписывании в печатную область.'))
     }
     $body.Controls.Add($scale,0,4)
-    $ui.PreviewPlacementControls=@($ui.PreviewLeft,$ui.PreviewTop,$ui.PreviewWidth,$ui.PreviewHeight,$ui.PreviewScale,$vertical,$horizontal,$center)
+    $ui.PreviewPlacementControls=@($ui.PreviewLeft,$ui.PreviewTop,$ui.PreviewWidth,$ui.PreviewHeight,$ui.PreviewScale,$vertical,$horizontal,$center,$ui.PreviewFill,$ui.PreviewFillPage)
     foreach($control in $ui.PreviewPlacementControls){$control.Enabled=$false}
     $ui.PreviewClipInfo=New-Label ''
     $ui.PreviewClipInfo.AutoSize=$false;$ui.PreviewClipInfo.Dock='Fill'
@@ -509,6 +511,9 @@ function Update-PreviewClipping {
 function Update-PreviewNumbers {
     $p=$state.Preview;if(-not $p.Pose){return}
     foreach($control in $ui.PreviewPlacementControls){$control.Enabled=-not $state.Busy}
+    $canFill=-not $state.Busy -and $state.Capabilities.ClippingSupported
+    $ui.PreviewFill.Enabled=$canFill
+    $ui.PreviewFillPage.Enabled=$canFill
     $p.Sync=$true
     try{
         $position=Convert-ViragePreviewPosition $p.Pose $p.Pose.left_pt $p.Pose.top_pt $p.Pose.height_pt
@@ -732,6 +737,17 @@ function Resize-PreviewImage {
     $height=$width*$pose.height_pt/$pose.width_pt
     Set-PreviewPlacement ($pose.left_pt+($pose.width_pt-$width)/2) ($pose.top_pt+($pose.height_pt-$height)/2) $width
     Request-PreviewUpdate
+}
+function Fill-PreviewImage([switch]$WholePage) {
+    $preview=$state.Preview
+    if(-not $preview.Pose -or $preview.Pending -or $state.Busy -or -not $state.Capabilities.ClippingSupported){return}
+    $pose=$preview.Pose
+    $bounds=if($WholePage){@(0.0,0.0,$pose.page_width_pt,$pose.page_height_pt)}else{$pose.bounds}
+    $aspect=$pose.width_pt/$pose.height_pt
+    $width=[math]::Max($bounds[2]-$bounds[0],($bounds[3]-$bounds[1])*$aspect)
+    $height=$width/$aspect
+    Set-PreviewPlacement (($bounds[0]+$bounds[2]-$width)/2) (($bounds[1]+$bounds[3]-$height)/2) $width
+    Request-PreviewUpdate -QuietPlacement
 }
 function Center-PreviewImage([ValidateSet('Vertical','Horizontal','Both')][string]$Axis='Both') {
     $p=$state.Preview;if(-not $p.Pose){return}

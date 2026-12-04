@@ -27,7 +27,7 @@ extern "C" {
 
 /* Initialise the core. datadir NULL selects tirage_default_datadir(). */
 extern int tirage_init(const char *datadir);
-/* <exe>/../Resources/xml, else <exe>/xml, else Gutenprint's data path. */
+/* Windows XML next to the executable, then Gutenprint's data path. */
 extern const char *tirage_default_datadir(void);
 extern const char *tirage_version(void);
 

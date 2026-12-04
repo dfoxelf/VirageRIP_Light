@@ -5,7 +5,7 @@
       <printer translate="name" name="Epson SureColor P9570" driver="escp2-p9570" manufacturer="Epson" model="957" parameters="standard_params">EXPERIMENTAL: PrecisionCore PRO12 head on the P9000 command set, 600-dpi grid; unverified on hardware.</printer>
       <printer translate="name" name="Epson SureColor P7570" driver="escp2-p7570" manufacturer="Epson" model="757" parameters="standard_params">EXPERIMENTAL: PrecisionCore PRO12 head on the P9000 command set, 600-dpi grid; unverified on hardware.</printer>
       <printer translate="name" name="Epson Expression Photo XP-750" driver="escp2-xp750" manufacturer="Epson" model="196" parameters="claria_params" />
-      <printer translate="name" name="Epson Expression Photo XP-760" driver="escp2-xp760" manufacturer="Epson" model="196" parameters="claria_params" />
+      <printer translate="name" name="Epson Expression Photo XP-760" driver="escp2-xp760" manufacturer="Epson" model="197" parameters="claria_params" />
       <printer translate="name" name="Epson Expression Photo XP-950" driver="escp2-xp950" manufacturer="Epson" model="133" parameters="standard_params" />
       <printer translate="name" name="Epson Expression Photo XP-970" driver="escp2-xp970" manufacturer="Epson" model="133" parameters="standard_params" />
       <printer translate="name" name="Epson Expression Photo XP-980" driver="escp2-xp980" manufacturer="Epson" model="133" parameters="standard_params" />

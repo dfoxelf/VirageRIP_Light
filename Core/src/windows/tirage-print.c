@@ -171,6 +171,8 @@ usage(void)
 	"  --media NAME          MediaType\n"
 	"  --slot NAME           InputSlot\n"
 	"  --dither NAME         DitherAlgorithm\n"
+	"  --fixed-drop CODE     Use one drop code (1-3) from the selected mode\n"
+	"                        (Ordered, OrderedNew, EvenTone, HybridEvenTone)\n"
 	"  --direction NAME      PrintingDirection (Unidirectional, Bidirectional)\n"
 	"  --black POS           Installed | Photo | Matte (default Installed)\n"
 	"  --set NAME=VALUE      any other driver option (repeatable)\n"
@@ -249,6 +251,37 @@ list_advanced_options(tirage_job_t *job)
   }
 }
 
+static int
+apply_fixed_drop(tirage_job_t *job, int code)
+{
+  static const char *names[] = { "DropSize1", "DropSize2", "DropSize3" };
+  stp_vars_t *vars = tirage_job_vars(job);
+  const char *algorithm = stp_get_string_parameter(vars, "DitherAlgorithm");
+  int count;
+  double drops[3];
+
+  if (!algorithm || (strcmp(algorithm, "Ordered") != 0 &&
+                     strcmp(algorithm, "OrderedNew") != 0 &&
+                     strcmp(algorithm, "EvenTone") != 0 &&
+                     strcmp(algorithm, "HybridEvenTone") != 0))
+    {
+      fputs("--fixed-drop requires Ordered, OrderedNew, EvenTone or HybridEvenTone\n", stderr);
+      return -1;
+    }
+  if (stp_escp2_get_mode_info(vars, NULL, NULL, &count, drops) < 0 ||
+      code > count || drops[code - 1] <= 0.0)
+    {
+      fprintf(stderr, "Drop code %d is unavailable at the selected resolution\n", code);
+      return -1;
+    }
+
+  /* Keep the native position in the table: the dither treats zero entries
+     as disabled and uses the original table position as the ESC/P2 code. */
+  for (int i = 0; i < count; i++)
+    stp_set_float_parameter(vars, names[i], i + 1 == code ? drops[i] : 0.0);
+  return 0;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -260,6 +293,7 @@ main(int argc, char **argv)
     {"curveset", 1, 0, 'c'}, {"strict", 0, 0, 'Z'}, {"cal-slot", 1, 0, 'C'},
     {"no-curves", 0, 0, 'N'}, {"cal-image", 0, 0, 'I'}, {"k", 0, 0, 'K'}, {"dump-luts", 1, 0, 'u'}, {"resample", 0, 0, 'E'},
     {"mode-info", 0, 0, 'M'}, {"list-options", 0, 0, 'l'},
+    {"fixed-drop", 1, 0, 1059},
     {"printer", 1, 0, 1000}, {"host", 1, 0, 1001}, {"port", 1, 0, 1002},
     {"buffer-kib", 1, 0, 1003}, {"prefill-buffers", 1, 0, 1004},
     {"usb", 1, 0, 1005}, {"list-usb", 0, 0, 1006},
@@ -282,6 +316,7 @@ main(int argc, char **argv)
   int flip_x=0, flip_y=0, mirror_axis=0;const char *crop_text=NULL;int crop[4]={0,0,0,0};
   const char *title=NULL,*color_model=NULL;int copies=1,cal_limit=100,cal_limit_set=0;
   int raster_depth=0,raster_depth_set=0;
+  int fixed_drop = 0;
   int layout_info=0,preview_max=768;const char *preview=NULL,*cancel_event_name=NULL;
   int list_usb=0,fit_page=0,rotation=0,rotation_set=0,model_alias=0;
   char resolved_resolution[128];
@@ -337,6 +372,14 @@ main(int argc, char **argv)
       case 'm': media = optarg; break;
       case 's': slot = optarg; break;
       case 'a': dither = optarg; break;
+      case 1059:
+        if (optarg[0] < '1' || optarg[0] > '3' || optarg[1])
+          {
+            fputs("--fixed-drop requires a drop code from 1 to 3\n", stderr);
+            return 2;
+          }
+        fixed_drop = optarg[0] - '0';
+        break;
       case 'x': direction = optarg; break;
       case 'b': black = optarg; break;
       case 'S': if (nsets < 64) sets[nsets++] = optarg; break;
@@ -528,10 +571,17 @@ main(int argc, char **argv)
 	  fprintf(stderr, "virage-print: no mode info\n");
 	  return 1;
 	}
+      if (fixed_drop && apply_fixed_drop(job, fixed_drop) < 0)
+        {
+          tirage_job_destroy(job);
+          return 2;
+        }
       tirage_job_get_resolution(job, &xd, &yd);
       printf("resolution=%s dpi=%dx%d bits=%d inkType=%d drops=%d [%g %g %g]\n",
 	     stp_get_string_parameter(tirage_job_vars(job), "Resolution"), xd, yd, bits, ink, nd,
 	     drops[0], drops[1], drops[2]);
+      if (fixed_drop)
+        printf("fixed-drop=%d\n", fixed_drop);
       return 0;
     }
   {
@@ -574,6 +624,12 @@ main(int argc, char **argv)
       tirage_job_set_calibration_image(job);
     else if (no_curves)
       tirage_job_set_no_curves(job);
+    if (fixed_drop && apply_fixed_drop(job, fixed_drop) < 0)
+      {
+        if (cs) tirage_curveset_free(cs);
+        tirage_job_destroy(job);
+        return 2;
+      }
     if(export_profile) {
       if(!cs||tirage_curveset_write_file(cs,export_profile)<0){fputs("Cannot export profile\n",stderr);return 1;}
       if(!input){tirage_curveset_free(cs);tirage_job_destroy(job);return 0;}

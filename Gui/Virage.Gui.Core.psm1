@@ -220,7 +220,7 @@ function Get-VirageRasterDepthSupport {
 }
 $script:previewFeatureCache=@{}
 function Get-ViragePreviewSupport {
-    param([string]$RuntimeDirectory,[switch]$Clipping,[switch]$MirrorAxis,[switch]$ViewCoordinates,[switch]$ViewOrigin)
+    param([string]$RuntimeDirectory,[switch]$Clipping,[switch]$MirrorAxis,[switch]$ViewCoordinates,[switch]$ViewOrigin,[switch]$FixedDrop,[string]$DitherAlgorithm)
     $exe=Get-Item -LiteralPath (Join-Path $RuntimeDirectory 'virage-print.exe')
     $key=$exe.FullName+'|'+$exe.LastWriteTimeUtc.Ticks+'|'+$exe.Length
     if(-not $script:previewFeatureCache.ContainsKey($key)){
@@ -228,6 +228,12 @@ function Get-ViragePreviewSupport {
         $script:previewFeatureCache[$key]=$help.Output+$help.Error
     }
     $options=$script:previewFeatureCache[$key]
+    if($FixedDrop){
+        if($DitherAlgorithm -eq 'OrderedNew'){
+            return $options -match '(?m)^\s*--fixed-drop[^\r\n]*\r?\n[ \t]+\([^\r\n]*\bOrderedNew\b'
+        }
+        return $options.Contains('--fixed-drop')
+    }
     if($Clipping){return $options.Contains('--clip-to-printable')}
     if($MirrorAxis){return $options.Contains('--mirror-axis')}
     if($ViewCoordinates){return $options.Contains('--view-coordinates')}
@@ -244,6 +250,25 @@ function Get-VirageCancelSupport {
         $script:cancelFeatureCache[$key]=($help.Output+$help.Error).Contains('--cancel-event')
     }
     return [bool]$script:cancelFeatureCache[$key]
+}
+function Get-VirageFixedDropChoices {
+    param([string]$RuntimeDirectory,[string]$Driver,[string]$Resolution,[string]$DitherAlgorithm)
+    if(-not (Get-ViragePreviewSupport $RuntimeDirectory -FixedDrop -DitherAlgorithm $DitherAlgorithm)){return}
+    $result=Invoke-VirageQuery $RuntimeDirectory 'virage-print.exe' @('--driver',$Driver,'--resolution',$Resolution,'--mode-info')
+    if($result.Output -match 'drops=(\d+) \[([^\]]+)\]'){
+        $count=[int]$Matches[1]
+        $values=$Matches[2] -split '\s+'
+        $codes=@(for($index=0;$index -lt $count;$index++){
+            if([double]::Parse($values[$index],[cultureinfo]::InvariantCulture) -gt 0){
+                [string]($index+1)
+            }
+        })
+        $sizes=if($codes.Count -eq 3){@('Малая','Средняя','Крупная')}else{@('Малая','Крупная')}
+        for($index=0;$index -lt $codes.Count;$index++){
+            $code=$codes[$index]
+            [pscustomobject]@{Value=$code;Label=('{0} ({1})' -f (Get-VirageText $sizes[$index]),$code)}
+        }
+    }
 }
 function Get-VirageCapabilities {
     param([string]$RuntimeDirectory, [string]$Driver, [string]$Black = 'Installed')
@@ -310,6 +335,9 @@ function New-VirageJobArguments {
     if (@('auto','0','90') -notcontains $s.Rotation -or ($s.Rotation -eq 'auto' -and -not $s.Fit)) { throw (Get-VirageText 'Автоповорот работает вместе с подгонкой под лист.') }
     $args = New-Object 'System.Collections.Generic.List[string]'
     foreach ($value in @('--driver',$s.Driver,'--resolution',$s.Resolution,'--media',$s.Media,'--slot',$s.Slot,'--dither',$s.Dither,'--direction',$s.Direction,'--black',$s.Black,'--page',$page,'--dpi',(ConvertTo-VirageNumber $s.Dpi),'--rotate',$s.Rotation,'--input',$s.Input)) { $args.Add([string]$value) }
+    if($s.ContainsKey('FixedDrop') -and $s.FixedDrop){
+        $args.Add('--fixed-drop');$args.Add([string]$s.FixedDrop)
+    }
     if($s.ContainsKey('Crop') -and @($s.Crop).Count){
         if(@($s.Crop).Count -ne 4){throw 'Invalid crop rectangle'}
         for($i=0;$i -lt 4;$i++){if($s.Crop[$i] -ne [int]$s.Crop[$i] -or $s.Crop[$i] -lt $(if($i -lt 2){0}else{1})){throw 'Invalid crop rectangle'}}
@@ -641,4 +669,4 @@ function Resolve-VirageNetworkPrinterModel([string[]]$Names,[object[]]$Models) {
     if($matches.Count -eq 1){return [string]$matches[0].Value}
 }
 
-Export-ModuleMember -Function Get-VirageNetworkPrinterDetails,Get-VirageNetworkPrinterNames,Resolve-VirageNetworkPrinterModel,Get-VirageRawQueueConnection,Find-VirageNetworkPrinters,ConvertTo-VirageNativeArgument,New-VirageProcess,Invoke-VirageQuery,Get-VirageCatalog,Get-ViragePaperCatalog,Get-VirageFeedCatalog,Test-ViragePhysicalSource,Get-VirageCapabilities,ConvertTo-VirageNumber,New-VirageJobArguments,Format-ViragePowerShellCommand,Get-VirageNormalizedBlend,Set-VirageBlendWeight,Get-VirageRasterDepthSupport,Get-ViragePreviewSupport,New-ViragePreviewArguments,Get-VirageCancelSupport
+Export-ModuleMember -Function Get-VirageFixedDropChoices,Get-VirageNetworkPrinterDetails,Get-VirageNetworkPrinterNames,Resolve-VirageNetworkPrinterModel,Get-VirageRawQueueConnection,Find-VirageNetworkPrinters,ConvertTo-VirageNativeArgument,New-VirageProcess,Invoke-VirageQuery,Get-VirageCatalog,Get-ViragePaperCatalog,Get-VirageFeedCatalog,Test-ViragePhysicalSource,Get-VirageCapabilities,ConvertTo-VirageNumber,New-VirageJobArguments,Format-ViragePowerShellCommand,Get-VirageNormalizedBlend,Set-VirageBlendWeight,Get-VirageRasterDepthSupport,Get-ViragePreviewSupport,New-ViragePreviewArguments,Get-VirageCancelSupport

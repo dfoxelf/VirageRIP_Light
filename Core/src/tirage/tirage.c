@@ -13,22 +13,9 @@
 #include <config.h>
 #endif
 #include <tirage/tirage.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/stat.h>
 #include <limits.h>
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#endif
 
 static char datadir_buf[PATH_MAX];
-
-static int
-is_dir(const char *p)
-{
-  struct stat st;
-  return p && stat(p, &st) == 0 && S_ISDIR(st.st_mode);
-}
 
 const char *
 tirage_default_datadir(void)
@@ -36,30 +23,6 @@ tirage_default_datadir(void)
 #ifdef _WIN32
   if (tirage_windows_datadir(datadir_buf, sizeof datadir_buf) == 0)
     return datadir_buf;
-#endif
-  char exe[PATH_MAX];
-  uint32_t n = sizeof exe;
-#ifdef __APPLE__
-  if (_NSGetExecutablePath(exe, &n) == 0)
-    {
-      char real[PATH_MAX];
-      char *slash;
-      if (!realpath(exe, real))
-	strncpy(real, exe, sizeof real);
-      slash = strrchr(real, '/');
-      if (slash)
-	{
-	  *slash = '\0';
-	  snprintf(datadir_buf, sizeof datadir_buf, "%s/../Resources/xml", real);
-	  if (is_dir(datadir_buf))
-	    return datadir_buf;
-	  snprintf(datadir_buf, sizeof datadir_buf, "%s/xml", real);
-	  if (is_dir(datadir_buf))
-	    return datadir_buf;
-	}
-    }
-#else
-  (void) n;
 #endif
   return stp_get_datadir();
 }

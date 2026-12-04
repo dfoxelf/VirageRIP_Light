@@ -113,13 +113,6 @@ extern int tirage_profile_basename(const char *filename, char *out, size_t outle
    leave out the print system's user, typically a file dropped in by hand
    with owner-only permissions); -1 = no such profile. */
 extern int tirage_profile_locate(const char *dir, const char *name, char *path, size_t pathlen);
-/* Gives every profile file in `dir` read permission for all users, so the
-   CUPS filter (its own user) can open one dropped in by hand with owner-only
-   permissions. Regular files with a profile extension only: links and other
-   files are left alone. Each change, and each failure, is reported to
-   `report` when it is not NULL. Returns the number of files changed, or -1
-   when `dir` cannot be read. */
-extern int tirage_profiles_make_readable(const char *dir, FILE *report);
 /* A valid profile name from a file base name (unsafe chars -> '_'). */
 extern void tirage_curveset_sanitize_name(const char *base, char *out, size_t outlen);
 /* "grayscale" or "cmyk" from the inputs a set carries (also sets cs->mode). */

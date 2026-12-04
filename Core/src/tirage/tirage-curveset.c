@@ -10,8 +10,6 @@
 #include <strings.h>
 #include <unistd.h>
 #include <dirent.h>
-#include <errno.h>
-#include <sys/stat.h>
 #include <ctype.h>
 #include <ctype.h>
 #include <math.h>
@@ -499,38 +497,6 @@ tirage_profile_locate(const char *dir, const char *name, char *path, size_t path
       return -2;
     }
   return -1;
-}
-
-int
-tirage_profiles_make_readable(const char *dir, FILE *report)
-{
-  DIR *d = opendir(dir);
-  struct dirent *e;
-  int changed = 0;
-  if (!d)
-    return -1;
-  while ((e = readdir(d)) != NULL)
-    {
-      char path[1024], base[256];
-      struct stat st;
-      if (e->d_name[0] == '.' || !tirage_profile_basename(e->d_name, base, sizeof base))
-	continue;
-      snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-      /* lstat, and regular files only: a link is left alone, so nothing
-         outside the folder ever changes. Only read bits are added. */
-      if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode) || (st.st_mode & 0444) == 0444)
-	continue;
-      if (chmod(path, (st.st_mode & 07777) | 0444) == 0)
-	{
-	  changed++;
-	  if (report)
-	    fprintf(report, "made %s readable by the print system\n", path);
-	}
-      else if (report)
-	fprintf(report, "TirageRIP: cannot make %s readable: %s\n", path, strerror(errno));
-    }
-  closedir(d);
-  return changed;
 }
 
 void

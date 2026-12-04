@@ -114,6 +114,40 @@ foreach($rotation in '90','auto'){
     Assert ((Get-FileHash -LiteralPath $job).Hash -eq $referenceHash) "Landscape rotation $rotation feeds the wrong source edge"
 }
 
+# Fixed-drop Ordered New must emit the same one-level raster as Ordered.
+$fixedDropArgs=@('--driver','escp2-p600','--resolution','1440x720sw','--media','Plain','--slot','Standard',
+    '--page','A6','--cal-slot','K','--input',$landscape)
+$fixedDropHashes=@()
+foreach($code in '1','2','3'){
+    $baseline=Join-Path $work ('fixed-ordered-'+$code+'.prn')
+    $candidate=Join-Path $work ('fixed-ordered-new-'+$code+'.prn')
+    [void](Run-Tool 'virage-print.exe' ($fixedDropArgs+@('--dither','Ordered','--fixed-drop',$code,'--output',$baseline)))
+    [void](Run-Tool 'virage-print.exe' ($fixedDropArgs+@('--dither','OrderedNew','--fixed-drop',$code,'--output',$candidate)))
+    $hash=(Get-FileHash -LiteralPath $candidate).Hash
+    Assert ($hash -eq (Get-FileHash -LiteralPath $baseline).Hash) "Ordered New changed the fixed-drop raster for code $code"
+    $fixedDropHashes+=$hash
+}
+Assert (@($fixedDropHashes | Sort-Object -Unique).Count -eq 3) 'Ordered New produced identical output for different fixed drop codes'
+
+# The shared XP-750/XP-760 model has a normal top margin and supports 4x6 full bleed.
+foreach($driver in 'escp2-xp750','escp2-xp760'){
+    $photoArgs=@('--driver',$driver,'--resolution','2880x2880sw','--media','GlossyPhoto',
+        '--slot','UpperFront','--page','w288h432','--input',$landscape,'--fit-page','--layout-info')
+    $photo=(Run-Tool 'virage-print.exe' $photoArgs).Output | ConvertFrom-Json
+    Assert (($photo.bounds -join ',') -eq '9,9,279,423') "Incorrect 4x6 sheet margins for ${driver}"
+    $fullBleed=(Run-Tool 'virage-print.exe' ($photoArgs+@('--set','FullBleed=true'))).Output | ConvertFrom-Json
+    Assert ($fullBleed.bounds[1] -le 0 -and $fullBleed.bounds[3] -ge $fullBleed.page_height_pt) "4x6 full bleed lost for ${driver}"
+}
+# Verify the physical front tray selectors in the generated XP-760 4x6 stream.
+foreach($feed in @(@('LowerFront',2),@('UpperFront',1))){
+    $file=Join-Path $work ("xp760-"+$feed[0]+".prn")
+    $args=@('--driver','escp2-xp760','--resolution','2880x2880sw','--media','GlossyPhoto',
+        '--slot',$feed[0],'--page','w288h432','--input',$landscape,'--cal-slot','K','--output',$file)
+    [void](Run-Tool 'virage-print.exe' $args)
+    $stream=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($file))
+    $selector='PP'+[Text.Encoding]::ASCII.GetString([byte[]]@(3,0,0,1,$feed[1]))
+    Assert ($stream.Contains($selector)) ("XP-760 sent the wrong tray selector for "+$feed[0])
+}
 # A receiver that stops reading must not hold up cancellation of direct TCP.
 $cancelSource=Join-Path $work 'cancel-stream.pgm'
 $inputFile=[IO.File]::Create($cancelSource)

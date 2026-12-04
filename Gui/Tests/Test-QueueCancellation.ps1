@@ -16,6 +16,17 @@ function Set-VirageStatus($Text,$Role){$script:statusRole=$Role;if($ui.Status){$
 $script:log=@()
 $script:logRoles=@()
 $ui=@{Stop=[pscustomobject]@{Enabled=$false}}
+$ui.OpenQueue=[pscustomobject]@{Visible=$true;Enabled=$false}
+$ui.Transport=[pscustomobject]@{Text='File';SelectedItem=$null}
+$ui.Queue=[pscustomobject]@{Text='A Windows queue';SelectedItem=$null}
+foreach($transport in 'File','TCP','USB','RAW'){
+    $ui.Transport.Text=$transport
+    Update-QueueShortcut
+    Assert ($ui.OpenQueue.Visible -and ($ui.OpenQueue.Enabled -eq ($transport -eq 'RAW'))) ('Unexpected print queue button state for '+$transport)
+}
+$ui.Queue.Text=' '
+Update-QueueShortcut
+Assert ($ui.OpenQueue.Visible -and -not $ui.OpenQueue.Enabled) 'The print queue button requires a queue name'
 function New-State {
     $script:state=@{Busy=$false;Cancelled=$false;DeviceTask=$null;QueueJobs=(New-Object Collections.ArrayList);QueueSubmission=$null;QueueCancelPending=$false;Process=$null}
 }

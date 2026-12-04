@@ -16,8 +16,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
-#include <sys/stat.h>
 
 static int fails = 0;
 #define CHECK(cond, ...) do { if (!(cond)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); \
@@ -195,52 +193,6 @@ main(int argc, char **argv)
   CHECK(tirage_curveset_load_for(path, NULL, err, sizeof err) == NULL, ".quad without a driver refused");
   CHECK(tirage_profile_locate(fx, "v2-gray", path, sizeof path) == 0 && strstr(path, "v2-gray.tcp"), "locate finds .tcp");
   CHECK(tirage_profile_locate(fx, "nothing-here", path, sizeof path) == -1, "locate misses");
-
-#ifndef _WIN32
-  /* ---- a profile dropped in by hand that only its owner may read ---- */
-  {
-    char tmpl[] = "/tmp/tirage-test-XXXXXX";
-    char *dir = mkdtemp(tmpl);
-    CHECK(dir != NULL, "temp folder");
-    if (dir)
-      {
-	char owner_only[1024], notes[1024], outside[1024], link_path[1024];
-	struct stat st;
-	FILE *f;
-	snprintf(owner_only, sizeof owner_only, "%s/Owner Only.tcp", dir);
-	snprintf(notes, sizeof notes, "%s/notes.txt", dir);
-	snprintf(outside, sizeof outside, "%s-outside.tcp", dir);
-	snprintf(link_path, sizeof link_path, "%s/Link.tcp", dir);
-	if ((f = fopen(owner_only, "w")) != NULL) { fputs("<x/>", f); fclose(f); }
-	if ((f = fopen(notes, "w")) != NULL) { fputs("x", f); fclose(f); }
-	if ((f = fopen(outside, "w")) != NULL) { fputs("<x/>", f); fclose(f); }
-	/* Write-only stands in for "another user's file": unreadable even to
-	   its owner, so the check works without a second account. */
-	chmod(owner_only, 0200);
-	chmod(notes, 0200);
-	chmod(outside, 0200);
-	CHECK(symlink(outside, link_path) == 0, "link to a file outside the folder");
-	if (geteuid() != 0)
-	  CHECK(tirage_profile_locate(dir, "Owner_Only", path, sizeof path) == -2 && strcmp(path, owner_only) == 0,
-		"locate reports the unreadable profile (-2, %s)", path);
-	CHECK(tirage_profiles_make_readable(dir, NULL) == 1, "one profile made readable");
-	CHECK(stat(owner_only, &st) == 0 && (st.st_mode & 0777) == 0644, "profile now 0644 (read added, nothing else)");
-	CHECK(stat(notes, &st) == 0 && (st.st_mode & 0777) == 0200, "a non-profile file is left alone");
-	CHECK(stat(outside, &st) == 0 && (st.st_mode & 0777) == 0200, "a link is not followed out of the folder");
-	CHECK(tirage_profile_locate(dir, "Owner_Only", path, sizeof path) == 0, "then the profile is found");
-	CHECK(tirage_profiles_make_readable(dir, NULL) == 0, "nothing left to change");
-	CHECK(tirage_profiles_make_readable("/nonexistent/tirage", NULL) == -1, "an unreadable folder is reported");
-	unlink(link_path);
-	unlink(owner_only);
-	unlink(notes);
-	unlink(outside);
-	rmdir(dir);
-      }
-  }
-
-#else
-  puts("SKIP: POSIX mode-bit/symlink permission tests do not apply to Windows ACLs");
-#endif
 
   if (fails)
     {

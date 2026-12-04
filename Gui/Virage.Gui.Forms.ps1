@@ -524,6 +524,32 @@ function Get-AdvancedPrintSettings {
     return $advanced
 }
 
+function Update-FixedDropControls([string]$Preferred='') {
+    $driver=Get-Choice $ui.Model
+    $resolution=Get-Choice $ui.Resolution
+    $algorithm=Get-Choice $ui.Dither
+    $choices=@()
+    if($state.Capabilities -and $driver -and $resolution -and $algorithm -in @('Ordered','OrderedNew','EvenTone','HybridEvenTone')){
+        try{$choices=@(Get-VirageFixedDropChoices $runtime $driver $resolution $algorithm)}
+        catch{Add-Log $_.Exception.Message}
+    }
+    if($choices.Count -lt 2){
+        $ui.DropCode.Tag=$null
+        $ui.FixedDrop.Checked=$false
+        $ui.FixedDropPanel.Visible=$false
+        return
+    }
+    $previous=Get-Choice $ui.DropCode
+    $key=$driver+'|'+$resolution
+    if($ui.DropCode.Tag -ne $key -or $Preferred){
+        $ui.DropCode.Items.Clear()
+        if(-not $Preferred){$Preferred=$choices[-1].Value}
+        Set-Choices $ui.DropCode $choices $Preferred
+        if($previous -ne (Get-Choice $ui.DropCode) -or $ui.DropCode.Tag -ne $key){$ui.FixedDrop.Checked=$false}
+        $ui.DropCode.Tag=$key
+    }
+    $ui.FixedDropPanel.Visible=$true
+}
 function Refresh-Capabilities([string]$PreferredBlack='') {
     if($state.Busy){return}
     $ready=$state.Ready; $state.Ready=$false; $ui.Form.UseWaitCursor=$true; $state.Capabilities=$null
@@ -556,6 +582,7 @@ function Refresh-Capabilities([string]$PreferredBlack='') {
         $ui.DepthHint.Text=$(if($caps.RasterDepthSupported){(Get-VirageText '16 бит сохраняет точность исходника. Перевод в 8 бит уменьшает её построчно.')}else{(Get-VirageText 'Сейчас — как в файле. Ручные 8/16 бит станут доступны после пересборки RIP.')})
         Update-AdvancedPrintControls $caps
         $state.Capabilities=$caps
+        Update-FixedDropControls
         Set-VirageStatus 'Модель {0} · Параметры загружены' -Values @($ui.Model.Text)
         Add-Log ((Get-VirageText 'Модель: ')+$driver+(Get-VirageText '; разрешений: ')+$caps.Options.Resolution.Count+(Get-VirageText '; физических подач: ')+$caps.Options.InputSlot.Count)
     }catch{Show-Problem $_.Exception.Message}
@@ -579,6 +606,7 @@ function Get-UiSettings {
         ViewCoordinates=([bool]$state.Capabilities.ViewCoordinatesSupported -and -not $state.Preview.LegacyFeedPosition)
         Language=(Get-VirageLanguage);LengthUnit=$state.LengthUnit;Driver=(Get-Choice $ui.Model);Black=(Get-Choice $ui.Black);Resolution=(Get-Choice $ui.Resolution);Media=(Get-Choice $ui.Media);Slot=(Get-Choice $ui.Slot)
         Page=(Get-Choice $ui.Page);RasterDepth=(Get-Choice $ui.RasterDepth);Dither=(Get-Choice $ui.Dither);Direction=(Get-Choice $ui.Direction);Input=$ui.Input.Text.Trim();Output=$ui.Output.Text.Trim()
+        FixedDrop=$(if($ui.DropCode.Tag -and $ui.FixedDrop.Checked){Get-Choice $ui.DropCode}else{''})
         WidthMm=[double](Get-LengthMm $ui.WidthMm);HeightMm=[double](Get-LengthMm $ui.HeightMm);Dpi=[double]$ui.Dpi.Value;Copies=[int]$ui.Copies.Value
         Orientation=(Get-Choice $ui.Orientation);Fit=$ui.Fit.Checked;Rotation=(Get-Choice $ui.Rotation);Position=($ui.Position.Checked -and -not $ui.Fit.Checked);LeftMm=[double](Get-LengthMm $ui.LeftMm);TopMm=[double](Get-LengthMm $ui.TopMm)
         Mode=$(if($ui.ModeSingle.Checked){'Single'}elseif($ui.ModeChart.Checked){'Chart'}else{'Profile'});CalSlot=(Get-Choice $ui.CalSlot);CalLimit=[int]$ui.CalLimit.Value
@@ -632,6 +660,10 @@ function Restore-UiSettings {
         foreach($key in @('Resolution','Media','Slot','Page','RasterDepth','Dither','Direction','Rotation','Transport','CalSlot')){
             if($saved.PSObject.Properties[$key]){$ctrl=$ui[$key];for($i=0;$i -lt $ctrl.Items.Count;$i++){if($ctrl.Items[$i].Value -eq [string]$saved.$key){$ctrl.SelectedIndex=$i;break}}}
         }
+        $savedDrop=if($saved.PSObject.Properties['FixedDrop']){[string]$saved.FixedDrop}else{''}
+        Update-FixedDropControls $savedDrop
+        $ui.FixedDrop.Checked=[bool]($savedDrop -and $ui.DropCode.Tag -eq ((Get-Choice $ui.Model)+'|'+(Get-Choice $ui.Resolution)) -and
+            (Get-Choice $ui.DropCode) -eq $savedDrop)
         if($saved.PSObject.Properties['Crop'] -and @($saved.Crop).Count -eq 4 -and $saved.PSObject.Properties['CropSource']){$state.Preview.Crop=@($saved.Crop);$state.Preview.CropSource=[string]$saved.CropSource}
         foreach($key in @('Input','Output')){if($saved.PSObject.Properties[$key]){$ui[$key].Text=[string]$saved.$key}}
         foreach($pair in @(@('HostBox','Host'),@('Usb','Usb'),@('Queue','Queue'))){if($saved.PSObject.Properties[$pair[1]]){$ui[$pair[0]].Text=[string]$saved.($pair[1])}}
@@ -793,8 +825,8 @@ function Pump-GuiJob {
 }
 function Update-QueueShortcut {
     if($ui.OpenQueue){
-        $ui.OpenQueue.Visible=(Get-Choice $ui.Transport) -eq 'RAW'
-        $ui.OpenQueue.Enabled=-not [string]::IsNullOrWhiteSpace((Get-Choice $ui.Queue))
+        $ui.OpenQueue.Enabled=(Get-Choice $ui.Transport) -eq 'RAW' -and
+            -not [string]::IsNullOrWhiteSpace((Get-Choice $ui.Queue))
     }
 }
 function Show-WindowsPrintQueue {
@@ -1139,9 +1171,15 @@ function Update-InputInfo {
         $ui.InputInfo.Text=((Get-VirageText '{0} · {1:N1} МБ') -f $item.Name,($item.Length/1MB))
     }else{$ui.InputInfo.Text=(Get-VirageText 'Выберите файл или перетащите его в окно. Изображение обрабатывает RIP построчно.')}
 }
+function Update-DitherHelp {
+    $algorithm=Get-Choice $ui.Dither
+    $key='Dither.Help.'+$algorithm
+    $description=Get-VirageText $key
+    $ui.DitherHelp.Text=if($description -ne $key){$description}else{''}
+}
 function Apply-UiLanguage {
     if(-not $state.ContainsKey('TextBindings')){$state.TextBindings=@{};$state.HintBindings=@{}}
-    $dynamic=@($state.LengthLabels|ForEach-Object{$_.Control})+@($ui.Start,$ui.Status,$ui.ModeCaption,$ui.ModeSummary,$ui.JobModeHint,$ui.PaperInfo,$ui.InputInfo,$ui.PreviewInfo,$ui.PreviewClipInfo,$ui.ConnectionStatus,$ui.DepthHint)
+    $dynamic=@($state.LengthLabels|ForEach-Object{$_.Control})+@($ui.Start,$ui.Status,$ui.ModeCaption,$ui.ModeSummary,$ui.JobModeHint,$ui.PaperInfo,$ui.InputInfo,$ui.PreviewInfo,$ui.PreviewClipInfo,$ui.ConnectionStatus,$ui.DepthHint,$ui.DitherHelp)
     foreach($clear in $ui.CurveClear){
         $clear.AccessibleName=Get-VirageText 'Очистить'
         $toolTip.SetToolTip($clear,$clear.AccessibleName)
@@ -1189,6 +1227,14 @@ function Apply-UiLanguage {
         $selectedLanguage=Get-VirageLanguage
         for($i=0;$i -lt $ui.Language.Items.Count;$i++){if($ui.Language.Items[$i].Value -eq $selectedLanguage){$ui.Language.SelectedIndex=$i;break}}
         Translate-Control $ui.Form
+        Update-DitherHelp
+        if($ui.DropCode.Items.Count){
+            $dropEnabled=$ui.FixedDrop.Checked
+            $dropCode=Get-Choice $ui.DropCode
+            $ui.DropCode.Tag=$null
+            Update-FixedDropControls $dropCode
+            $ui.FixedDrop.Checked=$dropEnabled -and (Get-Choice $ui.DropCode) -eq $dropCode
+        }
         foreach($control in @($ui.PreviewInfo)){
             $binding=Get-VirageTextBinding $control.Text
             if($binding){$control.Text=Get-VirageBoundText $binding}

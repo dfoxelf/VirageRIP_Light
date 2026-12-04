@@ -69,9 +69,6 @@ escp2-xp980
 escp2-xp15000
 escp2-p50
 
-# Synthetic 600-dpi / 150-nozzle test head (weave and unit checks only)
-escp2-tirage600
-
 # SureColor P7570/P9570 (PrecisionCore PRO12, 600-dpi grid) — experimental, unverified on hardware
 escp2-p9570
 escp2-p7570

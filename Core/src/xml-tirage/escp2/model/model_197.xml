@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+
+<gutenprint xmlns="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0"
+xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+xsi:schemaLocation="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0 gutenprint.xsd">
+<!-- SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+     SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Shares XP-750 print geometry, but uses the same cassette selectors as XP-960. -->
+<escp2Model id="197" base="escp2/model/model_196.xml">
+ <inputSlots src="escp2/inputslots/xp960.xml"/>
+</escp2Model>
+</gutenprint>

@@ -96,13 +96,16 @@ namespace VirageRIP {
                     fill.Color = Color.FromArgb(127, 78, 218);
                     graphics.FillRectangle(fill, 6, 5, 28, 1);
                     graphics.FillRectangle(fill, 6, 8, 18, 1);
-                    for (int patch = 0; patch < 6; patch++) {
-                        int column = patch % 3;
-                        int row = patch / 3;
-                        int red = 255 - (128 >> patch);
-                        int green = (row == 0 ? 90 : 28) + column * 49;
-                        fill.Color = Color.FromArgb(red, green, 255);
-                        graphics.FillRectangle(fill, 16 + column * 22, 12 + row * 21, 19, 19);
+                    const int channelCount = 6;
+                    const int toneSteps = 7;
+                    for (int channel = 0; channel < channelCount; channel++) {
+                        int red = 255 - (128 >> channel);
+                        int y = 12 + channel * 7;
+                        for (int tone = 0; tone < toneSteps; tone++) {
+                            int green = 255 - 255 * tone / (toneSteps - 1);
+                            fill.Color = Color.FromArgb(red, green, 255);
+                            graphics.FillRectangle(fill, 7 + tone * 12, y, 11, 5);
+                        }
                     }
                 }
             }
@@ -307,7 +310,7 @@ namespace VirageRIP {
         }
     }
 
-    public enum PreviewGlyph { None, Vertical, Horizontal, Center, Fit, Flip, Refresh, ResetCrop, NetworkSearch }
+    public enum PreviewGlyph { None, Vertical, Horizontal, Center, Fit, Flip, Refresh, ResetCrop, NetworkSearch, Fill, FillPage }
 
     internal static class PreviewIcons {
         public static void Draw(Graphics graphics, Rectangle bounds, PreviewGlyph glyph, Color color) {
@@ -345,6 +348,29 @@ namespace VirageRIP {
                             graphics.DrawLines(pen, new Point[] { new Point(14, 2), new Point(18, 2), new Point(18, 6) });
                             graphics.DrawLines(pen, new Point[] { new Point(2, 14), new Point(2, 18), new Point(6, 18) });
                             graphics.DrawLines(pen, new Point[] { new Point(14, 18), new Point(18, 18), new Point(18, 14) });
+                            break;
+                        case PreviewGlyph.Fill:
+                            graphics.DrawLines(pen, new Point[] { new Point(5, 1), new Point(5, 15), new Point(19, 15) });
+                            graphics.DrawLines(pen, new Point[] { new Point(1, 5), new Point(15, 5), new Point(15, 19) });
+                            using (var photo = new SolidBrush(color)) {
+                                graphics.FillEllipse(photo, 7, 7, 2.4f, 2.4f);
+                                graphics.FillPolygon(photo, new PointF[] {
+                                    new PointF(5.5f, 15), new PointF(8.7f, 10.8f), new PointF(10.3f, 12.6f),
+                                    new PointF(12.5f, 9.8f), new PointF(14.5f, 12.1f), new PointF(14.5f, 15)
+                                });
+                            }
+                            break;
+                        case PreviewGlyph.FillPage:
+                            using (var photo = new SolidBrush(color)) {
+                                graphics.FillEllipse(photo, 5.5f, 4.5f, 2.6f, 2.6f);
+                                graphics.FillPolygon(photo, new PointF[] {
+                                    new PointF(3, 14), new PointF(7, 9.5f), new PointF(10, 12.5f),
+                                    new PointF(13.5f, 8.5f), new PointF(17, 12), new PointF(17, 19), new PointF(3, 19)
+                                });
+                            }
+                            graphics.DrawLines(pen, new Point[] { new Point(3, 1), new Point(12, 1), new Point(17, 6),
+                                new Point(17, 19), new Point(3, 19), new Point(3, 1) });
+                            graphics.DrawLines(pen, new Point[] { new Point(12, 1), new Point(12, 6), new Point(17, 6) });
                             break;
                         case PreviewGlyph.Flip:
                             graphics.DrawPolygon(pen, new Point[] { new Point(2, 15), new Point(7, 6), new Point(7, 15) });

@@ -8,5 +8,7 @@ xsi:schemaLocation="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0 gutenprint.
 <!-- XP-750 and XP-760 share PX700W head geometry with their own paper paths. -->
 <escp2Model id="196" base="escp2/model/model_96.xml">
  <inputSlots src="escp2/inputslots/xp750.xml"/>
+ <margins interleave="soft" media="sheet">9 9 9 9</margins>
+ <margins interleave="printer" media="sheet">9 9 9 9</margins>
 </escp2Model>
 </gutenprint>

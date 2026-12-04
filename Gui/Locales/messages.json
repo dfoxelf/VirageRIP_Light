@@ -5,6 +5,96 @@
   "license": "GPL-3.0-only",
   "messages": [
     {
+      "id": "Dither.Help.None",
+      "source": "Dither.Help.None",
+      "english": "The engine selects a method using the job type and quality. This choice can change between jobs; select an explicit algorithm for repeatable comparisons."
+    },
+    {
+      "id": "Dither.Help.EvenTone",
+      "source": "Dither.Help.EvenTone",
+      "english": "Spreads ink more evenly by taking the distance to nearby dots into account and passing tonal error to following pixels. Compared with Ordered, it can make sparse highlights look less patterned."
+    },
+    {
+      "id": "Dither.Help.HybridEvenTone",
+      "source": "Dither.Help.HybridEvenTone",
+      "english": "Uses EvenTone’s distance tracking and error diffusion, with a threshold matrix that also influences where dots land. Compare it with EvenTone if you see texture in smooth areas; the extra calculation costs time."
+    },
+    {
+      "id": "Dither.Help.Adaptive",
+      "source": "Dither.Help.Adaptive",
+      "english": "Uses a threshold matrix at low ink coverage and switches to Floyd–Steinberg error diffusion where the tone and drop range permit. Compared with Hybrid Floyd–Steinberg, it limits diffusion in sparse areas. If any channel has multiple drop levels, this mode runs Ordered for the entire row."
+    },
+    {
+      "id": "Dither.Help.Ordered",
+      "source": "Dither.Help.Ordered",
+      "english": "Compares the requested ink amount with a repeating threshold matrix at each pixel. This gives a fast, reproducible screen without carrying error forward; the matrix can leave a visible texture."
+    },
+    {
+      "id": "Dither.Help.OrderedNew",
+      "source": "Dither.Help.OrderedNew",
+      "english": "Uses the same matrix approach as Ordered but calculates different thresholds for the available drop sizes. With only one drop level the rasterizer uses the same path as Ordered."
+    },
+    {
+      "id": "Dither.Help.Fast",
+      "source": "Dither.Help.Fast",
+      "english": "Uses the Ordered rasterizer with a simpler, repeating threshold matrix. It suits text and line art where a fine matrix matters less; smooth photographic tones can show more pattern."
+    },
+    {
+      "id": "Dither.Help.VeryFast",
+      "source": "Dither.Help.VeryFast",
+      "english": "Uses a streamlined matrix routine and directly sets the dot bit in simple one-bit modes. Compared with Fast it reduces per-pixel work, which is useful for text and hard edges."
+    },
+    {
+      "id": "Dither.Help.Floyd",
+      "source": "Dither.Help.Floyd",
+      "english": "Carries the difference between requested and printed ink to following pixels and uses a matrix to modulate the decision. It can preserve fine edges but sometimes produces worm-like patterns in flat tones."
+    },
+    {
+      "id": "Dither.Help.Predithered",
+      "source": "Dither.Help.Predithered",
+      "english": "Reads pixels as ready-made dot codes. Use it only with a compatible pre-screened raster; an ordinary grayscale TIFF contains tonal values and requires a screening algorithm."
+    },
+    {
+      "id": "Dither.Help.Segmented",
+      "source": "Dither.Help.Segmented",
+      "english": "For normal photographic input, selects the smallest drop size that can supply the requested ink and varies coverage with a matrix. Unlike Ordered, it uses one size per tonal range above the first drop level."
+    },
+    {
+      "id": "Dither.Help.SegmentedNew",
+      "source": "Dither.Help.SegmentedNew",
+      "english": "Uses the same drop-size ranges as Segmented, with Ordered New thresholds in the highlights where the smallest drops are screened. Compare smooth ramps to see how size transitions render on your paper."
+    },
+    {
+      "id": "Preview.FillPage",
+      "source": "Заполнить весь лист",
+      "english": "Fill Page"
+    },
+    {
+      "id": "Preview.FillPhoto",
+      "source": "Заполнить область фотографией",
+      "english": "Fill Photo"
+    },
+    {
+      "id": "Print.FixedDrop",
+      "source": "Печатать каплями одного размера",
+      "english": "Use a fixed drop size"
+    },
+    {
+      "id": "Print.DropSmall",
+      "source": "Малая",
+      "english": "Small"
+    },
+    {
+      "id": "Print.DropMedium",
+      "source": "Средняя",
+      "english": "Medium"
+    },
+    {
+      "id": "Print.DropLarge",
+      "source": "Крупная",
+      "english": "Large"
+    },
+    {
       "id": "About.Title",
       "source": "О программе",
       "english": "About"

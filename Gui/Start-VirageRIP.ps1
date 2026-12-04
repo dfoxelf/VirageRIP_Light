@@ -160,6 +160,29 @@ foreach($control in @((New-LengthLabel 'Ширина, мм'),$ui.WidthMm,(New-Le
 Add-Row $section (Get-VirageText 'Свой размер') $ui.CustomSize
 $ui.Direction=New-Combo;Add-Row $section (Get-VirageText 'Направление печати') $ui.Direction
 $ui.Dither=New-Combo;Add-Row $section (Get-VirageText 'Дизеринг') $ui.Dither
+$ui.DitherHelp=Add-Note $section ''
+$ui.DitherHelp.MaximumSize=[Drawing.Size]::new(280,0)
+$section.Table.Add_SizeChanged({
+    param($sender,$eventArgs)
+    $width=$sender.ClientSize.Width-$ui.DitherHelp.Margin.Horizontal
+    if($width -gt 0 -and $ui.DitherHelp.MaximumSize.Width -ne $width){
+        $ui.DitherHelp.MaximumSize=[Drawing.Size]::new($width,0)
+    }
+})
+$ui.Dither.Add_SelectedIndexChanged({Update-DitherHelp})
+$ui.FixedDropPanel=New-Flow
+$ui.FixedDropPanel.AutoSizeMode='GrowAndShrink'
+$ui.FixedDrop=New-Object Windows.Forms.CheckBox
+$ui.FixedDrop.Text=Get-VirageText 'Печатать каплями одного размера'
+$ui.FixedDrop.AutoSize=$true
+$ui.DropCode=New-Combo
+$ui.DropCode.MinimumSize=New-Object Drawing.Size(135,0)
+$ui.DropCode.Enabled=$false
+$ui.FixedDropPanel.Controls.Add($ui.FixedDrop)
+$ui.FixedDropPanel.Controls.Add($ui.DropCode)
+$ui.FixedDropPanel.Visible=$false
+Add-WideControl $section $ui.FixedDropPanel
+$ui.FixedDrop.Add_CheckedChanged({$ui.DropCode.Enabled=$ui.FixedDrop.Checked})
 Initialize-AdvancedPrintControls $printTab
 $section=Add-Section $layoutTab (Get-VirageText 'Размещение и печать')
 $unitPanel=New-Object Windows.Forms.FlowLayoutPanel
@@ -403,7 +426,7 @@ $ui.ModeSummary.Margin=[Windows.Forms.Padding]::new(0,8,0,0)
 $modeBadge.Controls.Add($ui.ModeCaption);$modeBadge.Controls.Add($ui.ModeSummary)
 $footer.Controls.Add($modeBadge,0,0)
 $show=New-Button (Get-VirageText 'Показать команду');$show.Add_Click({Show-Command});$footer.Controls.Add($show,1,0)
-$ui.OpenQueue=New-Button (Get-VirageText 'Open print queue');$ui.OpenQueue.Visible=$false;$ui.OpenQueue.Add_Click({Show-WindowsPrintQueue});$footer.Controls.Add($ui.OpenQueue,2,0)
+$ui.OpenQueue=New-Button (Get-VirageText 'Open print queue');$ui.OpenQueue.Enabled=$false;$ui.OpenQueue.Add_Click({Show-WindowsPrintQueue});$footer.Controls.Add($ui.OpenQueue,2,0)
 $ui.Stop=New-Button (Get-VirageText 'Отмена печати');$ui.Stop.Enabled=$false;$ui.Stop.Add_Click({Stop-GuiJob});$footer.Controls.Add($ui.Stop,3,0)
 $toolTip.SetToolTip($ui.Stop,(Get-VirageText 'Останавливает текущий процесс RIP. Уже переданные принтеру данные могут продолжить печататься.'))
 $ui.Start=New-Button (Get-VirageText 'Сформировать PRN');$ui.Start.BackColor=[Drawing.Color]::FromArgb(35,95,150);$ui.Start.ForeColor=[Drawing.Color]::White
@@ -429,6 +452,9 @@ foreach($control in @($ui.LeftMm,$ui.TopMm)){
     })
 }
 foreach($control in @($ui.Resolution,$ui.Media,$ui.Slot,$ui.RasterDepth)){$control.Add_SelectedIndexChanged({Update-Summary})}
+foreach($control in @($ui.Resolution,$ui.Dither)){
+    $control.Add_SelectedIndexChanged({if($state.Ready){Update-FixedDropControls}})
+}
 $ui.Rotation.Add_SelectedIndexChanged({
     if($state.Ready -and (Get-Choice $ui.Rotation) -eq 'auto'){$ui.Fit.Checked=$true}
     Update-Summary
@@ -515,6 +541,8 @@ if($SelfTest){
     foreach($key in @('Driver','Black','Resolution','Media','Slot','Page','Rotation','Orientation')){if($beforeLanguage[$key] -ne $afterLanguage[$key]){throw ('Language switch changed stable ID '+$key)}}
     if($layoutTab.Page.Text -ne 'Layout'){throw 'English language switch failed'}
     $languageSettings=Get-UiSettings
+    $savedDither=$ui.Dither.SelectedIndex
+    $ui.Tabs.SelectedTab=$printTab.Page
     $languagesTested=0
     $normalSize=$ui.Form.Size;$ui.Form.Size=$ui.Form.MinimumSize
     foreach($languageChoice in @(Get-VirageLanguages)){
@@ -530,7 +558,8 @@ if($SelfTest){
             throw ('Measurement unit options do not fit in {0}: {1}, {2}, available {3}' -f $languageChoice.Value,$mmRadio.Bounds,$inRadio.Bounds,$unitPanel.ClientRectangle)
         }
         $toolbar=$ui.PreviewToolbar;$toolbar.PerformLayout()
-        if($toolbar.Controls.Count -ne 7 -or $toolbar.Controls[4] -ne $ui.Flip -or
+        if($toolbar.Controls.Count -ne 9 -or $toolbar.Controls[4] -ne $ui.PreviewFill -or
+           $toolbar.Controls[5] -ne $ui.PreviewFillPage -or $toolbar.Controls[6] -ne $ui.Flip -or
            $toolbar.Top -ge $ui.PreviewCanvas.Top){throw 'Preview commands must be above the sheet, in toolbar order'}
         foreach($button in $toolbar.Controls){
             if($button.Text -or -not $toolTip.GetToolTip($button) -or
@@ -549,8 +578,19 @@ if($SelfTest){
            -not $measurements.ClientRectangle.Contains($ui.PreviewHeight.Bounds)){
             throw ('Preview fields are misaligned in '+$languageChoice.Value)
         }
+        for($index=0;$index -lt $ui.Dither.Items.Count;$index++){
+            $ui.Dither.SelectedIndex=$index
+            $key='Dither.Help.'+(Get-Choice $ui.Dither)
+            $expected=Get-VirageText $key
+            if($expected -eq $key -or $ui.DitherHelp.Text -cne $expected -or
+               -not $ui.DitherHelp.Visible -or $ui.DitherHelp.Right -gt $ui.DitherHelp.Parent.ClientSize.Width){
+                throw ('Dither explanation missing or clipped: '+$languageChoice.Value+' '+$key)
+            }
+        }
+        $ui.Dither.SelectedIndex=$savedDither
         $languagesTested++
     }
+    $ui.Tabs.SelectedTab=$layoutTab.Page
     $ui.Form.Size=$normalSize
     Set-VirageLanguage 'en-US';Apply-UiLanguage
 
@@ -939,6 +979,32 @@ if($SelfTest){
             foreach($orientationIndex in @(0,1)){
                 $ui.OrientationChoices[@('portrait','landscape')[$orientationIndex]].Checked=$true
                 $ui.Fit.Checked=$true;Wait-PreviewConfirmation
+
+                $fitPose=$state.Preview.Pose.PSObject.Copy()
+                $ui.PreviewFill.PerformClick();Wait-PreviewConfirmation
+                $filled=$state.Preview.Pose
+                $bounds=$filled.bounds
+                $fitAspect=$fitPose.width_pt/$fitPose.height_pt
+                if($ui.Fit.Checked -or -not $ui.Position.Checked -or -not $ui.PreviewClipInfo.Visible -or
+                   $filled.width_pt -lt ($bounds[2]-$bounds[0])-0.001 -or $filled.height_pt -lt ($bounds[3]-$bounds[1])-0.001 -or
+                   [math]::Abs($filled.width_pt/$filled.height_pt-$fitAspect) -gt 0.00001 -or
+                   [math]::Abs(2*$filled.left_pt+$filled.width_pt-$bounds[0]-$bounds[2]) -gt 0.001 -or
+                   [math]::Abs(2*$filled.top_pt+$filled.height_pt-$bounds[1]-$bounds[3]) -gt 0.001 -or
+                   (New-ViragePreviewArguments (Get-UiSettings) $state.Capabilities 'Layout') -notcontains '--clip-to-printable'){
+                    throw 'Fill Photo must center a proportionally scaled image and clip it to the printable bounds'
+                }
+                $ui.PreviewFillPage.PerformClick();Wait-PreviewConfirmation
+                $pageFill=$state.Preview.Pose
+                if($pageFill.width_pt -lt $pageFill.page_width_pt-0.001 -or
+                   $pageFill.height_pt -lt $pageFill.page_height_pt-0.001 -or
+                   [math]::Abs($pageFill.width_pt/$pageFill.height_pt-$fitAspect) -gt 0.00001 -or
+                   [math]::Abs(2*$pageFill.left_pt+$pageFill.width_pt-$pageFill.page_width_pt) -gt 0.001 -or
+                   [math]::Abs(2*$pageFill.top_pt+$pageFill.height_pt-$pageFill.page_height_pt) -gt 0.001 -or
+                   (New-ViragePreviewArguments (Get-UiSettings) $state.Capabilities 'Layout') -notcontains '--clip-to-printable'){
+                    throw 'Fill Page must cover the physical sheet and keep native print clipping'
+                }
+                $ui.PreviewToolbar.Controls[3].PerformClick();Wait-PreviewConfirmation
+                if(-not $ui.Fit.Checked -or $ui.PreviewClipInfo.Visible){throw 'Fit must restore the full image after Fill Photo'}
 
                 $fitWidth=Get-PreviewFitWidth $state.Preview.Pose
                 $ui.PreviewScale.Value=160;Wait-PreviewConfirmation
