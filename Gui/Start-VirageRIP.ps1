@@ -444,7 +444,11 @@ Initialize-LengthFields
 foreach($radio in $ui.LengthUnits.Values){
     $radio.Add_CheckedChanged({param($sender) if($sender.Checked){Set-LengthUnit $sender.Tag}})
 }
-foreach($control in @($ui.WidthMm,$ui.HeightMm,$ui.Dpi)){$control.Add_ValueChanged({Update-Summary})}
+foreach($control in @($ui.WidthMm,$ui.HeightMm)){$control.Add_ValueChanged({Update-Summary})}
+$ui.Dpi.Add_ValueChanged({
+    if($state.Ready -and -not $state.Preview.Sync){$state.Preview.StretchPage=$false}
+    Update-Summary
+})
 foreach($control in @($ui.LeftMm,$ui.TopMm)){
     $control.Add_ValueChanged({
         if($state.Ready -and -not $state.Preview.Sync){$state.Preview.LegacyFeedPosition=$false}
@@ -469,11 +473,14 @@ $ui.Page.Add_SelectedIndexChanged({if($state.Ready){Apply-LayoutOrientation}else
 foreach($control in @($ui.WidthMm,$ui.HeightMm)){$control.Add_ValueChanged({if($state.Ready -and (Get-Choice $ui.Page) -eq 'Custom'){Apply-LayoutOrientation}})}
 $ui.CalSlot.Add_SelectedIndexChanged({Update-Summary})
 $ui.Position.Add_CheckedChanged({
-    if($ui.Position.Checked -and $ui.Fit.Checked){$ui.Fit.Checked=$false}
+    if($ui.Position.Checked){
+        $state.Preview.StretchPage=$false
+        if($ui.Fit.Checked){$ui.Fit.Checked=$false}
+    }
     Update-Summary
 })
 $ui.Fit.Add_CheckedChanged({
-    if($ui.Fit.Checked){$ui.Position.Checked=$false}
+    if($ui.Fit.Checked){$state.Preview.StretchPage=$false;$ui.Position.Checked=$false}
     elseif((Get-Choice $ui.Rotation) -eq 'auto'){
         $rotation=if($state.Preview.Pose){$state.Preview.Pose.rotation}else{if(Get-PreviewPageTurn){90}else{0}}
         $ui.Rotation.SelectedIndex=if($rotation -eq 90){2}else{1}
@@ -993,15 +1000,18 @@ if($SelfTest){
                    (New-ViragePreviewArguments (Get-UiSettings) $state.Capabilities 'Layout') -notcontains '--clip-to-printable'){
                     throw 'Fill Photo must center a proportionally scaled image and clip it to the printable bounds'
                 }
-                $ui.PreviewFillPage.PerformClick();Wait-PreviewConfirmation
-                $pageFill=$state.Preview.Pose
-                if($pageFill.width_pt -lt $pageFill.page_width_pt-0.001 -or
-                   $pageFill.height_pt -lt $pageFill.page_height_pt-0.001 -or
-                   [math]::Abs($pageFill.width_pt/$pageFill.height_pt-$fitAspect) -gt 0.00001 -or
-                   [math]::Abs(2*$pageFill.left_pt+$pageFill.width_pt-$pageFill.page_width_pt) -gt 0.001 -or
-                   [math]::Abs(2*$pageFill.top_pt+$pageFill.height_pt-$pageFill.page_height_pt) -gt 0.001 -or
-                   (New-ViragePreviewArguments (Get-UiSettings) $state.Capabilities 'Layout') -notcontains '--clip-to-printable'){
-                    throw 'Fill Page must cover the physical sheet and keep native print clipping'
+                if($state.Capabilities.StretchPageSupported){
+                    $ui.PreviewFillPage.PerformClick();Wait-PreviewConfirmation
+                    $pageFill=$state.Preview.Pose
+                    $left=[math]::Max(0.0,$bounds[0]);$top=[math]::Max(0.0,$bounds[1])
+                    $right=[math]::Min($pageFill.page_width_pt,$bounds[2]);$bottom=[math]::Min($pageFill.page_height_pt,$bounds[3])
+                    if([math]::Abs($pageFill.left_pt-$left) -gt 0.001 -or [math]::Abs($pageFill.top_pt-$top) -gt 0.001 -or
+                       [math]::Abs($pageFill.width_pt-($right-$left)) -gt 0.001 -or
+                       [math]::Abs($pageFill.height_pt-($bottom-$top)) -gt 0.001 -or
+                       $ui.Fit.Checked -or $ui.Position.Checked -or $ui.PreviewClipInfo.Visible -or
+                       (New-ViragePreviewArguments (Get-UiSettings) $state.Capabilities 'Layout') -notcontains '--stretch-to-printable'){
+                        throw 'Fill Page must stretch the entire photo to all four printable margins'
+                    }
                 }
                 $ui.PreviewToolbar.Controls[3].PerformClick();Wait-PreviewConfirmation
                 if(-not $ui.Fit.Checked -or $ui.PreviewClipInfo.Visible){throw 'Fit must restore the full image after Fill Photo'}

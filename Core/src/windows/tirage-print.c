@@ -181,6 +181,7 @@ usage(void)
         "  --mirror-axis horizontal|vertical  mirror the print in feed coordinates after rotation\n"
 	"  --crop-pixels X,Y,W,H crop original source before rotation; streaming, no image rewrite\n"
         "  --fit-page            fit to printable area, preserve aspect, center and auto-rotate\n"
+	"  --stretch-to-printable fill printable area using independent width and height\n"
 	"  --rotate auto|0|90    override rotation (90 counterclockwise; auto requires --fit-page)\n"
 	"  --preview FILE.bmp --preview-max N  bounded source thumbnail, no print destination\n"
         "  --layout-info         JSON page/image placement, no print destination\n"
@@ -294,6 +295,7 @@ main(int argc, char **argv)
     {"no-curves", 0, 0, 'N'}, {"cal-image", 0, 0, 'I'}, {"k", 0, 0, 'K'}, {"dump-luts", 1, 0, 'u'}, {"resample", 0, 0, 'E'},
     {"mode-info", 0, 0, 'M'}, {"list-options", 0, 0, 'l'},
     {"fixed-drop", 1, 0, 1059},
+    {"stretch-to-printable", 0, 0, 1060},
     {"printer", 1, 0, 1000}, {"host", 1, 0, 1001}, {"port", 1, 0, 1002},
     {"buffer-kib", 1, 0, 1003}, {"prefill-buffers", 1, 0, 1004},
     {"usb", 1, 0, 1005}, {"list-usb", 0, 0, 1006},
@@ -318,7 +320,7 @@ main(int argc, char **argv)
   int raster_depth=0,raster_depth_set=0;
   int fixed_drop = 0;
   int layout_info=0,preview_max=768;const char *preview=NULL,*cancel_event_name=NULL;
-  int list_usb=0,fit_page=0,rotation=0,rotation_set=0,model_alias=0;
+  int list_usb=0,fit_page=0,stretch_page=0,rotation=0,rotation_set=0,model_alias=0;
   char resolved_resolution[128];
   size_t buffer_kib=256;int prefill=1;
   const char *sets[64];
@@ -429,6 +431,7 @@ main(int argc, char **argv)
         break;
       case 1053: crop_text=optarg;if(parse_crop_pixels(crop_text,crop)){fputs("--crop-pixels expects nonnegative X,Y and positive W,H integers\n",stderr);return 2;}break;
       case 1007: fit_page=1;break;
+      case 1060: stretch_page=1;break;
       case 1008:
         rotation_set=1;
         if(!strcmp(optarg,"auto"))rotation=-1;
@@ -451,6 +454,10 @@ main(int argc, char **argv)
   if(list_usb)return tirage_list_usb();
   if(scale_percent&&(dpi_set||fit_page||resample)){
     fputs("--scaling/--scale-percent cannot be combined with --dpi, --fit-page or --resample\n",stderr);
+    return 2;
+  }
+  if(stretch_page&&(fit_page||clip||view_coordinates||left_set||top_set||preview||resample||scale_percent||rotation<0)){
+    fputs("--stretch-to-printable requires explicit or default orientation and cannot be combined with fit, manual placement, thumbnail or input scaling\n",stderr);
     return 2;
   }
   if(view_coordinates&&(!clip||fit_page||preview||left_set!=top_set)){
@@ -674,7 +681,17 @@ main(int argc, char **argv)
           tirage_job_get_imageable_area(job,&l,&r,&b,&t);
           double x=clip&&!fit_page&&!left_set?NAN:left;
           double y=clip&&!fit_page&&!top_set?NAN:top;
-          if(tirage_plan_placement(crop[2],crop[3],dpi_x,dpi_y,fit_page,rotation,x,y,l,r,b,t,clip,
+          if(stretch_page) {
+            double page_width,page_height;
+            tirage_job_get_page_size(job,&page_width,&page_height);
+            const double x0=fmax(l,0), y0=fmax(t,0);
+            const double width=fmin(r,page_width)-x0, height=fmin(b,page_height)-y0;
+            if(!(width>0 && height>0)) {
+              fputs("virage-print: printable area is empty\n",stderr);
+              image_close(&img);if(cs)tirage_curveset_free(cs);tirage_job_destroy(job);return 1;
+            }
+            placement=(tirage_placement){x0,y0,width,height,rotation};
+          } else if(tirage_plan_placement(crop[2],crop[3],dpi_x,dpi_y,fit_page,rotation,x,y,l,r,b,t,clip,
                                    &placement,err,sizeof err)) {
             fprintf(stderr,"virage-print: %s\n",err);image_close(&img);
             if(cs)tirage_curveset_free(cs);tirage_job_destroy(job);return 1;

@@ -129,6 +129,19 @@ foreach($code in '1','2','3'){
 }
 Assert (@($fixedDropHashes | Sort-Object -Unique).Count -eq 3) 'Ordered New produced identical output for different fixed drop codes'
 
+# Fill Page must use all four printable margins and retain every source pixel.
+foreach($rotation in '0','90'){
+    $argsStretch=$fixedDropArgs+@('--rotate',$rotation,'--stretch-to-printable')
+    $layout=(Run-Tool 'virage-print.exe' ($argsStretch+@('--layout-info'))).Output | ConvertFrom-Json
+    $left=[math]::Max(0.0,$layout.bounds[0]);$top=[math]::Max(0.0,$layout.bounds[1])
+    $right=[math]::Min($layout.page_width_pt,$layout.bounds[2]);$bottom=[math]::Min($layout.page_height_pt,$layout.bounds[3])
+    Assert ([math]::Abs($layout.left_pt-$left) -lt 0.001 -and [math]::Abs($layout.top_pt-$top) -lt 0.001 -and
+        [math]::Abs($layout.width_pt-($right-$left)) -lt 0.001 -and
+        [math]::Abs($layout.height_pt-($bottom-$top)) -lt 0.001 -and
+        $layout.crop_x -eq 0 -and $layout.crop_y -eq 0 -and
+        $layout.source_width*$layout.source_height -eq $width*$height) "Fill Page lost pixels or missed a margin ($rotation)"
+}
+
 # The shared XP-750/XP-760 model has a normal top margin and supports 4x6 full bleed.
 foreach($driver in 'escp2-xp750','escp2-xp760'){
     $photoArgs=@('--driver',$driver,'--resolution','2880x2880sw','--media','GlossyPhoto',

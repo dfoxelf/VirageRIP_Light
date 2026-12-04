@@ -220,7 +220,7 @@ function Get-VirageRasterDepthSupport {
 }
 $script:previewFeatureCache=@{}
 function Get-ViragePreviewSupport {
-    param([string]$RuntimeDirectory,[switch]$Clipping,[switch]$MirrorAxis,[switch]$ViewCoordinates,[switch]$ViewOrigin,[switch]$FixedDrop,[string]$DitherAlgorithm)
+    param([string]$RuntimeDirectory,[switch]$Clipping,[switch]$MirrorAxis,[switch]$ViewCoordinates,[switch]$ViewOrigin,[switch]$FixedDrop,[string]$DitherAlgorithm,[switch]$StretchPage)
     $exe=Get-Item -LiteralPath (Join-Path $RuntimeDirectory 'virage-print.exe')
     $key=$exe.FullName+'|'+$exe.LastWriteTimeUtc.Ticks+'|'+$exe.Length
     if(-not $script:previewFeatureCache.ContainsKey($key)){
@@ -234,6 +234,7 @@ function Get-ViragePreviewSupport {
         }
         return $options.Contains('--fixed-drop')
     }
+    if($StretchPage){return $options.Contains('--stretch-to-printable')}
     if($Clipping){return $options.Contains('--clip-to-printable')}
     if($MirrorAxis){return $options.Contains('--mirror-axis')}
     if($ViewCoordinates){return $options.Contains('--view-coordinates')}
@@ -309,7 +310,7 @@ function Get-VirageCapabilities {
         }
     }
     if (-not $options.ContainsKey('Resolution') -or -not $pageIds.Count -or -not $slots.Count) { throw (Get-VirageText 'Не удалось получить полный каталог параметров модели.') }
-    return [pscustomobject]@{ Driver = $Driver; Black = $Black; BlackPositions = $blackPositions; FeedLabels=(Get-VirageFeedCatalog $RuntimeDirectory $Driver); Options = $options; Advanced=(Get-VirageAdvancedPrintChoices $RuntimeDirectory $Driver $ranges $options); Pages = $pageIds; Slots = $slots; RasterDepthSupported=(Get-VirageRasterDepthSupport $RuntimeDirectory); PreviewSupported=(Get-ViragePreviewSupport $RuntimeDirectory); ClippingSupported=(Get-ViragePreviewSupport $RuntimeDirectory -Clipping); MirrorAxisSupported=(Get-ViragePreviewSupport $RuntimeDirectory -MirrorAxis); ViewCoordinatesSupported=(Get-ViragePreviewSupport $RuntimeDirectory -ViewCoordinates); ViewOriginSupported=(Get-ViragePreviewSupport $RuntimeDirectory -ViewOrigin) }
+    return [pscustomobject]@{ Driver = $Driver; Black = $Black; BlackPositions = $blackPositions; FeedLabels=(Get-VirageFeedCatalog $RuntimeDirectory $Driver); Options = $options; Advanced=(Get-VirageAdvancedPrintChoices $RuntimeDirectory $Driver $ranges $options); Pages = $pageIds; Slots = $slots; RasterDepthSupported=(Get-VirageRasterDepthSupport $RuntimeDirectory); PreviewSupported=(Get-ViragePreviewSupport $RuntimeDirectory); ClippingSupported=(Get-ViragePreviewSupport $RuntimeDirectory -Clipping); StretchPageSupported=(Get-ViragePreviewSupport $RuntimeDirectory -StretchPage); MirrorAxisSupported=(Get-ViragePreviewSupport $RuntimeDirectory -MirrorAxis); ViewCoordinatesSupported=(Get-ViragePreviewSupport $RuntimeDirectory -ViewCoordinates); ViewOriginSupported=(Get-ViragePreviewSupport $RuntimeDirectory -ViewOrigin) }
 }
 function ConvertTo-VirageNumber {
     param([object]$Value)
@@ -366,10 +367,12 @@ function New-VirageJobArguments {
             $args.Add($(if($s.ContainsKey('ViewTurned') -and $s.ViewTurned){'vertical'}else{'horizontal'}))
         }else{$args.Add('--flip')}
     }
+    $stretch=$s.ContainsKey('StretchPage') -and $s.StretchPage
+    if($stretch){$args.Add('--stretch-to-printable')}
     if ($s.Fit) { $args.Add('--fit-page') }
-    $allowClipping=-not $s.Fit -and $Capabilities.PSObject.Properties['ClippingSupported'] -and $Capabilities.ClippingSupported
+    $allowClipping=-not $stretch -and -not $s.Fit -and $Capabilities.PSObject.Properties['ClippingSupported'] -and $Capabilities.ClippingSupported
     if($allowClipping){$args.Add('--clip-to-printable')}
-    if(-not $s.Fit -and $s.ContainsKey('ViewTurned') -and $s.ViewTurned){
+    if(-not $stretch -and -not $s.Fit -and $s.ContainsKey('ViewTurned') -and $s.ViewTurned){
         if($s.Position -and $s.ContainsKey('ViewCoordinates') -and $s.ViewCoordinates){
             if(-not $Capabilities.PSObject.Properties['ViewCoordinatesSupported'] -or -not $Capabilities.ViewCoordinatesSupported){
                 throw 'The installed print engine does not support view coordinates. Rebuild VirageRIP Light.'
@@ -475,7 +478,7 @@ function Set-VirageBlendWeight {
 function New-ViragePreviewArguments {
     param([hashtable]$Settings,$Capabilities,[ValidateSet('Thumbnail','Layout')][string]$Kind,[string]$ThumbnailPath='')
     $copy=$Settings.Clone()
-    if($Kind -eq 'Thumbnail'){$copy.Crop=@();$copy.Flip=$false;$copy.Position=$false;$copy.ViewTurned=$false}
+    if($Kind -eq 'Thumbnail'){$copy.Crop=@();$copy.Flip=$false;$copy.Position=$false;$copy.ViewTurned=$false;$copy.StretchPage=$false}
     # Geometry is independent of profiles, calibration and output transport.
     $native=New-VirageJobArguments $copy $Capabilities -ForPreview
     $result=New-Object 'Collections.Generic.List[string]'

@@ -46,7 +46,7 @@ function Initialize-PrintPreview($LayoutTab) {
         Request-PreviewUpdate
     }
     $ui.PreviewFill=New-PreviewToolbarButton 'Fill' 'Заполнить область фотографией' {Fill-PreviewImage}
-    $ui.PreviewFillPage=New-PreviewToolbarButton 'FillPage' 'Заполнить весь лист' {Fill-PreviewImage -WholePage}
+    $ui.PreviewFillPage=New-PreviewToolbarButton 'FillPage' 'Заполнить весь лист' {Stretch-PreviewToPrintable}
     $ui.Flip=New-Object VirageRIP.PreviewFlipButton
     $ui.Flip.Appearance='Button'
     $ui.Flip.Add_CheckedChanged({Request-PreviewUpdate})
@@ -111,7 +111,7 @@ function Initialize-PrintPreview($LayoutTab) {
         Crop=@();RenderCrop=@();CropSource='';OrientedCrop='';Image=$null;Oriented=$null;Angle=-1;Pose=$null;Meta=$null;Process=$null;OutTask=$null;ErrTask=$null
         Desired=$null;DesiredSource='';DesiredPose='';ThumbnailKey='';PoseKey='';Due=[datetime]::MinValue
         PredictedPoseKey='';QuietPoseKey='';ActiveKind='';ActiveKey='';ActivePath='';Started=[datetime]::MinValue;Sequence=0;Sync=$false;Drag=$null
-        PageRect=$null;ImageRect=$null;Zoom=1.0;Simulated=$false;Pending=$false;ViewTurned=$false;LegacyFeedPosition=$false
+        PageRect=$null;ImageRect=$null;Zoom=1.0;Simulated=$false;Pending=$false;ViewTurned=$false;LegacyFeedPosition=$false;StretchPage=$false
         Work=(Join-Path ([IO.Path]::GetTempPath()) ('ViragePreview-'+[guid]::NewGuid().ToString('N')))
     }
     $ui.PreviewCanvas.Add_Paint({param($sender,$eventArgs) Paint-PrintPreview $eventArgs.Graphics})
@@ -178,7 +178,7 @@ function Request-PreviewUpdate([switch]$QuietPlacement) {
     if($p.CropSource -ne $sourceKey){$p.Crop=@();$p.CropSource=$sourceKey}
     $settings.Crop=@($p.Crop);$settings.CropSource=$p.CropSource
     $geometry=[ordered]@{}
-    foreach($key in @('Flip','ViewTurned','ViewCoordinates','Crop','Driver','Black','Resolution','Media','Slot','Page','WidthMm','HeightMm','Dpi','Fit','Orientation','Rotation','Position','LeftMm','TopMm','RasterDepth','Advanced')){$geometry[$key]=$settings[$key]}
+    foreach($key in @('Flip','ViewTurned','ViewCoordinates','Crop','Driver','Black','Resolution','Media','Slot','Page','WidthMm','HeightMm','Dpi','Fit','StretchPage','Orientation','Rotation','Position','LeftMm','TopMm','RasterDepth','Advanced')){$geometry[$key]=$settings[$key]}
     $poseKey=$sourceKey+'|'+($geometry|ConvertTo-Json -Depth 8 -Compress)
     if($p.DesiredSource -ne $sourceKey){Clear-PreviewBitmaps;$p.Pose=$null;$p.Meta=$null}
     if($p.DesiredPose -eq $poseKey -and $p.DesiredSource -eq $sourceKey){return}
@@ -513,7 +513,7 @@ function Update-PreviewNumbers {
     foreach($control in $ui.PreviewPlacementControls){$control.Enabled=-not $state.Busy}
     $canFill=-not $state.Busy -and $state.Capabilities.ClippingSupported
     $ui.PreviewFill.Enabled=$canFill
-    $ui.PreviewFillPage.Enabled=$canFill
+    $ui.PreviewFillPage.Enabled=-not $state.Busy -and $state.Capabilities.StretchPageSupported
     $p.Sync=$true
     try{
         $position=Convert-ViragePreviewPosition $p.Pose $p.Pose.left_pt $p.Pose.top_pt $p.Pose.height_pt
@@ -551,6 +551,7 @@ function Set-PreviewPlacement([double]$X,[double]$Y,[double]$Width,[switch]$Allo
     }
     $p.Sync=$true
     try{
+        $p.StretchPage=$false
         $ui.Fit.Checked=$false;$ui.Rotation.SelectedIndex=$(if($pose.rotation -eq 90){2}else{1})
         $ui.Dpi.Value=[decimal]$dpi;$ui.Position.Checked=$true
         $position=Convert-ViragePreviewPosition $pose $x $y $h
@@ -738,16 +739,27 @@ function Resize-PreviewImage {
     Set-PreviewPlacement ($pose.left_pt+($pose.width_pt-$width)/2) ($pose.top_pt+($pose.height_pt-$height)/2) $width
     Request-PreviewUpdate
 }
-function Fill-PreviewImage([switch]$WholePage) {
+function Fill-PreviewImage {
     $preview=$state.Preview
     if(-not $preview.Pose -or $preview.Pending -or $state.Busy -or -not $state.Capabilities.ClippingSupported){return}
     $pose=$preview.Pose
-    $bounds=if($WholePage){@(0.0,0.0,$pose.page_width_pt,$pose.page_height_pt)}else{$pose.bounds}
-    $aspect=$pose.width_pt/$pose.height_pt
+    $bounds=$pose.bounds
+    $aspect=if($pose.rotation -eq 90){$pose.source_height/$pose.source_width}else{$pose.source_width/$pose.source_height}
     $width=[math]::Max($bounds[2]-$bounds[0],($bounds[3]-$bounds[1])*$aspect)
     $height=$width/$aspect
     Set-PreviewPlacement (($bounds[0]+$bounds[2]-$width)/2) (($bounds[1]+$bounds[3]-$height)/2) $width
     Request-PreviewUpdate -QuietPlacement
+}
+function Stretch-PreviewToPrintable {
+    $p=$state.Preview
+    if(-not $p.Pose -or $p.Pending -or $state.Busy -or -not $state.Capabilities.StretchPageSupported){return}
+    $p.Sync=$true
+    try{
+        $ui.Fit.Checked=$false
+        $ui.Position.Checked=$false
+        $p.StretchPage=$true
+    }finally{$p.Sync=$false}
+    Request-PreviewUpdate
 }
 function Center-PreviewImage([ValidateSet('Vertical','Horizontal','Both')][string]$Axis='Both') {
     $p=$state.Preview;if(-not $p.Pose){return}

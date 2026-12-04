@@ -608,6 +608,7 @@ function Get-UiSettings {
         Page=(Get-Choice $ui.Page);RasterDepth=(Get-Choice $ui.RasterDepth);Dither=(Get-Choice $ui.Dither);Direction=(Get-Choice $ui.Direction);Input=$ui.Input.Text.Trim();Output=$ui.Output.Text.Trim()
         FixedDrop=$(if($ui.DropCode.Tag -and $ui.FixedDrop.Checked){Get-Choice $ui.DropCode}else{''})
         WidthMm=[double](Get-LengthMm $ui.WidthMm);HeightMm=[double](Get-LengthMm $ui.HeightMm);Dpi=[double]$ui.Dpi.Value;Copies=[int]$ui.Copies.Value
+        StretchPage=($state.Preview.StretchPage -and $state.Capabilities.StretchPageSupported -and -not $ui.Fit.Checked -and -not $ui.Position.Checked)
         Orientation=(Get-Choice $ui.Orientation);Fit=$ui.Fit.Checked;Rotation=(Get-Choice $ui.Rotation);Position=($ui.Position.Checked -and -not $ui.Fit.Checked);LeftMm=[double](Get-LengthMm $ui.LeftMm);TopMm=[double](Get-LengthMm $ui.TopMm)
         Mode=$(if($ui.ModeSingle.Checked){'Single'}elseif($ui.ModeChart.Checked){'Chart'}else{'Profile'});CalSlot=(Get-Choice $ui.CalSlot);CalLimit=[int]$ui.CalLimit.Value
         Curves=@(for($k=0;$k -lt 3;$k++){if($k -lt $active){$ui.Curves[$k].Text.Trim()}else{''}});Weights=$weights
@@ -674,6 +675,7 @@ function Restore-UiSettings {
         # Normalize old conflicting preferences without toggling rotation through manual mode.
         if($saved.PSObject.Properties['Fit']){$ui.Fit.Checked=[bool]$saved.Fit}
         if($saved.PSObject.Properties['Position']){$ui.Position.Checked=([bool]$saved.Position -and -not $ui.Fit.Checked)}
+        $state.Preview.StretchPage=$saved.PSObject.Properties['StretchPage'] -and $saved.StretchPage -and -not $ui.Fit.Checked -and -not $ui.Position.Checked
         $savedViewCoordinates=$saved.PSObject.Properties['ViewCoordinates'] -and $saved.ViewCoordinates
         $state.Preview.LegacyFeedPosition=$state.Capabilities.ViewCoordinatesSupported -and $ui.Position.Checked -and
             -not $savedViewCoordinates -and (Get-PreviewPageTurn)
