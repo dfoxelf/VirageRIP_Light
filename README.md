@@ -17,6 +17,8 @@
   <a href="GUI_README_RU.txt">Руководство на русском</a>
 </p>
 
+![VirageRIP Light showing the Layout tab and a black-and-white print preview](docs/assets/viragerip-light-screenshot.png)
+
 ## Black-and-white printing with control of every ink
 
 VirageRIP Light is designed for photographers and printmakers producing exhibition and archival black-and-white photographs. From the lightest printable highlight to the deepest shadow, a measured profile defines the contribution of each ink for the chosen printer, ink set and paper. You can work with an Epson ink set or a dedicated multi-gray set and build a repeatable workflow around the materials you print on.
