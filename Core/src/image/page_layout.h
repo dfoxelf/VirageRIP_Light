@@ -9,7 +9,7 @@ typedef struct {
  double left,top,width,height;
  int rotation;
 } tirage_placement;
-/* rotation: -1 auto (fit only), 0, or 90 counterclockwise. Unset anchors: -1,
+/* Rotation: -1 auto (fit only), or 0, 90, 180, or 270 counterclockwise. Unset anchors: -1,
    or NaN when clip is enabled. Clipping is applied separately to the raster. */
 int tirage_plan_placement(int width,int height,double dpi_x,double dpi_y,int fit,int rotation,
                           double left,double top,double l,double r,double b,double t,int clip,

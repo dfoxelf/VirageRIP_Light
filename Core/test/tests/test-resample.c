@@ -133,6 +133,113 @@ main(void)
 	tirage_resampler_free(rs);
       }
   }
+  /* Explicit grid methods preserve bit depth and can use noninteger ratios. */
+  {
+    unsigned short pixels[] = {10000, 20000, 30000, 40000};
+    img_t image = {2, 2, 1, pixels};
+    tirage_source_t source = {0};
+    source.type = TIRAGE_SRC_GRAY16;
+    source.width = source.height = 2;
+    source.ctx = &image;
+    source.get_row = img_row;
+    unsigned short nearest[5], bilinear[5], mitchell[5];
+    tirage_resample_method_t methods[] = {
+      TIRAGE_RESAMPLE_NEAREST, TIRAGE_RESAMPLE_BILINEAR, TIRAGE_RESAMPLE_MITCHELL
+    };
+    unsigned short *rows[] = {nearest, bilinear, mitchell};
+    for (int method = 0; method < 3; method++)
+      {
+        tirage_resampler_t *rs = tirage_resampler_create_grid(&source, 5, 3, methods[method], err, sizeof err);
+        CHECK(rs != NULL, "grid resampler accepts noninteger ratios");
+        if (!rs)
+          return 1;
+        const tirage_source_t *out = tirage_resampler_source(rs);
+        CHECK(out->width == 5 && out->height == 3 && out->type == TIRAGE_SRC_GRAY16, "grid size and depth");
+        CHECK(out->get_row(out->ctx, 2, (unsigned char *)rows[method], sizeof(nearest)) == 0, "last grid row");
+        CHECK(out->get_row(out->ctx, 1, (unsigned char *)rows[method], sizeof(nearest)) == 0, "grid row after seeking back");
+        tirage_resampler_free(rs);
+      }
+    CHECK(nearest[2] == 40000 && bilinear[2] == 25000 && mitchell[2] == 25000, "grid sampling at image center");
+    CHECK(mitchell[0] != bilinear[0] && mitchell[1] != bilinear[1], "Mitchell uses a different filter from bilinear");
+  }
+  {
+    static const unsigned char pixels[] = {0, 40, 100, 160, 220, 255};
+    g8_ptr = pixels;
+    tirage_source_t source = {0};
+    source.type = TIRAGE_SRC_GRAY8;
+    source.width = 6;
+    source.height = 1;
+    source.get_row = gray_row;
+    tirage_resampler_t *rs = tirage_resampler_create_grid(&source, 3, 1, TIRAGE_RESAMPLE_NEAREST, err, sizeof err);
+    CHECK(rs != NULL, "8-bit grid resampler");
+    if (rs)
+      {
+        const tirage_source_t *out = tirage_resampler_source(rs);
+        unsigned char samples[3];
+        CHECK(out->type == TIRAGE_SRC_GRAY8 && out->get_row(out->ctx, 0, samples, sizeof(samples)) == 0 &&
+              samples[0] == 40 && samples[1] == 160 && samples[2] == 255, "nearest resampling preserves 8-bit samples");
+        tirage_resampler_free(rs);
+      }
+  }
+  {
+    unsigned short pixels[96];
+    img_t image = {12, 8, 1, pixels};
+    tirage_source_t source = {0};
+    source.type = TIRAGE_SRC_GRAY16;
+    source.width = image.w;
+    source.height = image.h;
+    source.get_row = img_row;
+    source.ctx = &image;
+    for (int i = 0; i < 96; i++)
+      pixels[i] = 12345;
+    tirage_resampler_t *rs = tirage_resampler_create_grid(&source, 7, 5, TIRAGE_RESAMPLE_LANCZOS3, err, sizeof err);
+    CHECK(rs != NULL, "Lanczos accepts noninteger downsampling");
+    if (rs)
+      {
+        const tirage_source_t *out = tirage_resampler_source(rs);
+        unsigned short row[7];
+        for (int y = 0; y < 5; y++)
+          {
+            CHECK(out->get_row(out->ctx, y, (unsigned char *)row, sizeof row) == 0, "Lanczos row");
+            for (int x = 0; x < 7; x++)
+              CHECK(row[x] == 12345, "Lanczos preserves a constant, including at the edges");
+          }
+        tirage_resampler_free(rs);
+      }
+
+    for (int i = 0; i < 96; i++)
+      pixels[i] = ((i / 12 + i % 12) % 2) ? 65535 : 0;
+    rs = tirage_resampler_create_grid(&source, 1, 1, TIRAGE_RESAMPLE_LANCZOS3, err, sizeof err);
+    CHECK(rs != NULL, "Lanczos handles severe reduction");
+    if (rs)
+      {
+        const tirage_source_t *out = tirage_resampler_source(rs);
+        unsigned short pixel;
+        CHECK(out->get_row(out->ctx, 0, (unsigned char *)&pixel, sizeof pixel) == 0 &&
+              abs((int)pixel - 32768) <= 1, "Lanczos low-pass maps a checkerboard to its mean within one sample");
+        tirage_resampler_free(rs);
+      }
+
+    rs = tirage_resampler_create_for_print(&source, 1.2, 0.8, 2400, 1200,
+                                           TIRAGE_RESAMPLE_AUTO, err, sizeof err);
+    CHECK(rs && tirage_resampler_lanczos65_axes(rs) == 1, "auto selects 6:5 only on the 2400 DPI axis");
+    if (rs)
+      {
+        const tirage_source_t *out = tirage_resampler_source(rs);
+        unsigned short row[40];
+        CHECK(out->width == 40 && out->height == 13, "600-family grid dimensions");
+        CHECK(out->get_row(out->ctx, 0, (unsigned char *)row, sizeof row) == 0, "mixed fixed and generic Lanczos");
+        tirage_resampler_free(rs);
+      }
+    rs = tirage_resampler_create_for_print(&source, 1.3, 0.9, 2400, 1200,
+                                           TIRAGE_RESAMPLE_LANCZOS3, err, sizeof err);
+    CHECK(rs && tirage_resampler_lanczos65_axes(rs) == 0, "incompatible effective PPI uses general Lanczos");
+    tirage_resampler_free(rs);
+    rs = tirage_resampler_create_for_print(&source, 1.2, 0.8, 2880, 1440,
+                                           TIRAGE_RESAMPLE_LANCZOS3, err, sizeof err);
+    CHECK(rs && tirage_resampler_lanczos65_axes(rs) == 0, "2880 DPI modes use general Lanczos");
+    tirage_resampler_free(rs);
+  }
   printf("test-resample: %d failures\n", failures);
   return failures ? 1 : 0;
 }

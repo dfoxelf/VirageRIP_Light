@@ -231,3 +231,22 @@ Add profile/calibration mode badges with distinct light/dark colors
 and system highlight colors in high contrast. Preserve readable
 contrast and refresh mode colors on theme and job-mode changes.
 Alexander Eichhorn, GPL-3.0-only.
+
+2026-12-29: VirageRIP Light 0.1.20, first stable Windows release.
+Alexander Eichhorn, GPL-3.0-only.
+
+  - Fix visible periodic dot patterns in EvenTone and Hybrid EvenTone
+    gradients, especially at 1440 x 1440 dpi. Vary the drop-selection
+    threshold by pixel position, preserving repeatability and endpoint
+    behaviour. Check the shadow drop mix and the breakdown of the repeating
+    pattern in the native regression tests.
+  - Add PDF page selection and printing at up to 720 ppi, with a higher-detail
+    sheet preview when zoomed and graceful handling of unsupported PDF input.
+  - Add PRN raster inspection, ink-channel selection, drop-code readouts and
+    improvements to TIFF metadata, placement controls and the print summary.
+  - Correct ordinary sheet margins on seven Epson models, improve regional
+    printer name recognition and remove CD-specific sizes and feeds.
+  - Label media preset adjustments and include the ink-channel count in saved
+    calibration TIFF names.
+  - Refresh the Windows build and package scripts and add seasonal artwork to
+    the startup and About windows, with localized greetings in the main GUI.

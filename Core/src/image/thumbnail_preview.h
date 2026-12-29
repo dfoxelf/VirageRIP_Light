@@ -4,8 +4,13 @@
 #define VIRAGE_THUMBNAIL_PREVIEW_H
 #include <tirage/tirage.h>
 #include <stdint.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define VIRAGE_THUMBNAIL_MAX_SIDE 8192
+#define VIRAGE_THUMBNAIL_MAX_PIXELS (4u * 1024u * 1024u)
+
 static void virage_bmp_u32(unsigned char *p,uint32_t value) {
   for(int i=0;i<4;i++)p[i]=(unsigned char)(value>>(8*i));
 }
@@ -20,13 +25,16 @@ static int virage_write_thumbnail(FILE *out,const tirage_source_t *src,int maxim
   int bits=(src->type==TIRAGE_SRC_GRAY16||src->type==TIRAGE_SRC_RGB16||src->type==TIRAGE_SRC_K16)?16:8;
   int is_k=src->type==TIRAGE_SRC_K8||src->type==TIRAGE_SRC_K16;
   if(!out||!src->get_row||src->width<1||src->height<1||
-     maximum<16||maximum>1024||src->type==TIRAGE_SRC_RAW16||(channels!=1&&channels!=3)||(bits!=8&&bits!=16))goto fail;
+     maximum<16||maximum>VIRAGE_THUMBNAIL_MAX_SIDE||src->type==TIRAGE_SRC_RAW16||(channels!=1&&channels!=3)||(bits!=8&&bits!=16))goto fail;
   size_t input_bytes=tirage_source_row_bytes(src);
   reason="Thumbnail source row exceeds the 8 MiB limit";
   if(!input_bytes||input_bytes>8u*1024u*1024u)goto fail;
   double scale=1.0;
   if(src->width>maximum)scale=(double)maximum/src->width;
   if(src->height*scale>maximum)scale=(double)maximum/src->height;
+  /* Preserve more detail in narrow panoramas without allocating a large square preview. */
+  double pixel_scale=sqrt((double)VIRAGE_THUMBNAIL_MAX_PIXELS/src->width/src->height);
+  if(pixel_scale<scale)scale=pixel_scale;
   int width=(int)(src->width*scale),height=(int)(src->height*scale);
   if(width<1)width=1;if(height<1)height=1;
   size_t stride=((size_t)width*3+3)&~(size_t)3;

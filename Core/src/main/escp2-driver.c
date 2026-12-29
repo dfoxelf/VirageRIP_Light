@@ -92,8 +92,8 @@ print_debug_params(stp_vars_t *v)
 {
   escp2_privdata_t *pd = get_privdata(v);
   stp_parameter_list_t params = stp_get_parameter_list(v);
-  int count = stp_parameter_list_count(params);
-  int i;
+  size_t count = stp_parameter_list_count(params);
+  size_t i;
   print_remote_param(v, "Package", PACKAGE);
   print_remote_param(v, "Version", VERSION);
   print_remote_param(v, "Release Date", RELEASE_DATE);
@@ -188,7 +188,7 @@ print_debug_params(stp_vars_t *v)
 	case STP_PARAMETER_TYPE_DIMENSION:
 	  if (stp_check_dimension_parameter(v, p->name, STP_PARAMETER_DEFAULTED))
 	    print_remote_int_param(v, p->name,
-				   stp_get_dimension_parameter(v, p->name));
+				   stpi_units_to_int(stp_get_dimension_parameter(v, p->name), v));
 	  break;
 	case STP_PARAMETER_TYPE_BOOLEAN:
 	  if (stp_check_boolean_parameter(v, p->name, STP_PARAMETER_DEFAULTED))
@@ -258,7 +258,7 @@ escp2_set_remote_sequence(stp_vars_t *v)
       if (pd->input_slot)
 	{
 	  int divisor = pd->base_separation / 360;
-	  int height = pd->page_true_height * 5 / divisor;
+	  int height = stpi_units_to_int(pd->page_true_height * 5 / divisor, v);
 	  if (pd->input_slot->init_sequence)
 	    stp_write_raw(pd->input_slot->init_sequence, v);
 	  switch (pd->input_slot->roll_feed_cut_flags)
@@ -416,7 +416,7 @@ escp2_set_cutter(stp_vars_t *v)
 
   if (pd->roll_only)
   {
-    int l = pd->page_true_height * 2880 / 72;
+    int l = stpi_units_to_int(pd->page_true_height * 2880 / 72, v);
     /* always 2880, independent of configured resolutions */
 
     stp_send_command(v, "\033(g", "bl", l);
@@ -427,8 +427,8 @@ static void
 escp2_set_page_height(stp_vars_t *v)
 {
   escp2_privdata_t *pd = get_privdata(v);
-  int l = (pd->page_true_height + pd->paper_extra_bottom) *
-    pd->page_management_units / 72;
+  int l = stpi_units_to_int((pd->page_true_height + pd->paper_extra_bottom) *
+    pd->page_management_units / 72, v);
 
   if (pd->roll_only) return;
 
@@ -442,8 +442,8 @@ static void
 escp2_set_margins(stp_vars_t *v)
 {
   escp2_privdata_t *pd = get_privdata(v);
-  int bot = pd->page_management_units * pd->page_bottom / 72;
-  int top = pd->page_management_units * pd->page_top / 72;
+  int bot = stpi_units_to_int(pd->page_management_units * pd->page_bottom / 72, v);
+  int top = stpi_units_to_int(pd->page_management_units * pd->page_top / 72, v);
 
   if (pd->roll_only) return;
 
@@ -465,9 +465,9 @@ escp2_set_paper_dimensions(stp_vars_t *v)
   if (pd->advanced_command_set)
     {
       const stp_vars_t *pv = pd->media_settings;
-      int w = pd->page_true_width * pd->page_management_units / 72;
-      int h = (pd->page_true_height + pd->paper_extra_bottom) *
-	pd->page_management_units / 72;
+      int w = stpi_units_to_int(pd->page_true_width * pd->page_management_units / 72, v);
+      int h = stpi_units_to_int((pd->page_true_height + pd->paper_extra_bottom) *
+	pd->page_management_units / 72, v);
       stp_send_command(v, "\033(S", "bll", w, h);
       if (stp_check_int_parameter(pv, "PrintMethod", STP_PARAMETER_ACTIVE))
 	stp_send_command(v, "\033(m", "bc",

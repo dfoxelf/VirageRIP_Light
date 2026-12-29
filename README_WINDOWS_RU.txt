@@ -33,13 +33,14 @@ SHA256SUMS.txt. SOURCE_PACKAGE_INFO.json указывает манифест о�
 virage-print.exe — читает TIFF/PGM/PPM, обрабатывает и потоково отправляет.
 virage-submit.exe — отправляет готовый PRN или бинарный stdin без рендеринга.
 virage-curves.exe — импорт, просмотр и проверка .quad/.tcp/.tiragecurves.
-virage-models.exe — модели XML; virage-options.exe DRIVER — параметры модели.
+virage-options.exe DRIVER — параметры модели.
 virage-unprint.exe — диагностический декодер ESC/P2, поддерживает не все
-диалекты потока. Его справка вызывается -h, а не --help.
+диалекты потока. Справка: -h или --help. Команда
+.\virage-unprint.exe input.prn output.ppm сохраняет сетку капель.
 
 КАТАЛОГ БЕЗ ПЕЧАТИ (из папки программы либо из dist исходного проекта)
   $env:STP_DATA_PATH = Join-Path $PWD.Path 'xml'
-  .\virage-models.exe
+  ([xml](Get-Content .\xml\printers\escp2.xml -Raw -Encoding UTF8)).SelectNodes('//*[local-name()="printer"]') | Select-Object driver, name
   .\virage-options.exe escp2-p600
   .\virage-print.exe --driver escp2-p600 --list-options
   .\virage-print.exe --driver escp2-p600 --resolution 2880x1440sw --mode-info
@@ -150,21 +151,20 @@ EXE завершают процесс; файл может быть неполн
 СБОРКА, ПРОВЕРКИ И ZIP (из корня исходников)
 Нужны инструменты C++ Visual Studio, Windows SDK, CMake от 3.24,
 Windows PowerShell 5.1 и Inno Setup от 6.3 для установщика.
-  .\Build-Windows.ps1
-Исходник CMake находится в Core, результат — в dist. Обычно сборка лежит в
-%TEMP%\VirageRIP-build; для другой копии проекта выбирается отдельная папка
-с суффиксом пути, чужой кэш не перезаписывается. Путь выводится в консоль.
+  .\Build-Windows.ps1 -Build
+Исходники CMake находятся в Core. Промежуточные файлы сборки хранятся
+в build/windows-x64 или build/windows-arm64. Готовая программа лежит в dist.
 Отчёты лежат там в Testing и папках *-results, не в ZIP программы.
 Проверки используют файлы/локальные приёмники, не физические принтеры.
 После успешной сборки в packages создаются ZIP программы, ZIP исходников
 и Setup EXE, каждый с SHA-256. Упаковать уже готовый dist без компиляции:
-  .\Package-Windows.ps1
+  .\Package-Windows.ps1 -Package
 -SkipPackage у Build-Windows.ps1 отключает ZIP, -SkipInstaller — Setup EXE. Отбор исходников
 задан Core/packaging/windows/source-package-files.json. Байты ZIP проверяются SHA-256;
 окружение, старые ZIP и результаты сборки исключены. Отдельная упаковка
 требует существующий dist. Обновить GUI/документы без нативной сборки:
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-Gui.ps1
-Затем снова выполните Package-Windows.ps1. Тесты GUI — в GUI_README_RU.txt.
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-Gui.ps1 -Update
+Затем снова выполните .\Package-Windows.ps1 -Package. Тесты GUI — в GUI_README_RU.txt.
 
 ЛИЦЕНЗИИ
 Наши дополнения: Copyright 2026 Alexander Eichhorn, GPL-3.0-only.
@@ -173,15 +173,16 @@ LICENSE_WINDOWS.txt, Core/AUTHORS, LICENSES и runtime licenses.
 Это производная Windows-версия в разработке, не официальный выпуск автора.
 
 ПЕРЕУПАКОВКА ГОТОВОЙ СБОРКИ В INNO SETUP
-  .\Build-InnoSetup.ps1 -SkipRuntimeUpdate
+  .\Build-InnoSetup.ps1 -SkipGuiUpdate
 Проверяет SHA-256 файлов из готового dist, компилирует Installer/VirageRIP.iss
-и пересоздаёт оба ZIP с текущим номером версии. Без указания версии, путей
-и -SkipRuntimeUpdate запускается полная сборка с новым номером.
+и пересоздаёт оба ZIP с текущим номером версии. Флаг -Build запускает полную
+сборку с новым номером.
 ISCC.exe ищется в Inno Setup 6 или PATH;
 можно задать -ISCCPath "C:\path\ISCC.exe".
 -Distribution PATH выбирает готовый runtime, -OutputDirectory PATH — папку
-Setup, -SkipPackage сохраняет ZIP без изменений, -SkipRuntimeUpdate использует
-runtime без обновления GUI. -CheckCompilerOnly проверяет наличие компилятора.
+Setup, -SkipPackage сохраняет ZIP без изменений. Флаг -SkipGuiUpdate
+использует файлы GUI, переводы и ресурсы из выбранной папки.
+-CheckCompilerOnly проверяет наличие компилятора.
 Для обычной установки запустите готовый Setup EXE. Драйверы, очереди,
 сертификаты, службы, PATH и ассоциации файлов установщик не меняет.
 Исходник иконки — Installer/Generate-Icon.ps1; Installer входит в source ZIP.
@@ -270,7 +271,7 @@ escputil --status-usb "SC-P600 Series" только запрашивает BDC-�
 и возвращает уровни чернил в JSON; страницу эта команда не печатает.
 
 ВЫБОР ВЕРСИИ СБОРКИ
-Обычный запуск Build-Windows.ps1 или Build-InnoSetup.ps1 увеличивает младшее
+Запуск Build-Windows.ps1 -Build или Build-InnoSetup.ps1 -Build увеличивает младшее
 число в VERSION, например 0.1.5 → 0.1.6 → 0.1.7. Номер резервируется перед
 компиляцией, поэтому после неудачной попытки возможен пропуск.
 Один номер используется в EXE, ZIP и установщике.
@@ -281,8 +282,8 @@ escputil --status-usb "SC-P600 Series" только запрашивает BDC-�
 отредактируйте VERSION, оставив в нём три числа без суффикса.
 
 Для переупаковки готового dist с его текущим номером:
-  .\Build-InnoSetup.ps1 -SkipRuntimeUpdate
-  .\Package-Windows.ps1
+  .\Build-InnoSetup.ps1 -SkipGuiUpdate
+  .\Package-Windows.ps1 -Package
 В обеих командах можно указать -Version для проверки номера готового EXE.
 Build-InnoSetup.ps1 с явной версией или пользовательским путём dist либо
 выходным каталогом также использует готовый EXE.

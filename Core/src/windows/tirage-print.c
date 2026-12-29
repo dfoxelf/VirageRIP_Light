@@ -89,7 +89,7 @@ static void image_close(pnm_t *img) {
  tirage_tiff_close(img->tiff);if(img->file)fclose(img->file);
 }
 typedef struct { const pnm_t *img;size_t rowbytes;tirage_stream *stream;
- unsigned char *decode_row;int raster_bits,crop_x,crop_y,width,height,flip_x; } rowctx_t;
+ unsigned char *decode_row;int raster_bits,crop_x,crop_y,width,height,flip_x,negative; } rowctx_t;
 static int get_row(void *context,int row,unsigned char *buf,size_t bytes) {
  rowctx_t *r=context;
  if((r->stream&&tirage_stream_failed(r->stream))||row<0||row>=r->height||bytes!=r->rowbytes)return -1;
@@ -105,9 +105,18 @@ static int get_row(void *context,int row,unsigned char *buf,size_t bytes) {
    for(size_t i=0;i<raw_bytes/2;i++)native[i]=(unsigned short)((raw[2*i]<<8)|raw[2*i+1]);
   }
  }
- if(r->decode_row && virage_convert_raster_row(
-       raw+(size_t)r->crop_x*r->img->channels*(r->img->maxval==65535?2:1),buf,
-       (size_t)r->width*r->img->channels,r->img->maxval==65535?16:8,r->raster_bits))return -1;
+ const int source_bits=r->img->maxval==65535?16:8;
+ const size_t samples=(size_t)r->width*r->img->channels;
+ unsigned char *pixels=raw+(size_t)r->crop_x*r->img->channels*(source_bits/8);
+ if(r->negative) {
+  if(source_bits==16) {
+   unsigned short *values=(unsigned short *)pixels;
+   for(size_t i=0;i<samples;i++)values[i]=(unsigned short)(65535u-values[i]);
+  } else {
+   for(size_t i=0;i<samples;i++)pixels[i]=(unsigned char)(255u-pixels[i]);
+  }
+ }
+ if(r->decode_row && virage_convert_raster_row(pixels,buf,samples,source_bits,r->raster_bits))return -1;
  if(r->flip_x) {
   size_t pixel_bytes=(size_t)r->img->channels*(r->raster_bits/8);
   for(int x=0;x<r->width/2;x++) {
@@ -172,25 +181,27 @@ usage(void)
 	"  --slot NAME           InputSlot\n"
 	"  --dither NAME         DitherAlgorithm\n"
 	"  --fixed-drop CODE     Use one drop code (1-3) from the selected mode\n"
-	"                        (Ordered, OrderedNew, EvenTone, HybridEvenTone)\n"
+	"                        (Ordered, OrderedNew, EvenTone, HybridEvenTone, Adaptive)\n"
 	"  --direction NAME      PrintingDirection (Unidirectional, Bidirectional)\n"
 	"  --black POS           Installed | Photo | Matte (default Installed)\n"
 	"  --set NAME=VALUE      any other driver option (repeatable)\n"
 	"  --page NAME|WxH       page size name or custom width x height in points\n"
 	"  --flip mirror cropped source horizontally before rotation\n"
         "  --mirror-axis horizontal|vertical  mirror the print in feed coordinates after rotation\n"
+	"  --negative            invert source tones before rasterization\n"
 	"  --crop-pixels X,Y,W,H crop original source before rotation; streaming, no image rewrite\n"
         "  --fit-page            fit to printable area, preserve aspect, center and auto-rotate\n"
 	"  --stretch-to-printable fill printable area using independent width and height\n"
-	"  --rotate auto|0|90    override rotation (90 counterclockwise; auto requires --fit-page)\n"
-	"  --preview FILE.bmp --preview-max N  bounded source thumbnail, no print destination\n"
+	"  --rotate auto|0|90|180|270  counterclockwise rotation (auto requires --fit-page)\n"
+	"  --preview FILE.bmp --preview-max N (16 to 8192)  bounded source thumbnail\n"
+        "  --tiff-info FILE      Report TIFF metadata without decoding image pixels\n"
         "  --layout-info         JSON page/image placement, no print destination\n"
         "  --raster-depth auto|8|16  input raster precision; conversion uses one row\n"
         "  --dpi N               source pixel pitch for placement (default 360)\n"
         "  --scaling N           percent of TIFF physical size (100 = original size)\n"
-        "                        use without --dpi, --fit-page or --resample\n"
-	"  --resample            resample the source from --dpi to the print resolution\n"
-	"                        (integer replication, or 360/720/1440 -> 2400 via 6:5 Lanczos)\n"
+        "                        use without --dpi or --fit-page\n"
+        "  --resample[=auto|nearest|bilinear|mitchell|lanczos3]\n"
+        "                        resample to the print grid before dithering (bare flag: auto)\n"
 	"  --left PT --top PT    image position (default: imageable area corner)\n"
         "  --clip-to-printable   signed offsets, print only the part inside printable bounds\n"
         "  --view-coordinates   left/top in the clockwise-turned sheet view (default: printable top-left)\n"
@@ -264,9 +275,10 @@ apply_fixed_drop(tirage_job_t *job, int code)
   if (!algorithm || (strcmp(algorithm, "Ordered") != 0 &&
                      strcmp(algorithm, "OrderedNew") != 0 &&
                      strcmp(algorithm, "EvenTone") != 0 &&
-                     strcmp(algorithm, "HybridEvenTone") != 0))
+                     strcmp(algorithm, "HybridEvenTone") != 0 &&
+                     strcmp(algorithm, "Adaptive") != 0))
     {
-      fputs("--fixed-drop requires Ordered, OrderedNew, EvenTone or HybridEvenTone\n", stderr);
+      fputs("--fixed-drop requires Ordered, OrderedNew, EvenTone, HybridEvenTone or Adaptive\n", stderr);
       return -1;
     }
   if (stp_escp2_get_mode_info(vars, NULL, NULL, &count, drops) < 0 ||
@@ -292,10 +304,11 @@ main(int argc, char **argv)
     {"direction", 1, 0, 'x'}, {"black", 1, 0, 'b'}, {"set", 1, 0, 'S'},
     {"page", 1, 0, 'p'}, {"dpi", 1, 0, 'R'}, {"left", 1, 0, 'L'}, {"top", 1, 0, 'T'},
     {"curveset", 1, 0, 'c'}, {"strict", 0, 0, 'Z'}, {"cal-slot", 1, 0, 'C'},
-    {"no-curves", 0, 0, 'N'}, {"cal-image", 0, 0, 'I'}, {"k", 0, 0, 'K'}, {"dump-luts", 1, 0, 'u'}, {"resample", 0, 0, 'E'},
+    {"no-curves", 0, 0, 'N'}, {"cal-image", 0, 0, 'I'}, {"k", 0, 0, 'K'}, {"dump-luts", 1, 0, 'u'}, {"resample", 2, 0, 'E'},
     {"mode-info", 0, 0, 'M'}, {"list-options", 0, 0, 'l'},
     {"fixed-drop", 1, 0, 1059},
     {"stretch-to-printable", 0, 0, 1060},
+    {"negative", 0, 0, 1061}, {"tiff-info", 1, 0, 1062},
     {"printer", 1, 0, 1000}, {"host", 1, 0, 1001}, {"port", 1, 0, 1002},
     {"buffer-kib", 1, 0, 1003}, {"prefill-buffers", 1, 0, 1004},
     {"usb", 1, 0, 1005}, {"list-usb", 0, 0, 1006},
@@ -319,12 +332,14 @@ main(int argc, char **argv)
   const char *title=NULL,*color_model=NULL;int copies=1,cal_limit=100,cal_limit_set=0;
   int raster_depth=0,raster_depth_set=0;
   int fixed_drop = 0;
-  int layout_info=0,preview_max=768;const char *preview=NULL,*cancel_event_name=NULL;
+  int layout_info=0,preview_max=768,negative=0;const char *preview=NULL,*cancel_event_name=NULL;
   int list_usb=0,fit_page=0,stretch_page=0,rotation=0,rotation_set=0,model_alias=0;
   char resolved_resolution[128];
   size_t buffer_kib=256;int prefill=1;
   const char *sets[64];
-  int nsets = 0, strict = 0, no_curves = 0, cal_image = 0, as_k = 0, mode_info = 0, list = 0, resample = 0;
+  int nsets = 0, strict = 0, no_curves = 0, cal_image = 0, as_k = 0, mode_info = 0, list = 0;
+  const char *resample_method = NULL;
+  tirage_resample_method_t filter = TIRAGE_RESAMPLE_AUTO;
   double dpi = 360.0, scale_percent = 0.0, left = -1, top = -1;
   int dpi_set = 0, clip = 0, left_set = 0, top_set = 0, view_coordinates = 0;
   int c, i, rc;
@@ -339,10 +354,11 @@ main(int argc, char **argv)
     switch (c)
       {
       case 1099: puts("VirageRIP Light " VIRAGERIP_VERSION "; GPL-3.0-only; based on TirageRIP 0.2.1 / Gutenprint 5.3.5");return 0;
+      case 1062: return tirage_tiff_report(optarg, stdout) != 0;
       case 1052: cancel_event_name=optarg;break;
       case 1049: layout_info=1;break;
       case 1050: preview=optarg;break;
-      case 1051: {char *end;long n=strtol(optarg,&end,10);if(!*optarg||*end||n<16||n>1024){fputs("preview-max must be from 16 to 1024\n",stderr);return 2;}preview_max=(int)n;break;}
+      case 1051: {char *end;long n=strtol(optarg,&end,10);if(!*optarg||*end||n<16||n>VIRAGE_THUMBNAIL_MAX_SIDE){fprintf(stderr,"preview-max must be from 16 to %d\n",VIRAGE_THUMBNAIL_MAX_SIDE);return 2;}preview_max=(int)n;break;}
       case 1048:
         raster_depth_set=1;
         if(!strcmp(optarg,"auto"))raster_depth=0;
@@ -411,7 +427,18 @@ main(int argc, char **argv)
       case 'I': cal_image = 1; break;
       case 'K': as_k = 1; break;
       case 'u': dump = optarg; break;
-      case 'E': resample = 1; break;
+      case 'E':
+        if(!optarg && optind<argc && argv[optind][0]!='-')optarg=argv[optind++];
+        resample_method=optarg?optarg:"auto";
+        if(!strcmp(resample_method,"auto"))filter=TIRAGE_RESAMPLE_AUTO;
+        else if(!strcmp(resample_method,"nearest"))filter=TIRAGE_RESAMPLE_NEAREST;
+        else if(!strcmp(resample_method,"bilinear"))filter=TIRAGE_RESAMPLE_BILINEAR;
+        else if(!strcmp(resample_method,"mitchell"))filter=TIRAGE_RESAMPLE_MITCHELL;
+        else if(!strcmp(resample_method,"lanczos3"))filter=TIRAGE_RESAMPLE_LANCZOS3;
+        else {
+          fputs("--resample must be auto, nearest, bilinear, mitchell, or lanczos3\n",stderr);return 2;
+        }
+        break;
       case 'M': mode_info = 1; break;
       case 'l': list = 1; break;
       case 1000: printer=optarg;break;
@@ -432,12 +459,15 @@ main(int argc, char **argv)
       case 1053: crop_text=optarg;if(parse_crop_pixels(crop_text,crop)){fputs("--crop-pixels expects nonnegative X,Y and positive W,H integers\n",stderr);return 2;}break;
       case 1007: fit_page=1;break;
       case 1060: stretch_page=1;break;
+      case 1061: negative=1;break;
       case 1008:
         rotation_set=1;
         if(!strcmp(optarg,"auto"))rotation=-1;
         else if(!strcmp(optarg,"0"))rotation=0;
         else if(!strcmp(optarg,"90"))rotation=90;
-        else {fputs("--rotate must be auto, 0, or 90\n",stderr);return 2;}
+        else if(!strcmp(optarg,"180"))rotation=180;
+        else if(!strcmp(optarg,"270"))rotation=270;
+        else {fputs("--rotate must be auto, 0, 90, 180, or 270\n",stderr);return 2;}
         break;
       case 1010: driver=optarg;model_alias=1;break;
       case 1011: slot=tirage_alias_feed(optarg);break;
@@ -452,11 +482,14 @@ main(int argc, char **argv)
       }
   if(optind<argc){fprintf(stderr,"Unexpected argument: %s; use --NAME VALUE or --NAME=VALUE\n",argv[optind]);return 2;}
   if(list_usb)return tirage_list_usb();
-  if(scale_percent&&(dpi_set||fit_page||resample)){
-    fputs("--scaling/--scale-percent cannot be combined with --dpi, --fit-page or --resample\n",stderr);
+  if(cal_image && resample_method && filter!=TIRAGE_RESAMPLE_NEAREST){
+    fputs("RGB ink selector charts require nearest-neighbour resampling\n",stderr);return 2;
+  }
+  if(scale_percent&&(dpi_set||fit_page)){
+    fputs("--scaling/--scale-percent cannot be combined with --dpi or --fit-page\n",stderr);
     return 2;
   }
-  if(stretch_page&&(fit_page||clip||view_coordinates||left_set||top_set||preview||resample||scale_percent||rotation<0)){
+  if(stretch_page&&(fit_page||clip||view_coordinates||left_set||top_set||preview||scale_percent||rotation<0)){
     fputs("--stretch-to-printable requires explicit or default orientation and cannot be combined with fit, manual placement, thumbnail or input scaling\n",stderr);
     return 2;
   }
@@ -487,6 +520,7 @@ main(int argc, char **argv)
     if(!raster_depth_set)raster_depth=model_depth;
   }
   if((!!curveset+!!cal_slot+!!cal_image+!!no_curves)>1){fputs("Choose one profile or calibration mode\n",stderr);return 2;}
+  if(negative&&cal_image){fputs("--negative cannot be used with an RGB ink-separation chart\n",stderr);return 2;}
   if(cal_limit_set&&!cal_slot&&!cal_image){fputs("ripCalLimit requires a calibration mode\n",stderr);return 2;}
 
   if(fit_page&&!rotation_set)rotation=-1;
@@ -563,6 +597,9 @@ main(int argc, char **argv)
       const char *names[] = { "Resolution", "MediaType", "InputSlot", "DitherAlgorithm",
 			      "PrintingDirection", "InkSet", "RawChannels", "Weave", NULL };
       const tirage_head_t *h = tirage_job_head(job);
+      stp_dimension_t max_width, max_height, min_width, min_height;
+      stp_get_size_limit(tirage_job_vars(job), &max_width, &max_height, &min_width, &min_height);
+      printf("PageSizeMaximum: %.12g %.12g\n", (double) max_width, (double) max_height);
       for (i = 0; names[i]; i++)
 	list_choices(job, names[i]);
       list_advanced_options(job);
@@ -655,6 +692,16 @@ main(int argc, char **argv)
 	  fprintf(stderr, "virage-print: cannot read %s as 8/16-bit TIFF/PGM/PPM (%d)\n", input, rc);
 	  return 1;
 	}
+      if (cal_image && !preview && !layout_info && img.channels != 3)
+        {
+          fprintf(stderr, "virage-print: the calibration image mode needs an RGB ink-separation chart (this source has %d channels)\n",
+                  img.channels);
+          image_close(&img);
+          if (cs)
+            tirage_curveset_free(cs);
+          tirage_job_destroy(job);
+          return 1;
+        }
       {
 	tirage_source_t src;
 	rowctx_t rctx;
@@ -707,7 +754,7 @@ main(int argc, char **argv)
             }
           }
           if(mirror_axis){
-            flip_y=(mirror_axis==2)!=(placement.rotation==90);
+            flip_y=(mirror_axis==2)!=(placement.rotation%180!=0);
             flip_x=!flip_y;
           }
           if(clip&&!fit_page&&!layout_info) {
@@ -719,6 +766,8 @@ main(int argc, char **argv)
             crop[0]+=visible[0];crop[1]+=visible[1];
             crop[2]=visible[2];crop[3]=visible[3];
           }
+          /* A half-turn reverses both source axes before the remaining quarter-turn. */
+          if(placement.rotation>=180){flip_x=!flip_x;flip_y=!flip_y;}
         }
         int source_bits=img.maxval==65535?16:8;
         int output_bits=raster_depth?raster_depth:source_bits;
@@ -733,7 +782,7 @@ main(int argc, char **argv)
 	  src.type = output_bits == 8 ? TIRAGE_SRC_GRAY8 : TIRAGE_SRC_GRAY16;
 	src.get_row = get_row;
 	src.ctx = &rctx;
-	rctx.img = &img;rctx.crop_x=crop[0];rctx.crop_y=crop[1];rctx.width=crop[2];rctx.height=crop[3];rctx.flip_x=flip_x;
+	rctx.img = &img;rctx.crop_x=crop[0];rctx.crop_y=crop[1];rctx.width=crop[2];rctx.height=crop[3];rctx.flip_x=flip_x;rctx.negative=negative;
 	rctx.rowbytes = tirage_source_row_bytes(&src);
         rctx.stream=NULL;rctx.decode_row=NULL;rctx.raster_bits=output_bits;
         if(source_bits!=output_bits||crop[0]||crop[2]!=img.width) {
@@ -761,8 +810,9 @@ main(int argc, char **argv)
           printf("{\"page_width_pt\":%.12g,\"page_height_pt\":%.12g,\"bounds\":[%.12g,%.12g,%.12g,%.12g],\"left_pt\":%.12g,\"top_pt\":%.12g,\"width_pt\":%.12g,\"height_pt\":%.12g,\"rotation\":%d,\"source_width\":%d,\"source_height\":%d,\"original_width\":%d,\"original_height\":%d,\"crop_x\":%d,\"crop_y\":%d}\n",pw,ph,l,t,r,b,placement.left,placement.top,placement.width,placement.height,placement.rotation,src.width,src.height,img.width,img.height,crop[0],crop[1]);
           free(rctx.decode_row);image_close(&img);if(cs)tirage_curveset_free(cs);tirage_job_destroy(job);return 0;
         }
-        if(placement.rotation==90||flip_y) {
-          turned=tirage_rotation_create(&src,placement.rotation==90,flip_y,err,sizeof err);
+        const int quarter_turn=placement.rotation%180!=0;
+        if(quarter_turn||flip_y) {
+          turned=tirage_rotation_create(&src,quarter_turn,flip_y,err,sizeof err);
           if(!turned){fprintf(stderr,"virage-print: %s\n",err);free(rctx.decode_row);image_close(&img);return 1;}
           oriented=tirage_rotation_source(turned);
         }
@@ -771,50 +821,49 @@ main(int argc, char **argv)
         fprintf(stderr,"LAYOUT fit=%d rotation=%d source=%dx%d oriented=%dx%d bounds=%.6f,%.6f,%.6f,%.6f origin=%.6f,%.6f size=%.6f,%.6f rotation_buffer_bytes=%zu\n",
                 fit_page,placement.rotation,img.width,img.height,oriented->width,oriented->height,
                 l,t,r,b,placement.left,placement.top,wpt,hpt,tirage_rotation_buffer_bytes(turned));
-        if(fit_page&&resample)fputs("virage-print: fit-page scaling uses Gutenprint; legacy --resample is not applied\n",stderr);
         if(gui_cancel_requested(NULL)){tirage_rotation_free(turned);free(rctx.decode_row);image_close(&img);if(cs)tirage_curveset_free(cs);tirage_job_destroy(job);return 130;}
         tirage_job_set_cancel_callback(job,gui_cancel_requested,NULL);
+        tirage_resampler_t *rs=NULL;
+        const tirage_source_t *psrc=oriented;
+        if(resample_method){
+          int xd,yd;
+          if(tirage_job_get_resolution(job,&xd,&yd)<0 || xd<=0 || yd<=0){
+            snprintf(err,sizeof err,"Resampling requires a print resolution");
+          }else{
+            rs=tirage_resampler_create_for_print(oriented,wpt,hpt,xd,yd,filter,err,sizeof err);
+          }
+          if(!rs){
+            fprintf(stderr,"virage-print: %s\n",err);
+            tirage_rotation_free(turned);free(rctx.decode_row);image_close(&img);
+            if(cs)tirage_curveset_free(cs);
+            tirage_job_destroy(job);
+            return 1;
+          }
+          psrc=tirage_resampler_source(rs);
+          const char *axes[]={"none","x","y","xy"};
+          fprintf(stderr,"RESAMPLE method=%s source=%dx%d output=%dx%d dpi=%dx%d lanczos_65=%s\n",
+                  resample_method,oriented->width,oriented->height,psrc->width,psrc->height,xd,yd,
+                  axes[tirage_resampler_lanczos65_axes(rs)]);
+        }
         HANDLE direct_cancel_event=(host||usb)?cancel_event_handle:NULL;
         out=tirage_stream_open_named_cancelable(output,printer,host,usb,port,title?title:input,
                                                buffer_kib*1024,prefill,direct_cancel_event,err,sizeof err);
         if(!out) {
           fprintf(stderr,"virage-print: cannot open output: %s\n",err);
-          tirage_rotation_free(turned);free(rctx.decode_row);image_close(&img);return 1;
+          tirage_resampler_free(rs);tirage_rotation_free(turned);free(rctx.decode_row);image_close(&img);
+          if(cs)tirage_curveset_free(cs);
+          tirage_job_destroy(job);
+          return 1;
         }
         rctx.stream=out;
 	fprintf(stderr, "virage-print: %s %dx%d %s, placed at (%.1f, %.1f) size %.1fx%.1f pt\n",
 		input, img.width, img.height, img.channels == 3 ? "RGB" : "gray",
 		placement.left,placement.top,wpt,hpt);
-	{
-	  tirage_resampler_t *rs = NULL;
-	  const tirage_source_t *psrc = oriented;
-	  if (resample&&!fit_page)
-	    {
-	      int xd, yd;
-	      if (tirage_job_get_resolution(job, &xd, &yd) < 0)
-		{
-		  fprintf(stderr, "virage-print: --resample needs a resolution\n");
-                  tirage_stream_finish(out,0);tirage_rotation_free(turned);free(rctx.decode_row);image_close(&img);
-		  return 1;
-		}
-	      rs = tirage_resampler_create(oriented, (int) dpi, (int) dpi, xd, yd, err, sizeof err);
-	      if (!rs)
-		{
-                  tirage_stream_finish(out,0);tirage_rotation_free(turned);free(rctx.decode_row);image_close(&img);
-		  fprintf(stderr, "virage-print: %s\n", err);
-		  return 1;
-		}
-	      psrc = tirage_resampler_source(rs);
-	      fprintf(stderr, "virage-print: resampled %dx%d @%d ppi -> %dx%d @%dx%d dpi\n",
-		      src.width, src.height, (int) dpi, psrc->width, psrc->height, xd, yd);
-	    }
-	  for(int copy=0;copy<copies;copy++) {
-            rc = tirage_job_print(job, psrc, tirage_stream_write, out, err, sizeof err);
-            if(rc!=0||tirage_stream_failed(out))break;
-          }
-	  if (rs)
-	    tirage_resampler_free(rs);
-	}
+        for(int copy=0;copy<copies;copy++){
+          rc=tirage_job_print(job,psrc,tirage_stream_write,out,err,sizeof err);
+          if(rc!=0||tirage_stream_failed(out))break;
+        }
+        tirage_resampler_free(rs);
         {
           char transport_error[1024];
           if(tirage_stream_finish_error(out,rc>=0,transport_error,sizeof transport_error)<0) {

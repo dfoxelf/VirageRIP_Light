@@ -42,6 +42,8 @@ int getopt_long(int argc, char *const argv[], const char *shorts,
     if (eq) optarg=(char *)eq+1;
     else if (optind<argc) optarg=argv[optind++];
     else return '?';
+   } else if (longs[i].has_arg==2 && eq) {
+    optarg=(char *)eq+1;
    } else if (eq && !longs[i].has_arg) return '?';
    if (longs[i].flag) { *longs[i].flag=longs[i].val; return 0; }
    return longs[i].val;

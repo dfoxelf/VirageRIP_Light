@@ -1,6 +1,19 @@
 ﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
+
+<#
+.SYNOPSIS
+Checks all GUI languages and message formatting.
+
+.DESCRIPTION
+Validates localized resources and format placeholders. Checks the stable
+bindings used to switch languages and the migration of older preferences.
+
+.EXAMPLE
+./Gui/Tests/Test-GuiLocalization.ps1
+#>
+
 $ErrorActionPreference='Stop'
 $gui=Split-Path $PSScriptRoot -Parent
 Import-Module (Join-Path $gui 'Virage.Gui.Localization.psm1') -Force

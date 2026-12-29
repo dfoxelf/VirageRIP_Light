@@ -122,9 +122,9 @@ initialize_channel(stp_vars_t *v, int channel, int subchannel)
 }
 
 static void
-insert_subchannel(stp_vars_t *v, stpi_dither_t *d, int channel, int subchannel)
+insert_subchannel(stp_vars_t *v, stpi_dither_t *d, unsigned channel, unsigned subchannel)
 {
-  int i;
+  unsigned i;
   unsigned oc = d->subchannel_count[channel];
   unsigned increment = subchannel - oc + 1;
   unsigned old_place = d->channel_index[channel] + oc;
@@ -166,7 +166,7 @@ stpi_dither_finalize(stp_vars_t *v)
   stpi_dither_t *d = (stpi_dither_t *) stp_get_component_data(v, "Dither");
   if (!d->finalized)
     {
-      int i;
+      unsigned i;
       unsigned rc = 1 + (unsigned) ceil(sqrt(CHANNEL_COUNT(d)));
       unsigned x_n = d->dither_matrix.x_size / rc;
       unsigned y_n = d->dither_matrix.y_size / rc;
@@ -232,7 +232,7 @@ stpi_dither_finalize_ranges(stp_vars_t *v, stpi_dither_channel_t *dc)
 		  "       rangespan %d valuespan %d same_ink %d equal %d\n",
 		  dc->ranges[i].range_span, dc->ranges[i].value_span,
 		  dc->ranges[i].is_same_ink, dc->ranges[i].is_equal);
-      if (i > 0 && dc->ranges[i].lower->range >= d->adaptive_limit)
+      if (i > 0 && (d->adaptive_limit <= 0 || dc->ranges[i].lower->range >= (unsigned) d->adaptive_limit))
 	{
 	  d->adaptive_limit = dc->ranges[i].lower->range + 1;
 	  if (d->adaptive_limit > 65535)
@@ -274,7 +274,10 @@ stpi_dither_set_ranges(stp_vars_t *v, int color, const stp_shade_t *shade,
   dc->ink_list = (stpi_ink_defn_t *)
     stp_zalloc((dc->nlevels + 1) * sizeof(stpi_ink_defn_t));
   dc->bit_max = 0;
-  dc->density = density * 65535;
+  /* Density can exceed one. The range endpoints below are 16-bit. */
+  double scaled_density = density * 65535.0;
+  dc->density = !(scaled_density > 0.0) ? 0 :
+    scaled_density >= UINT_MAX ? UINT_MAX : (unsigned) scaled_density;
   dc->darkness = darkness;
   stp_init_debug_messages(v);
   stp_dprintf(STP_DBG_INK, v,
@@ -292,12 +295,8 @@ stpi_dither_set_ranges(stp_vars_t *v, int color, const stp_shade_t *shade,
   if (nlevels == 1)
     dc->ink_list[1].range = 65535;
   else
-    dc->ink_list[1].range = ranges[0].value * 65535.0 * density;
-  if (dc->ink_list[1].range > 65535)
-    dc->ink_list[1].range = 65535;
-  dc->ink_list[1].value = ranges[0].value * 65535.0;
-  if (dc->ink_list[1].value > 65535)
-    dc->ink_list[1].value = 65535;
+    dc->ink_list[1].range = stpi_quantize_16(ranges[0].value * 65535.0 * density);
+  dc->ink_list[1].value = stpi_quantize_16(ranges[0].value * 65535.0);
   dc->ink_list[1].bits = ranges[0].bit_pattern;
   if (ranges[0].bit_pattern > dc->bit_max)
     dc->bit_max = ranges[0].bit_pattern;
@@ -311,13 +310,8 @@ stpi_dither_set_ranges(stp_vars_t *v, int color, const stp_shade_t *shade,
 	  dc->ranges[i].lower = &dc->ink_list[i];
 	  dc->ranges[i].upper = &dc->ink_list[l];
 
-	  dc->ink_list[l].range =
-	    (ranges[i].value + ranges[i].value) * 32768.0 * density;
-	  if (dc->ink_list[l].range > 65535)
-	    dc->ink_list[l].range = 65535;
-	  dc->ink_list[l].value = ranges[i].value * 65535.0;
-	  if (dc->ink_list[l].value > 65535)
-	    dc->ink_list[l].value = 65535;
+	  dc->ink_list[l].range = stpi_quantize_16((ranges[i].value + ranges[i].value) * 32768.0 * density);
+	  dc->ink_list[l].value = stpi_quantize_16(ranges[i].value * 65535.0);
 	  dc->ink_list[l].bits = ranges[i].bit_pattern;
 	  if (ranges[i].bit_pattern > dc->bit_max)
 	    dc->bit_max = ranges[i].bit_pattern;

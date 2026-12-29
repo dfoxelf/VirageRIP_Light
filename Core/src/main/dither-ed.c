@@ -133,7 +133,7 @@ print_color(const stpi_dither_t *d, stpi_dither_channel_t *dc, int x, int y,
   unsigned rangepoint = 32768;
   unsigned vmatrix;
   int i;
-  int j;
+  unsigned j;
   unsigned char *tptr;
   unsigned bits;
   unsigned v;
@@ -162,7 +162,7 @@ print_color(const stpi_dither_t *d, stpi_dither_channel_t *dc, int x, int y,
     {
       stpi_dither_segment_t *dd = &(dc->ranges[i]);
 
-      if (density <= dd->lower->range)
+      if (density <= 0 || (unsigned) density <= dd->lower->range)
 	continue;
 
       /*
@@ -281,7 +281,7 @@ print_color(const stpi_dither_t *d, stpi_dither_channel_t *dc, int x, int y,
        * After all that, printing is almost an afterthought.
        * Pick the actual dot size (using a matrix here) and print it.
        */
-      if (dither_value > 0 && dither_value >= vmatrix)
+      if (dither_value > 0 && (unsigned) dither_value >= vmatrix)
 	{
 	  stpi_ink_defn_t *subc;
 
@@ -304,7 +304,7 @@ print_color(const stpi_dither_t *d, stpi_dither_channel_t *dc, int x, int y,
 		  /*
 		   * Lay down all of the bits in the pixel.
 		   */
-		  if (dontprint < v)
+		  if (dontprint < 0 || (unsigned) dontprint < v)
 		    {
 		      bits = subc->bits;
 		      set_row_ends(dc, x);
@@ -318,14 +318,11 @@ print_color(const stpi_dither_t *d, stpi_dither_channel_t *dc, int x, int y,
 	    }
 	  if (stpi_dither_type & D_ORDERED_BASE)
 	    {
-	      double adj = -(int) v;
-	      adj /= 2.0;
-	      adjusted = adj;
+	      adjusted = -(int) (v / 2);
 	    }
 	  else
 	    {
-	      double adj = v;
-	      adjusted -= adj;
+	      adjusted -= (int) v;
 	    }
 	}
       return adjusted;
@@ -343,7 +340,8 @@ shared_ed_initializer(stpi_dither_t *d,
 		      int ****error,
 		      int **ndither)
 {
-  int i, j;
+  unsigned i;
+  int j;
   for (i = 0; i < CHANNEL_COUNT(d); i++)
     CHANNEL(d, i).error_rows = 2;
   if (!duplicate_line)
@@ -391,7 +389,7 @@ shared_ed_deinitializer(stpi_dither_t *d,
 			int ***error,
 			int *ndither)
 {
-  int i;
+  unsigned i;
   for (i = 0; i < CHANNEL_COUNT(d); i++)
     {
       STP_SAFE_FREE(error[i]);
@@ -412,7 +410,7 @@ stpi_dither_ed(stp_vars_t *v,
   int		x,
     		length;
   unsigned char	bit;
-  int		i;
+  unsigned		i;
   int		*ndither;
   int		***error;
 

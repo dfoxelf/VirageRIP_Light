@@ -71,8 +71,72 @@ static void check_volume(const char *algorithm,unsigned short demand) {
   stp_vars_destroy(v);
 }
 
+/* In the XP-750 shadow midpoint, the original EvenTone modes alternated
+   codes 2 and 3 in a checkerboard throughout the interior of a flat patch. */
+static void check_even_tone_pattern(const char *algorithm, unsigned short demand)
+{
+  enum { width = 256, first = 24, last = 232 };
+  stp_vars_t *v = stp_vars_create();
+  stp_image_t image = {0};
+  unsigned char bits[width / 4], rows[3][width] = {{0}};
+  unsigned short input[width];
+  const double volumes[] = {0.5, 0.6, 1.0};
+  unsigned large = 0, repeats_x = 0, repeats_y = 0, samples = 0;
+  const int midpoint = demand == 52428;
+
+  image.width = image_width;
+  stp_set_string_parameter(v, "ColorCorrection", "Raw");
+  stp_set_string_parameter(v, "DitherAlgorithm", algorithm);
+  stp_set_boolean_parameter(v, "RawTonalInput", 1);
+  stp_dither_init(v, &image, width, 1440, 1440);
+  stp_dither_add_channel(v, bits, 0, 0);
+  stp_dither_set_inks_simple(v, 0, 3, volumes, 1, 1);
+  for (int x = 0; x < width; x++)
+    input[x] = demand;
+
+  for (int y = 0; y < last; y++)
+    {
+      unsigned char *current = rows[y % 3];
+      const unsigned char *previous = rows[(y + 1) % 3];
+      memset(bits, 0, sizeof bits);
+      stp_dither_internal(v, y, input, 0, 0, NULL);
+      for (int x = 0; x < width; x++)
+        {
+          const unsigned mask = 128u >> (x % 8);
+          const int code = !!(bits[x / 8] & mask) + 2 * !!(bits[width / 8 + x / 8] & mask);
+          current[x] = (unsigned char) code;
+          if (!midpoint)
+            CHECK(code == (demand == 0 ? 0 : 3));
+          else if (y >= first && x >= first && x < last)
+            {
+              CHECK(code == 2 || code == 3);
+              large += code == 3;
+              repeats_x += code == current[x - 2];
+              repeats_y += code == previous[x];
+              samples++;
+            }
+        }
+    }
+
+  if (midpoint)
+    {
+      CHECK(samples > 0);
+      CHECK(48 * samples < 100 * large && 100 * large < 52 * samples);
+      CHECK(4 * repeats_x < 3 * samples);
+      CHECK(4 * repeats_y < 3 * samples);
+    }
+  stp_vars_destroy(v);
+}
+
 int main(void) {
   CHECK(tirage_init(NULL)==0);
+  const char *even_tone_modes[] = {"EvenTone", "HybridEvenTone"};
+  for (size_t i = 0; i < sizeof even_tone_modes / sizeof even_tone_modes[0]; i++)
+    {
+      check_even_tone_pattern(even_tone_modes[i], 0);
+      check_even_tone_pattern(even_tone_modes[i], 52428);
+      check_even_tone_pattern(even_tone_modes[i], 65535);
+    }
   const char *modes[]={"720sw","1440x720sw","2880x1440sw"};int distinct=0;
   for(size_t i=0;i<3;i++) {
     distinct+=run("Segmented",0,modes[i])!=run("Ordered",0,modes[i]);

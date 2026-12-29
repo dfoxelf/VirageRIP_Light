@@ -1,6 +1,25 @@
 ﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
+
+<#
+.SYNOPSIS
+Tests the startup splash screen and its cleanup.
+
+.DESCRIPTION
+Checks progress updates while the main thread is blocked, the fallback when
+the logo is missing, and cleanup during both normal and failed startup.
+
+.PARAMETER LogoPath
+Path to the logo used by the splash screen.
+
+.PARAMETER ScreenshotPath
+Optional path for a PNG screenshot of the splash screen.
+
+.EXAMPLE
+./Gui/Tests/Test-GuiSplash.ps1 -LogoPath ./Installer/Assets/VirageRIP-logo-v2.png
+#>
+
 param([string]$LogoPath,[string]$ScreenshotPath='')
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing,System.Windows.Forms

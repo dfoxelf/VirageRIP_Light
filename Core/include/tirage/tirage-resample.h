@@ -27,6 +27,24 @@ extern tirage_resampler_t *tirage_resampler_create(const tirage_source_t *src,
 						   int src_xppi, int src_yppi,
 						   int out_xppi, int out_yppi,
 						   char *err, size_t errlen);
+typedef enum {
+  TIRAGE_RESAMPLE_NEAREST,
+  TIRAGE_RESAMPLE_BILINEAR,
+  TIRAGE_RESAMPLE_MITCHELL,
+  TIRAGE_RESAMPLE_LANCZOS3,
+  TIRAGE_RESAMPLE_AUTO
+} tirage_resample_method_t;
+
+/* Sample a specified output grid from continuous-tone source data. */
+extern tirage_resampler_t *tirage_resampler_create_grid(const tirage_source_t *src,
+                                                       int width, int height, tirage_resample_method_t method,
+                                                       char *err, size_t errlen);
+/* Resample to the selected printer grid after applying physical placement. */
+extern tirage_resampler_t *tirage_resampler_create_for_print(const tirage_source_t *src,
+    double width_pt, double height_pt, int xdpi, int ydpi, tirage_resample_method_t method,
+    char *err, size_t errlen);
+/* Bit mask: 1 for the fixed 2880-to-2400 filter on X, 2 for Y. */
+extern int tirage_resampler_lanczos65_axes(const tirage_resampler_t *rs);
 extern const tirage_source_t *tirage_resampler_source(tirage_resampler_t *rs);
 extern void tirage_resampler_free(tirage_resampler_t *rs);
 

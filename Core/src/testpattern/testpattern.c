@@ -40,11 +40,11 @@
 #include <math.h>
 #include <string.h>
 #include "testpattern.h"
+#include "../main/gutenprint-internal.h"
 #include "testpattern-target.h"
 #include <gutenprint/gutenprint-intl.h>
 #include <errno.h>
 
-#pragma GCC diagnostic ignored "-Wredundant-decls"
 
 extern int yyparse(void);
 
@@ -131,10 +131,10 @@ roundto(double n)
 }
 
 static char *
-c_strndup(const char *s, int n)
+c_strndup(const char *s, size_t n)
 {
   char *ret;
-  if (!s || n < 0)
+  if (!s)
     {
       ret = stp_malloc(1);
       ret[0] = 0;
@@ -286,8 +286,8 @@ do_print(void)
   stp_dimension_t width, height;
   int retval;
   stp_parameter_list_t params;
-  int count;
-  int i;
+  size_t count;
+  size_t i;
   char tmp[32];
 
   initialize_global_parameters();
@@ -494,10 +494,10 @@ do_print(void)
   height = (height / global_n_testpatterns) * global_n_testpatterns;
 #endif
   if (global_steps > width)
-    global_steps = width;
+    global_steps = stpi_units_to_int(width, v);
 
-  global_printer_width = width * x / 72;
-  global_printer_height = height * y / 72;
+  global_printer_width = stpi_units_to_int(width * x / 72, v);
+  global_printer_height = stpi_units_to_int(height * y / 72, v);
 
   global_band_height = global_printer_height / global_n_testpatterns;
   if (global_band_height == 0)
@@ -642,6 +642,14 @@ invert_data(unsigned char *data, size_t byte_depth)
  * Emulate templates with macros -- rlk 20031014
  */
 
+static unsigned
+quantize_pattern_sample(double value, unsigned max_value)
+{
+  if (!(value > 0.0))
+    return 0;
+  return value >= max_value ? max_value : (unsigned) value;
+}
+
 #define FILL_CHANNELS_FUNCTION(T, bits)					\
 static void								\
 fill_channels_##bits(unsigned char *data, size_t len, size_t scount)	\
@@ -650,10 +658,11 @@ fill_channels_##bits(unsigned char *data, size_t len, size_t scount)	\
   size_t c;								\
   scount = global_channel_depth;					\
   T *s_data = (T *) data;						\
-  unsigned black_val = global_ink_limit * ((1 << bits) - 1);		\
-  unsigned blocksize = len / scount;					\
-  unsigned blocks = blocksize * scount;					\
-  unsigned extra = len - blocks;					\
+  const unsigned max_sample = (1u << bits) - 1;                         \
+  T black_val = (T) quantize_pattern_sample(global_ink_limit * max_sample, max_sample);		\
+  size_t blocksize = len / scount;					\
+  size_t blocks = blocksize * scount;					\
+  size_t extra = len - blocks;					\
   memset(s_data, 0, sizeof(T) * len * scount);				\
   for (c = 0; c < scount; c++)						\
     {									\
@@ -693,9 +702,10 @@ fill_black_##bits(unsigned char *data, size_t len, size_t scount)	\
   size_t i;								\
   (void)scount;                                                         \
   T *s_data = (T *) data;						\
-  unsigned black_val = global_ink_limit * ((1 << bits) - 1);		\
-  unsigned blocks = (len / scount) * scount;				\
-  unsigned extra = len - blocks;					\
+  const unsigned max_sample = (1u << bits) - 1;                         \
+  T black_val = (T) quantize_pattern_sample(global_ink_limit * max_sample, max_sample);		\
+  size_t blocks = (len / scount) * scount;				\
+  size_t extra = len - blocks;					\
   if (strcmp(global_image_type, "Raw") == 0)				\
     {									\
       for (i = 0; i < (len / scount) * scount; i++)			\
@@ -891,17 +901,16 @@ static void								\
 fill_grid_##bits(unsigned char *data, size_t len, size_t scount,	\
 		 testpattern_t *p)					\
 {									\
-  int i;								\
-  int xlen = (len / scount) * scount;					\
-  int errdiv = (p->d.grid.ticks) / (xlen - 1);				\
-  int errmod = (p->d.grid.ticks) % (xlen - 1);				\
-  int errval  = 0;							\
-  int errlast = -1;							\
-  int errline  = 0;							\
+  size_t xlen = (len / scount) * scount;					\
+  ptrdiff_t errdiv = xlen > 1 ? p->d.grid.ticks / (ptrdiff_t) (xlen - 1) : 0;				\
+  ptrdiff_t errmod = xlen > 1 ? p->d.grid.ticks % (ptrdiff_t) (xlen - 1) : 0;				\
+  ptrdiff_t errval = 0;							\
+  ptrdiff_t errlast = -1;							\
+  ptrdiff_t errline = 0;							\
   T *s_data = (T *) data;						\
   unsigned multiplier = (1 << bits) - 1;				\
 									\
-  for (i = 0; i < xlen; i++)						\
+  for (size_t x = 0; x < xlen; x++)						\
     {									\
       if (errline != errlast)						\
 	{								\
@@ -912,9 +921,9 @@ fill_grid_##bits(unsigned char *data, size_t len, size_t scount,	\
 	s_data[0] = 0;							\
       errval += errmod;							\
       errline += errdiv;						\
-      if (errval >= xlen - 1)						\
+      if (xlen > 1 && errval >= (ptrdiff_t) (xlen - 1))						\
 	{								\
-	  errval -= xlen - 1;						\
+	  errval -= (ptrdiff_t) (xlen - 1);						\
 	  errline++;							\
 	}								\
       s_data += global_channel_depth;					\
@@ -949,8 +958,8 @@ fill_colors_extended_##bits(unsigned char *data, size_t len,		\
   double gammas[STP_CHANNEL_LIMIT];					\
   size_t i;								\
   int j;								\
-  int k;								\
-  int pixels;								\
+  size_t k;								\
+  size_t pixels;								\
   int channel_limit =							\
     global_channel_depth <= 7 ? 7 : global_channel_depth;		\
   T *s_data = (T *) data;						\
@@ -971,66 +980,67 @@ fill_colors_extended_##bits(unsigned char *data, size_t len,		\
   pixels = len / scount;						\
   for (i = 0; i < scount; i++)						\
     {									\
-      double where = (double) i / ((double) scount - 1);		\
+      double where = scount > 1 ? (double) i / (scount - 1) : 0.0;		\
       double val = where;						\
       double xvals[STP_CHANNEL_LIMIT];					\
+      unsigned samples[STP_CHANNEL_LIMIT];						\
 									\
       for (j = 0; j < channel_limit; j++)				\
 	{								\
 	  xvals[j] = mins[j] + val * vals[j];				\
 	  xvals[j] = pow(xvals[j], gammas[j]);				\
 	  xvals[j] *= global_ink_limit * multiplier;			\
-	  xvals[j] += 0.9;						\
+	  samples[j] = quantize_pattern_sample(xvals[j] + 0.9, (1u << bits) - 1);	\
 	}								\
       for (k = 0; k < pixels; k++)					\
 	{								\
 	  switch (global_channel_depth)					\
 	    {								\
 	    case 1:							\
-	      s_data[0] = xvals[0];					\
+	      s_data[0] = (T) samples[0];					\
 	      break;							\
 	    case 2:							\
-	      s_data[0] = xvals[0];					\
-	      s_data[1] = xvals[4];					\
+	      s_data[0] = (T) samples[0];					\
+	      s_data[1] = (T) samples[4];					\
 	      break;							\
 	    case 3:							\
-	      s_data[0] = xvals[1];					\
-	      s_data[1] = xvals[2];					\
-	      s_data[2] = xvals[3];					\
+	      s_data[0] = (T) samples[1];					\
+	      s_data[1] = (T) samples[2];					\
+	      s_data[2] = (T) samples[3];					\
 	      break;							\
 	    case 4:							\
-	      s_data[0] = xvals[0];					\
-	      s_data[1] = xvals[1];					\
-	      s_data[2] = xvals[2];					\
-	      s_data[3] = xvals[3];					\
+	      s_data[0] = (T) samples[0];					\
+	      s_data[1] = (T) samples[1];					\
+	      s_data[2] = (T) samples[2];					\
+	      s_data[3] = (T) samples[3];					\
 	      break;							\
 	    case 5:							\
-	      s_data[0] = xvals[1];					\
-	      s_data[1] = xvals[5];					\
-	      s_data[2] = xvals[2];					\
-	      s_data[3] = xvals[6];					\
-	      s_data[4] = xvals[3];					\
+	      s_data[0] = (T) samples[1];					\
+	      s_data[1] = (T) samples[5];					\
+	      s_data[2] = (T) samples[2];					\
+	      s_data[3] = (T) samples[6];					\
+	      s_data[4] = (T) samples[3];					\
 	      break;							\
 	    case 6:							\
-	      s_data[0] = xvals[0];					\
-	      s_data[1] = xvals[1];					\
-	      s_data[2] = xvals[5];					\
-	      s_data[3] = xvals[2];					\
-	      s_data[4] = xvals[6];					\
-	      s_data[5] = xvals[3];					\
+	      s_data[0] = (T) samples[0];					\
+	      s_data[1] = (T) samples[1];					\
+	      s_data[2] = (T) samples[5];					\
+	      s_data[3] = (T) samples[2];					\
+	      s_data[4] = (T) samples[6];					\
+	      s_data[5] = (T) samples[3];					\
 	      break;							\
 	    case 7:							\
-	      s_data[0] = xvals[0];					\
-	      s_data[1] = xvals[4];					\
-	      s_data[2] = xvals[1];					\
-	      s_data[3] = xvals[5];					\
-	      s_data[4] = xvals[2];					\
-	      s_data[5] = xvals[6];					\
-	      s_data[6] = xvals[3];					\
+	      s_data[0] = (T) samples[0];					\
+	      s_data[1] = (T) samples[4];					\
+	      s_data[2] = (T) samples[1];					\
+	      s_data[3] = (T) samples[5];					\
+	      s_data[4] = (T) samples[2];					\
+	      s_data[5] = (T) samples[6];					\
+	      s_data[6] = (T) samples[3];					\
 	      break;							\
 	    default:							\
 	      for (j = 0; j < global_channel_depth; j++)		\
-		s_data[j] = xvals[j];					\
+		s_data[j] = (T) samples[j];					\
 	    }								\
 	  s_data += global_channel_depth;				\
 	}								\
@@ -1068,7 +1078,7 @@ fill_colors_##bits(unsigned char *data, size_t len, size_t scount,	\
   double upper = p->d.pattern.upper;					\
   size_t i;								\
   size_t j;								\
-  int pixels;								\
+  size_t pixels;								\
   T *s_data = (T *) data;						\
   unsigned multiplier = global_noscale ? 1 : (1 << bits) - 1;		\
 									\
@@ -1096,12 +1106,13 @@ fill_colors_##bits(unsigned char *data, size_t len, size_t scount,	\
   pixels = len / scount;						\
   for (i = 0; i < scount; i++)						\
     {									\
-      int k;								\
-      double where = (double) i / ((double) scount - 1);		\
+      size_t k;								\
+      double where = scount > 1 ? (double) i / (scount - 1) : 0.0;		\
       double cmyv;							\
       double kv;							\
       double val = where;						\
       double xvals[4];							\
+      unsigned samples[4];						\
       for (j = 0; j < 4; j++)						\
 	{								\
 	  if (j > 0)							\
@@ -1126,7 +1137,7 @@ fill_colors_##bits(unsigned char *data, size_t len, size_t scount,	\
 	  if (xvals[j] > 1)						\
 	    xvals[j] = 1;						\
 	  xvals[j] *= global_ink_limit * multiplier;			\
-	  xvals[j] += 0.9;						\
+	  samples[j] = quantize_pattern_sample(xvals[j] + 0.9, (1u << bits) - 1);	\
 	}								\
       for (k = 0; k < pixels; k++)					\
 	{								\
@@ -1134,35 +1145,35 @@ fill_colors_##bits(unsigned char *data, size_t len, size_t scount,	\
 	    {								\
 	    case 0:							\
 	      for (j = 0; j < 4; j++)					\
-		s_data[j] = xvals[(j + 1) % 4];				\
+		s_data[j] = (T) samples[(j + 1) % 4];				\
 	      s_data += 4;						\
 	      break;							\
 	    case 1:							\
-	      s_data[0] = xvals[0];					\
+	      s_data[0] = (T) samples[0];					\
 	      break;							\
 	    case 2:							\
-	      s_data[0] = xvals[0];					\
+	      s_data[0] = (T) samples[0];					\
 	      s_data[1] = 0;						\
 	      break;							\
 	    case 3:							\
 	      for (j = 1; j < 4; j++)					\
-		s_data[j - 1] = xvals[j];				\
+		s_data[j - 1] = (T) samples[j];				\
 	      break;							\
 	    case 4:							\
 	      for (j = 0; j < 4; j++)					\
-		s_data[j] = xvals[j];					\
+		s_data[j] = (T) samples[j];					\
 	      break;							\
 	    case 6:							\
-	      s_data[0] = xvals[0];					\
-	      s_data[1] = xvals[1];					\
+	      s_data[0] = (T) samples[0];					\
+	      s_data[1] = (T) samples[1];					\
 	      s_data[2] = 0;						\
-	      s_data[3] = xvals[2];					\
+	      s_data[3] = (T) samples[2];					\
 	      s_data[4] = 0;						\
-	      s_data[5] = xvals[3];					\
+	      s_data[5] = (T) samples[3];					\
 	      break;							\
 	    case 7:							\
 	      for (j = 0; j < 4; j++)					\
-		s_data[j * 2] = xvals[j];				\
+		s_data[j * 2] = (T) samples[j];				\
 	      for (j = 1; j < 6; j += 2)				\
 		s_data[j] = 0;						\
 	      break;							\
@@ -1235,9 +1246,11 @@ Image_get_row(stp_image_t *image, unsigned char *data,
   if (static_testpatterns[0].type == E_IMAGE)
     {
       testpattern_t *t = &(static_testpatterns[0]);
-      int total_read = fread(data, 1, t->d.image.x * depth * global_bit_depth / 8,
-			     yyin);
-      if (total_read != t->d.image.x * depth * global_bit_depth / 8)
+      size_t samples = (size_t) depth * (global_bit_depth / 8);
+      if (t->d.image.x <= 0 || samples == 0 || (size_t) t->d.image.x > byte_limit / samples)
+        return STP_IMAGE_STATUS_ABORT;
+      size_t row_bytes = (size_t) t->d.image.x * samples;
+      if (fread(data, 1, row_bytes, yyin) != row_bytes)
 	{
 	  fputs("Read failed!\n", stderr);
 	  return STP_IMAGE_STATUS_ABORT;

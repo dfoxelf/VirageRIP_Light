@@ -76,13 +76,13 @@ main(int argc, char **argv)
   for (i = 0; i < stp_printer_model_count(); i++)
     {
       stp_parameter_list_t params;
-      unsigned int nparams;
+      size_t nparams;
       stp_parameter_t desc;
       const stp_printer_t *printer = stp_get_printer_by_index(i);
       const char *driver = stp_printer_get_driver(printer);
       const char *family = stp_printer_get_family(printer);
       stp_vars_t *pv;
-      int tcount = 0;
+      int has_choices = 0;
       size_t count;
       int printer_is_color = 0;
       if (strcmp(family, "ps") == 0 || strcmp(family, "raw") == 0)
@@ -235,12 +235,12 @@ main(int argc, char **argv)
 			   desc.deflt.dimension, desc.bounds.dimension.lower,
 			   desc.bounds.dimension.upper);
 		}
-	      tcount += count;
+	      has_choices |= count != 0;
 	    }
 	  stp_parameter_description_destroy(&desc);
 	}
       stp_parameter_list_destroy(params);
-      if (tcount > 0)
+      if (has_choices)
 	{
 	  printf("$stpdata{'%s'}{'Color'} = [qw(", driver);
 	  if (printer_is_color)

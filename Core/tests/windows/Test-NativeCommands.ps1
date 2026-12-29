@@ -7,7 +7,7 @@ param(
     [Parameter(Mandatory=$true)][string]$WorkDirectory
 )
 $ErrorActionPreference='Stop'
-. "$PSScriptRoot/../../../Packaging/Version.ps1"
+. "$PSScriptRoot/../../../Version.ps1"
 Import-Module "$PSScriptRoot/../../../Gui/Virage.Gui.Core.psm1" -Force
 $env:STP_DATA_PATH=$Data
 $utf8=[Text.UTF8Encoding]::new($false)
@@ -44,18 +44,24 @@ foreach($invalid in '1.2','01.2.3','1.2.3-01','1.2.3-dev65536'){
     try { [void](Get-VirageNumericVersion $invalid) } catch { $rejected=$true }
     Assert $rejected "Accepted invalid version $invalid"
 }
+# Exercise XML loading through the executable used for printing.
 $catalog=[xml](Get-Content -LiteralPath (Join-Path $Data 'printers/escp2.xml') -Raw -Encoding UTF8)
 foreach($driver in 'escp2-p900','escp2-r2880','escp2-xp760'){
     Assert ($null -ne $catalog.SelectSingleNode("//*[local-name()='printer' and @driver='$driver']")) "Missing XML printer $driver"
     $options=(Run-Tool 'virage-print.exe' @('--driver',$driver,'--list-options')).Output
     foreach($name in 'Resolution','MediaType','InputSlot'){
-        Assert ($options -match "(?m)^${name}:\s+\S") "Missing $name for $driver"
+        Assert ($options -match "(?m)^${name}:[ \t]+\S") "Missing $name for $driver"
     }
+    Assert ($options -notmatch '(?m)^MediaType:.*\b(?:Tirage|CD)\b') "Unexpected special media for $driver"
+    Assert ($options -notmatch '(?m)^InputSlot:.*\bCD\b') "Unexpected CD tray for $driver"
+    $sizes=(Run-Tool 'virage-options.exe' @($driver)).Output -split '\r?\n' |
+        Where-Object {$_.Contains("{'PageSize'}")}
+    Assert ($sizes -and $sizes -notmatch '\b(?:CD3Inch|CD5Inch|CDCustom)\b') "Unexpected CD paper size for $driver"
 }
 & "$PSScriptRoot/../../../Gui/Tests/Test-DeviceStatus.ps1" -RuntimeDirectory $Runtime | Out-Host
-$help=(Run-Tool 'escputil.exe' @('--help')).Output
+$maintenanceHelp=(Run-Tool 'escputil.exe' @('--help')).Output
 foreach($option in '--clean-head','--nozzle-check','--align-head','--json','--status-queue'){
-    Assert ($help.Contains($option)) "Missing maintenance option $option"
+    Assert ($maintenanceHelp.Contains($option)) "Missing maintenance option $option"
 }
 $nozzle=(Run-Tool 'escputil.exe' @('--emit-maintenance','nozzle','--model','escp2-p600')).Output.Trim()
 foreach($alias in 'p600','SC-P600 Series'){
@@ -89,6 +95,26 @@ $validBackground=([BitConverter]::ToUInt16($bytes,$line+1) -eq 32639 -and
     [BitConverter]::ToUInt16($bytes,$line+3) -eq 65535 -and [BitConverter]::ToUInt16($bytes,$line+5) -eq 65535)
 Assert $validBackground 'Calibration TIFF background changed'
 
+# The XP-750 addresses X at 2880 DPI in this 1440 DPI job. A solid
+# raster must stay solid when the inactive address columns are removed.
+$dotSource=Join-Path $work 'dot-grid.pgm'
+$dotPrn=Join-Path $work 'dot-grid.prn'
+$dotGrid=Join-Path $work 'dot-grid.ppm'
+$dotHeader=[Text.Encoding]::ASCII.GetBytes("P5`n112 192`n255`n")
+[IO.File]::WriteAllBytes($dotSource,($dotHeader+[byte[]]::new(112*192)))
+[void](Run-Tool 'virage-print.exe' @('--driver','escp2-xp750','--resolution','1440x1440ov',
+    '--media','GlossyPhoto','--slot','LowerFront','--page','A6','--dpi','1440',
+    '--dither','EvenTone','--cal-slot','K','--input',$dotSource,'--output',$dotPrn))
+[void](Run-Tool 'virage-unprint.exe' @($dotPrn,$dotGrid))
+$gridBytes=[IO.File]::ReadAllBytes($dotGrid)
+$gridHeader=[Text.Encoding]::ASCII.GetString($gridBytes,0,40) -split "`n"
+$gridWidth,$gridHeight=$gridHeader[1].Split(' ')
+Assert ($gridHeader[0] -eq 'P6' -and [int]$gridWidth -eq 111 -and
+    [int]$gridHeight -eq 192) 'PPM has address-grid padding or duplicated rows'
+$pixelStart=$gridHeader[0].Length+$gridHeader[1].Length+$gridHeader[2].Length+3
+Assert ($gridBytes.Length-$pixelStart -eq 3*[int]$gridWidth*[int]$gridHeight) 'Invalid dot-grid PPM length'
+Assert ([Array]::IndexOf($gridBytes,[byte]255,$pixelStart) -eq -1) 'Solid dot grid has white gaps'
+
 $landscape=Join-Path $work 'landscape.pgm'
 $turned=Join-Path $work 'landscape-turned.pgm'
 $width=96
@@ -114,6 +140,51 @@ foreach($rotation in '90','auto'){
     Assert ((Get-FileHash -LiteralPath $job).Hash -eq $referenceHash) "Landscape rotation $rotation feeds the wrong source edge"
 }
 
+foreach($rotation in '180','270'){
+    if($rotation -eq '180'){
+        $referencePixels=$pixels.Clone()
+        $referenceWidth=$width;$referenceHeight=$height
+    }else{
+        $referencePixels=$rotated.Clone()
+        $referenceWidth=$height;$referenceHeight=$width
+    }
+    [Array]::Reverse($referencePixels)
+    $referenceImage=Join-Path $work "rotation-$rotation-reference.pgm"
+    $header=[Text.Encoding]::ASCII.GetBytes("P5"+[char]10+"$referenceWidth $referenceHeight"+[char]10+"255"+[char]10)
+    [IO.File]::WriteAllBytes($referenceImage,($header+$referencePixels))
+    $referenceJob=Join-Path $work "rotation-$rotation-reference.prn"
+    $actualJob=Join-Path $work "rotation-$rotation.prn"
+    [void](Run-Tool 'virage-print.exe' ($printArgs+@('--rotate','0','--input',$referenceImage,'--output',$referenceJob)))
+    [void](Run-Tool 'virage-print.exe' ($printArgs+@('--rotate',$rotation,'--input',$landscape,'--output',$actualJob)))
+    Assert ((Get-FileHash -LiteralPath $actualJob).Hash -eq (Get-FileHash -LiteralPath $referenceJob).Hash) "Rotation $rotation feeds the wrong source edge"
+}
+
+foreach($bits in 8,16){
+    $limit=if($bits -eq 16){65535}else{255}
+    $original=[byte[]]::new($pixels.Length*($bits/8))
+    $inverted=[byte[]]::new($original.Length)
+    for($i=0;$i -lt $pixels.Length;$i++){
+        if($bits -eq 16){
+            $sample=$pixels[$i]*256+(($i*13)%256)
+            $original[2*$i]=[byte]($sample -shr 8);$original[2*$i+1]=[byte]($sample -band 255)
+            $inverted[2*$i]=[byte](255-$original[2*$i]);$inverted[2*$i+1]=[byte](255-$original[2*$i+1])
+        }else{
+            $original[$i]=$pixels[$i];$inverted[$i]=[byte](255-$original[$i])
+        }
+    }
+    $header=[Text.Encoding]::ASCII.GetBytes("P5"+[char]10+"$width $height"+[char]10+$limit+[char]10)
+    $inputPath=Join-Path $work "negative-$bits-input.pgm"
+    $inversePath=Join-Path $work "negative-$bits-reference.pgm"
+    [IO.File]::WriteAllBytes($inputPath,($header+$original))
+    [IO.File]::WriteAllBytes($inversePath,($header+$inverted))
+    $negativePrn=Join-Path $work "negative-$bits.prn"
+    $inversePrn=Join-Path $work "negative-$bits-reference.prn"
+    $negativeArgs=$printArgs+@('--rotate','90','--crop-pixels','1,2,94,32','--raster-depth','8')
+    [void](Run-Tool 'virage-print.exe' ($negativeArgs+@('--negative','--input',$inputPath,'--output',$negativePrn)))
+    [void](Run-Tool 'virage-print.exe' ($negativeArgs+@('--input',$inversePath,'--output',$inversePrn)))
+    Assert ((Get-FileHash -LiteralPath $negativePrn).Hash -eq (Get-FileHash -LiteralPath $inversePrn).Hash) "Negative differs from explicitly inverted $bits-bit input"
+}
+
 # Fixed-drop Ordered New must emit the same one-level raster as Ordered.
 $fixedDropArgs=@('--driver','escp2-p600','--resolution','1440x720sw','--media','Plain','--slot','Standard',
     '--page','A6','--cal-slot','K','--input',$landscape)
@@ -128,6 +199,30 @@ foreach($code in '1','2','3'){
     $fixedDropHashes+=$hash
 }
 Assert (@($fixedDropHashes | Sort-Object -Unique).Count -eq 3) 'Ordered New produced identical output for different fixed drop codes'
+
+# Every nonempty dot emitted by Adaptive must retain the selected native code.
+foreach($code in 1,2,3){
+    $prn=Join-Path $work "adaptive-fixed-$code.prn"
+    $ppm=Join-Path $work "adaptive-fixed-$code.ppm"
+    $map=Join-Path $work "adaptive-fixed-$code.vrd"
+    [void](Run-Tool 'virage-print.exe' ($fixedDropArgs+@('--dither','Adaptive','--fixed-drop',[string]$code,'--output',$prn)))
+    [void](Run-Tool 'virage-unprint.exe' @('--drop-map',$map,$prn,$ppm))
+    $bytes=[IO.File]::ReadAllBytes($map)
+    $headerEnd=[Array]::IndexOf($bytes,[byte]10,5)
+    Assert ($headerEnd -gt 5 -and [Text.Encoding]::ASCII.GetString($bytes,0,4) -ceq 'VRD1') 'Invalid Adaptive drop map'
+    $header=[Text.Encoding]::ASCII.GetString($bytes,5,$headerEnd-5).Split(' ')
+    Assert ($header[2] -eq '2') 'Expected a two-bit drop map'
+    $present=$false
+    for($offset=$headerEnd+1;$offset -lt $bytes.Length;$offset++){
+        for($shift=0;$shift -lt 8;$shift+=2){
+            $dot=($bytes[$offset] -shr $shift) -band 3
+            if($dot -eq 0){continue}
+            Assert ($dot -eq $code) "Adaptive emitted drop $dot instead of $code"
+            $present=$true
+        }
+    }
+    Assert $present "Adaptive produced no drops for code $code"
+}
 
 # Fill Page must use all four printable margins and retain every source pixel.
 foreach($rotation in '0','90'){

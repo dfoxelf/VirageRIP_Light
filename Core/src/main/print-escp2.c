@@ -505,7 +505,7 @@ static const stp_parameter_t the_parameters[] =
   PARAMETER_RAW(vertical_borderless_sequence)
 };
 
-static const int the_parameter_count =
+static const size_t the_parameter_count =
 sizeof(the_parameters) / sizeof(const stp_parameter_t);
 
 static const float_param_t float_parameters[] =
@@ -1156,7 +1156,7 @@ DEF_SIMPLE_ACCESSOR(nozzle_separation, unsigned)
 DEF_SIMPLE_ACCESSOR(black_nozzle_separation, unsigned)
 DEF_SIMPLE_ACCESSOR(fast_nozzle_separation, unsigned)
 DEF_SIMPLE_ACCESSOR(separation_rows, unsigned)
-DEF_SIMPLE_ACCESSOR(paper_extra_bottom, int)
+DEF_SIMPLE_ACCESSOR(paper_extra_bottom, stp_dimension_t)
 DEF_SIMPLE_ACCESSOR(extra_feed, unsigned)
 DEF_SIMPLE_ACCESSOR(pseudo_separation_rows, int)
 DEF_SIMPLE_ACCESSOR(base_separation, int)
@@ -1243,28 +1243,28 @@ escp2_quality_list(const stp_vars_t *v)
   return printdef->quality_list;
 }
 
-static short
+static stp_dimension_t
 escp2_duplex_left_margin(const stp_vars_t *v)
 {
   stpi_escp2_printer_t *printdef = stpi_escp2_get_printer(v);
   return printdef->duplex_left_margin;
 }
 
-static short
+static stp_dimension_t
 escp2_duplex_right_margin(const stp_vars_t *v)
 {
   stpi_escp2_printer_t *printdef = stpi_escp2_get_printer(v);
   return printdef->duplex_right_margin;
 }
 
-static short
+static stp_dimension_t
 escp2_duplex_top_margin(const stp_vars_t *v)
 {
   stpi_escp2_printer_t *printdef = stpi_escp2_get_printer(v);
   return printdef->duplex_top_margin;
 }
 
-static short
+static stp_dimension_t
 escp2_duplex_bottom_margin(const stp_vars_t *v)
 {
   stpi_escp2_printer_t *printdef = stpi_escp2_get_printer(v);
@@ -1552,7 +1552,7 @@ get_printer_weave(const stp_vars_t *v)
   if (p)
     {
       const char *name = stp_get_string_parameter(v, "Weave");
-      int printer_weave_count = p->n_printer_weaves;
+      size_t printer_weave_count = p->n_printer_weaves;
       if (name)
 	{
 	  for (i = 0; i < printer_weave_count; i++)
@@ -1707,13 +1707,14 @@ get_printer_resolution_bounds(const stp_vars_t *v,
       res_t *res = &(resolutions->resolutions[i]);
       if (verify_resolution(v, res))
 	{
-	  if (res->printed_hres * res->vertical_passes > *max_x)
-	    *max_x = res->printed_hres * res->vertical_passes;
+	  const unsigned horizontal = (unsigned) res->printed_hres * res->vertical_passes;
+	  if (horizontal > *max_x)
+	    *max_x = horizontal;
 	  if (res->printed_vres > *max_y)
 	    *max_y = res->printed_vres;
 	  if (*min_x == 0 ||
-	      res->printed_hres * res->vertical_passes < *min_x)
-	    *min_x = res->printed_hres * res->vertical_passes;
+	      horizontal < *min_x)
+	    *min_x = horizontal;
 	  if (*min_y == 0 || res->printed_vres < *min_y)
 	    *min_y = res->printed_vres;
 	}
@@ -1892,8 +1893,8 @@ escp2_list_parameters(const stp_vars_t *v)
   stp_parameter_list_append(ret, tmp_list);
   stp_parameter_list_destroy(tmp_list);
 
-  for (i = 0; i < the_parameter_count; i++)
-    stp_parameter_list_add_param(ret, &(the_parameters[i]));
+  for (size_t param = 0; param < the_parameter_count; param++)
+    stp_parameter_list_add_param(ret, &(the_parameters[param]));
   for (i = 0; i < float_parameter_count; i++)
     stp_parameter_list_add_param(ret, &(float_parameters[i].param));
   for (i = 0; i < int_parameter_count; i++)
@@ -2132,9 +2133,9 @@ find_default_resolution(const stp_vars_t *v, const quality_t *q, int strict)
 	      q->desired_hres, q->desired_vres);
   if (q->desired_hres < 0 || q->desired_vres < 0)
     {
-      for (i = resolutions->n_resolutions; i > 0; i--)
+      for (size_t remaining = resolutions->n_resolutions; remaining > 0; remaining--)
 	{
-	  const res_t *res = &(resolutions->resolutions[i-1]);
+	  const res_t *res = &(resolutions->resolutions[remaining - 1]);
 	  stp_dprintf(STP_DBG_ESCP2, v, "  Checking resolution %s %d...\n",
 		      res->name, i);
 	  if ((q->max_hres <= 0 || res->printed_hres <= q->max_hres) &&
@@ -2349,10 +2350,10 @@ escp2_parameters(const stp_vars_t *v, const char *name,
 
   if (!found)
     {
-      for (i = 0; i < the_parameter_count; i++)
-	if (strcmp(name, the_parameters[i].name) == 0)
+      for (size_t param = 0; param < the_parameter_count; param++)
+	if (strcmp(name, the_parameters[param].name) == 0)
 	  {
-	    stp_fill_parameter_settings(description, &(the_parameters[i]));
+	    stp_fill_parameter_settings(description, &(the_parameters[param]));
 	    if (description->p_type == STP_PARAMETER_TYPE_INT)
 	      {
 		description->deflt.integer = 0;
@@ -2556,7 +2557,7 @@ escp2_parameters(const stp_vars_t *v, const char *name,
       description->is_active = 0;
       if (p)
 	{
-	  unsigned int nmediatypes = stp_string_list_count(p);
+	  size_t nmediatypes = stp_string_list_count(p);
 	  description->bounds.str = stp_string_list_create();
 	  if (nmediatypes)
 	    {
@@ -2576,7 +2577,7 @@ escp2_parameters(const stp_vars_t *v, const char *name,
       description->is_active = 0;
       if (p)
 	{
-	  unsigned int nslots = stp_string_list_count(p);
+	  size_t nslots = stp_string_list_count(p);
 	  description->bounds.str = stp_string_list_create();
 	  if (nslots)
 	    {
@@ -2609,7 +2610,7 @@ escp2_parameters(const stp_vars_t *v, const char *name,
 	{
 	  const res_t *res = stpi_escp2_find_resolution(v);
 	  const printer_weave_list_t *printer_weaves = escp2_printer_weaves(v);
-	  unsigned int nprinter_weaves = 0;
+	  size_t nprinter_weaves = 0;
 	  if (printer_weaves && use_printer_weave(v) && (!res || res->command))
 	    nprinter_weaves = printer_weaves->n_printer_weaves;
 	  if (nprinter_weaves)
@@ -2987,7 +2988,7 @@ stpi_escp2_find_resolution(const stp_vars_t *v)
   return NULL;
 }
 
-static inline int
+static inline stp_dimension_t
 smax(stp_dimension_t a, stp_dimension_t b)
 {
   if (a > b)
@@ -3368,7 +3369,7 @@ adjust_print_quality(stp_vars_t *v)
       slist = stp_list_parameters(pv, STP_PARAMETER_TYPE_STRING_LIST);
       if (slist)
 	{
-	  int len = stp_string_list_count(slist);
+	  size_t len = stp_string_list_count(slist);
 	  for (i = 0; i < len; i++)
 	    {
 	      const char *name = stp_string_list_param(slist, i)->name;
@@ -3381,7 +3382,7 @@ adjust_print_quality(stp_vars_t *v)
       slist = stp_list_parameters(pv, STP_PARAMETER_TYPE_FILE);
       if (slist)
 	{
-	  int len = stp_string_list_count(slist);
+	  size_t len = stp_string_list_count(slist);
 	  for (i = 0; i < len; i++)
 	    {
 	      const char *name = stp_string_list_param(slist, i)->name;
@@ -3394,7 +3395,7 @@ adjust_print_quality(stp_vars_t *v)
       slist = stp_list_parameters(pv, STP_PARAMETER_TYPE_INT);
       if (slist)
 	{
-	  int len = stp_string_list_count(slist);
+	  size_t len = stp_string_list_count(slist);
 	  for (i = 0; i < len; i++)
 	    {
 	      const char *name = stp_string_list_param(slist, i)->name;
@@ -3407,7 +3408,7 @@ adjust_print_quality(stp_vars_t *v)
       slist = stp_list_parameters(pv, STP_PARAMETER_TYPE_DIMENSION);
       if (slist)
 	{
-	  int len = stp_string_list_count(slist);
+	  size_t len = stp_string_list_count(slist);
 	  for (i = 0; i < len; i++)
 	    {
 	      const char *name = stp_string_list_param(slist, i)->name;
@@ -3420,7 +3421,7 @@ adjust_print_quality(stp_vars_t *v)
       slist = stp_list_parameters(pv, STP_PARAMETER_TYPE_BOOLEAN);
       if (slist)
 	{
-	  int len = stp_string_list_count(slist);
+	  size_t len = stp_string_list_count(slist);
 	  for (i = 0; i < len; i++)
 	    {
 	      const char *name = stp_string_list_param(slist, i)->name;
@@ -3433,7 +3434,7 @@ adjust_print_quality(stp_vars_t *v)
       slist = stp_list_parameters(pv, STP_PARAMETER_TYPE_CURVE);
       if (slist)
 	{
-	  int len = stp_string_list_count(slist);
+	  size_t len = stp_string_list_count(slist);
 	  for (i = 0; i < len; i++)
 	    {
 	      const char *name = stp_string_list_param(slist, i)->name;
@@ -3446,7 +3447,7 @@ adjust_print_quality(stp_vars_t *v)
       slist = stp_list_parameters(pv, STP_PARAMETER_TYPE_ARRAY);
       if (slist)
 	{
-	  int len = stp_string_list_count(slist);
+	  size_t len = stp_string_list_count(slist);
 	  for (i = 0; i < len; i++)
 	    {
 	      const char *name = stp_string_list_param(slist, i)->name;
@@ -3459,7 +3460,7 @@ adjust_print_quality(stp_vars_t *v)
       slist = stp_list_parameters(pv, STP_PARAMETER_TYPE_RAW);
       if (slist)
 	{
-	  int len = stp_string_list_count(slist);
+	  size_t len = stp_string_list_count(slist);
 	  for (i = 0; i < len; i++)
 	    {
 	      const char *name = stp_string_list_param(slist, i)->name;
@@ -3474,7 +3475,7 @@ adjust_print_quality(stp_vars_t *v)
       slist = stp_list_parameters(pv, STP_PARAMETER_TYPE_DOUBLE);
       if (slist)
 	{
-	  int len = stp_string_list_count(slist);
+	  size_t len = stp_string_list_count(slist);
 	  for (i = 0; i < len; i++)
 	    {
 	      const char *name = stp_string_list_param(slist, i)->name;
@@ -4335,8 +4336,8 @@ setup_page(stp_vars_t *v)
   pd->page_width = pd->page_right - pd->page_left;
   pd->image_left = stp_get_left(v) - pd->page_left + extra_left;
   pd->image_width = stp_get_width(v);
-  pd->image_scaled_width = pd->image_width * pd->res->hres / 72;
-  pd->image_printed_width = pd->image_width * pd->res->printed_hres / 72;
+  pd->image_scaled_width = stpi_units_to_int(pd->image_width * pd->res->hres / 72, v);
+  pd->image_printed_width = stpi_units_to_int(pd->image_width * pd->res->printed_hres / 72, v);
   if (pd->split_channel_count >= 1)
     {
       pd->split_channel_width =
@@ -4350,7 +4351,7 @@ setup_page(stp_vars_t *v)
 	    stp_malloc(stp_compute_tiff_linewidth(v, pd->split_channel_width));
 	}
     }
-  pd->image_left_position = pd->image_left * pd->micro_units / 72;
+  pd->image_left_position = stpi_units_to_int(pd->image_left * pd->micro_units / 72, v);
   pd->zero_margin_offset = escp2_zero_margin_offset(v);
   if (supports_borderless(v) &&
       pd->advanced_command_set &&
@@ -4376,8 +4377,8 @@ setup_page(stp_vars_t *v)
   pd->page_height = pd->page_bottom - pd->page_top;
   pd->image_top = stp_get_top(v) - pd->page_top + extra_top;
   pd->image_height = stp_get_height(v);
-  pd->image_scaled_height = pd->image_height * pd->res->vres / 72;
-  pd->image_printed_height = pd->image_height * pd->res->printed_vres / 72;
+  pd->image_scaled_height = stpi_units_to_int(pd->image_height * pd->res->vres / 72, v);
+  pd->image_printed_height = stpi_units_to_int(pd->image_height * pd->res->printed_vres / 72, v);
 
   if (input_slot && input_slot->roll_feed_cut_flags)
     {
@@ -4446,7 +4447,7 @@ escp2_print_data(stp_vars_t *v, stp_image_t *image)
   int y;
   stp_dimension_t outer_r_sq = 0;
   stp_dimension_t inner_r_sq = 0;
-  int x_center = pd->cd_x_offset * pd->res->printed_hres / pd->micro_units;
+  int x_center = stpi_units_to_int(pd->cd_x_offset * pd->res->printed_hres / pd->micro_units, v);
   unsigned char *cd_mask = NULL;
   if (pd->cd_outer_radius > 0)
     {
@@ -4480,13 +4481,13 @@ escp2_print_data(stp_vars_t *v, stp_image_t *image)
 	    {
 	      stp_dimension_t y_sq = y_distance_from_center * y_distance_from_center;
 	      stp_dimension_t x_where = sqrt(outer_r_sq - y_sq);
-	      int scaled_x_where = x_where * pd->res->printed_hres / pd->micro_units;
+	      int scaled_x_where = stpi_units_to_int(x_where * pd->res->printed_hres / pd->micro_units, v);
 	      set_mask(cd_mask, x_center, scaled_x_where,
 		       pd->image_printed_width, 1, 0);
 	      if (y_distance_from_center < pd->cd_inner_radius)
 		{
 		  x_where = sqrt(inner_r_sq - y_sq);
-		  scaled_x_where = x_where * pd->res->printed_hres / pd->micro_units;
+		  scaled_x_where = stpi_units_to_int(x_where * pd->res->printed_hres / pd->micro_units, v);
 		  set_mask(cd_mask, x_center, scaled_x_where,
 			   pd->image_printed_width, 1, 1);
 		}
@@ -4542,10 +4543,10 @@ escp2_print_page(stp_vars_t *v, stp_image_t *image)
      pd->bitwidth,
      pd->image_printed_width,
      pd->image_printed_height,
-     ((pd->page_extra_height * pd->res->vres / pd->vertical_units) +
-      (pd->image_top * pd->res->vres / 72)),
-     (pd->page_extra_height +
-      (pd->page_height + pd->extra_vertical_feed) * pd->res->vres / 72),
+     stpi_units_to_int((pd->page_extra_height * pd->res->vres / pd->vertical_units) +
+                       (pd->image_top * pd->res->vres / 72), v),
+     stpi_units_to_int(pd->page_extra_height +
+                       (pd->page_height + pd->extra_vertical_feed) * pd->res->vres / 72, v),
      pd->head_offset,
      weave_pattern,
      stpi_escp2_flush_pass,

@@ -33,6 +33,7 @@
 #include <stdio.h>
 #include "dither-impl.h"
 #include <sys/param.h>
+#include <stdint.h>
 
 #ifdef __GNUC__
 #define inline __inline__
@@ -90,17 +91,31 @@ is_po2(size_t i)
   return (((i & (i - 1)) == 0) ? 1 : 0);
 }
 
+static unsigned
+scale_matrix_point(unsigned rank, unsigned count)
+{
+  /* Normalized ranks are in [0, 65536]. Use a wide intermediate. */
+  if (rank >= count)
+    return 65536;
+  return (unsigned) ((uint64_t) rank * 65536 / count);
+}
+
 void
 stp_dither_matrix_iterated_init(stp_dither_matrix_impl_t *mat, size_t size,
 				size_t expt, const unsigned *array)
 {
   int i;
   int x, y;
-  mat->base = size;
-  mat->exp = expt;
+  STPI_ASSERT(size > 0 && size <= INT_MAX && expt <= INT_MAX, NULL);
+  mat->base = (int) size;
+  mat->exp = (int) expt;
   mat->x_size = 1;
-  for (i = 0; i < expt; i++)
-    mat->x_size *= mat->base;
+  for (i = 0; i < mat->exp; i++)
+    {
+      STPI_ASSERT(mat->x_size <= INT_MAX / mat->base, NULL);
+      mat->x_size *= mat->base;
+    }
+  STPI_ASSERT(mat->x_size <= INT_MAX / mat->x_size, NULL);
   mat->y_size = mat->x_size;
   mat->total_size = mat->x_size * mat->y_size;
   mat->matrix = stp_malloc(sizeof(unsigned) * mat->x_size * mat->y_size);
@@ -110,8 +125,7 @@ stp_dither_matrix_iterated_init(stp_dither_matrix_impl_t *mat, size_t size,
 	mat->matrix[x + y * mat->x_size] =
 	  calc_ordered_point(x, y, mat->exp, 1, mat->base, array);
 	mat->matrix[x + y * mat->x_size] =
-	  (double) mat->matrix[x + y * mat->x_size] * 65536.0 /
-	  (double) (mat->x_size * mat->y_size);
+	  scale_matrix_point(mat->matrix[x + y * mat->x_size], mat->total_size);
       }
   mat->last_x = mat->last_x_mod = 0;
   mat->last_y = mat->last_y_mod = 0;
@@ -222,8 +236,7 @@ stp_dither_matrix_init(stp_dither_matrix_impl_t *mat, int x_size, int y_size,
 	  mat->matrix[x + y * mat->x_size] = array[x + y * mat->x_size];
 	if (!prescaled)
 	  mat->matrix[x + y * mat->x_size] =
-	    (double) mat->matrix[x + y * mat->x_size] * 65536.0 /
-	    (double) (mat->x_size * mat->y_size);
+	    scale_matrix_point(mat->matrix[x + y * mat->x_size], mat->total_size);
       }
   mat->last_x = mat->last_x_mod = 0;
   mat->last_y = mat->last_y_mod = 0;
@@ -256,8 +269,7 @@ stp_dither_matrix_init_short(stp_dither_matrix_impl_t *mat, int x_size, int y_si
 	  mat->matrix[x + y * mat->x_size] = array[x + y * mat->x_size];
 	if (!prescaled)
 	  mat->matrix[x + y * mat->x_size] =
-	    (double) mat->matrix[x + y * mat->x_size] * 65536.0 /
-	    (double) (mat->x_size * mat->y_size);
+	    scale_matrix_point(mat->matrix[x + y * mat->x_size], mat->total_size);
       }
   mat->last_x = mat->last_x_mod = 0;
   mat->last_y = mat->last_y_mod = 0;
@@ -336,7 +348,7 @@ stp_dither_matrix_scale_exponentially(stp_dither_matrix_impl_t *mat, double expo
     {
       double dd = mat->matrix[i] / 65535.0;
       dd = pow(dd, exponent);
-      mat->matrix[i] = 65535 * dd;
+      mat->matrix[i] = stpi_quantize_16(65535.0 * dd);
     }
 }
 
@@ -352,7 +364,7 @@ static void
 preinit_matrix(stp_vars_t *v)
 {
   stpi_dither_t *d = (stpi_dither_t *) stp_get_component_data(v, "Dither");
-  int i;
+  unsigned i;
   for (i = 0; i < CHANNEL_COUNT(d); i++)
     stp_dither_matrix_destroy(&(CHANNEL(d, i).dithermat));
   stp_dither_matrix_destroy(&(d->dither_matrix));
@@ -363,8 +375,8 @@ postinit_matrix(stp_vars_t *v, int x_shear, int y_shear)
 {
   stpi_dither_t *d = (stpi_dither_t *) stp_get_component_data(v, "Dither");
   unsigned rc = 1 + (unsigned) ceil(sqrt(CHANNEL_COUNT(d)));
-  int i, j;
-  int color = 0;
+  unsigned i, j;
+  unsigned color = 0;
   unsigned x_n = d->dither_matrix.x_size / rc;
   unsigned y_n = d->dither_matrix.y_size / rc;
   if (x_shear || y_shear)
@@ -428,8 +440,8 @@ stp_dither_set_transition(stp_vars_t *v, double exponent)
 {
   stpi_dither_t *d = (stpi_dither_t *) stp_get_component_data(v, "Dither");
   unsigned rc = 1 + (unsigned) ceil(sqrt(CHANNEL_COUNT(d)));
-  int i, j;
-  int color = 0;
+  unsigned i, j;
+  unsigned color = 0;
   unsigned x_n = d->dither_matrix.x_size / rc;
   unsigned y_n = d->dither_matrix.y_size / rc;
   for (i = 0; i < CHANNEL_COUNT(d); i++)

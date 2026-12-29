@@ -36,6 +36,22 @@
 #include "dither-impl.h"
 #include "dither-inlined-functions.h"
 
+#include <stdint.h>
+
+/* Deterministic threshold offset; no shared random state or repeating tile. */
+static inline int
+eventone_threshold_offset(uint32_t column, uint32_t row_key)
+{
+  uint32_t sample = column * UINT32_C(0x9e3779b1) ^ row_key;
+  sample ^= sample >> 16;
+  sample *= UINT32_C(0x7feb352d);
+  sample ^= sample >> 15;
+  sample *= UINT32_C(0x846ca68b);
+  sample ^= sample >> 16;
+  return (int)(sample >> 16) - 32768;
+}
+
+
 typedef struct
 {
   int dx;
@@ -75,7 +91,7 @@ typedef struct shade_segment
 static void
 free_eventone_data(stpi_dither_t *d)
 {
-  int i;
+  unsigned i;
   eventone_t *et = (eventone_t *) (d->aux_data);
   for (i = 0; i < CHANNEL_COUNT(d); i++)
     {
@@ -107,7 +123,7 @@ et_setup(stpi_dither_t *d)
   static const int diff_factors[] = {1, 10, 16, 23, 32};
   eventone_t *et = stp_zalloc(sizeof(eventone_t));
   int xa, ya;
-  int i;
+  unsigned i;
   for (i = 0; i < CHANNEL_COUNT(d); i++)
     {
       CHANNEL(d, i).error_rows = 1;
@@ -141,8 +157,8 @@ et_setup(stpi_dither_t *d)
   et->d_sq.dy = ya * ya;
   et->d2y = 2 * et->d_sq.dy;
 
-  et->aspect = EVEN_C2 / (xa * ya);
-  et->unitone_aspect = UNITONE_C2 / (xa * ya);
+  et->aspect = stpi_units_to_int(EVEN_C2 / ((double) xa * ya), NULL);
+  et->unitone_aspect = stpi_units_to_int(UNITONE_C2 / ((double) xa * ya), NULL);
   et->d_sq.r_sq = 0;
 
   for (i = 0; i < CHANNEL_COUNT(d); i++)
@@ -186,7 +202,7 @@ et_setup(stpi_dither_t *d)
 static int
 et_initializer(stpi_dither_t *d, int duplicate_line, int zero_mask)
 {
-  int i;
+  unsigned i;
   eventone_t *et;
   if (!d->aux_data)
     et_setup(d);
@@ -371,7 +387,7 @@ static inline void
 print_ink(stpi_dither_t *d, unsigned char *tptr, const stpi_ink_defn_t *ink,
 	  unsigned char bit, int length)
 {
-  int j;
+  unsigned j;
 
   if (tptr != 0)
     {
@@ -448,6 +464,10 @@ stpi_dither_et(stp_vars_t *v,
   xstep  = channel_count * (d->src_width / d->dst_width);
   xmod   = d->src_width % d->dst_width;
   xerror = (xmod * x) % d->dst_width;
+  const int decorrelate = d->stpi_dither_type == D_EVENTONE ||
+                          d->stpi_dither_type == D_HYBRID_EVENTONE;
+  const uint32_t row_key = (uint32_t) row * UINT32_C(0x85ebca77);
+
 
   for (; x != terminate; x += direction)
     {
@@ -457,6 +477,16 @@ stpi_dither_et(stp_vars_t *v,
 
       if (d->stpi_dither_type & D_ORDERED_BASE)
 	comparison += (ditherpoint(d, &(d->dither_matrix), x) / 16) - 2048;
+
+      if (decorrelate)
+        {
+          /* Keep both endpoint decisions valid after adding the offset. */
+          comparison += eventone_threshold_offset((uint32_t) x, row_key);
+          if (comparison < 1)
+            comparison = 1;
+          else if (comparison > 65535)
+            comparison = 65535;
+        }
 
       for (i=0; i < channel_count; i++)
 	{

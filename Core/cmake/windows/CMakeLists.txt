@@ -13,7 +13,7 @@ file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated")
 # Default source version; Build-Windows.ps1 always forwards its resolved version.
 file(STRINGS "${ROOT}/../VERSION" VIRAGERIP_DEFAULT_VERSION LIMIT_COUNT 1)
 set(VIRAGERIP_VERSION "${VIRAGERIP_DEFAULT_VERSION}" CACHE STRING "VirageRIP release version")
-execute_process(COMMAND ${VIRAGE_PS} "${ROOT}/../Packaging/Version.ps1"
+execute_process(COMMAND ${VIRAGE_PS} "${ROOT}/../Version.ps1"
  -EmitVersion "${VIRAGERIP_VERSION}" OUTPUT_VARIABLE VIRAGERIP_NUMERIC_VERSION
  OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 configure_file("${ROOT}/cmake/virage_version.h.in"
@@ -22,7 +22,7 @@ configure_file("${ROOT}/cmake/virage_version.h.in"
 file(GLOB_RECURSE VIRAGE_CATALOG_SOURCES CONFIGURE_DEPENDS
  "${ROOT}/src/xml/*.xml" "${ROOT}/src/xml-tirage/*.xml")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VIRAGE_CATALOG_SOURCES}
- "${ROOT}/../VERSION" "${ROOT}/../Packaging/Version.ps1" "${ROOT}/data/printers.txt"
+ "${ROOT}/../VERSION" "${ROOT}/../Version.ps1" "${ROOT}/data/printers.txt"
  "${ROOT}/tools/Curate-Xml.ps1" "${ROOT}/tools/New-HeadTable.ps1" "${ROOT}/tools/qtr-abbrev.json")
 execute_process(COMMAND ${VIRAGE_PS} "${ROOT}/tools/Curate-Xml.ps1"
  -Source "${ROOT}/src/xml" -Printers "${ROOT}/data/printers.txt"
@@ -31,8 +31,7 @@ execute_process(COMMAND ${VIRAGE_PS} "${ROOT}/tools/Curate-Xml.ps1"
  COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND ${VIRAGE_PS} "${ROOT}/tools/New-HeadTable.ps1"
  -Xml "${DATA}" -Abbreviations "${ROOT}/tools/qtr-abbrev.json"
- -COutput "${CMAKE_BINARY_DIR}/generated/heads.c"
- -JsonOutput "${CMAKE_BINARY_DIR}/generated/heads.json" COMMAND_ERROR_IS_FATAL ANY)
+ -COutput "${CMAKE_BINARY_DIR}/generated/heads.c" COMMAND_ERROR_IS_FATAL ANY)
 add_compile_definitions(HAVE_CONFIG_H=1 _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS
  _USE_MATH_DEFINES WIN32_LEAN_AND_MEAN NOMINMAX)
 add_compile_options(/W3 /we4013 /utf-8 /FI"${ROOT}/src/windows/compat/windows_compat.h")
@@ -114,7 +113,7 @@ foreach(name heads curveset lut quad resample calimage tcp)
  endif()
  set_tests_properties(${name} PROPERTIES ENVIRONMENT "STP_DATA_PATH=${DATA}")
 endforeach()
-foreach(pair "printers|src/testpattern/printers.c" "printer_options|src/testpattern/printer_options.c" "curve|test/curve.c" "unprint|test/unprint.c" "check_duplicate_printers|test/check_duplicate_printers.c")
+foreach(pair "printer_options|src/testpattern/printer_options.c" "curve|test/curve.c" "unprint|test/unprint.c" "check_duplicate_printers|test/check_duplicate_printers.c")
  string(REPLACE "|" ";" fields "${pair}")
  list(GET fields 0 name)
  list(GET fields 1 source)
@@ -122,12 +121,11 @@ foreach(pair "printers|src/testpattern/printers.c" "printer_options|src/testpatt
  target_link_libraries(${name} PRIVATE tiragecore)
 endforeach()
 add_test(NAME curve COMMAND curve)
-add_test(NAME printers COMMAND printers)
 add_test(NAME duplicate_printers COMMAND check_duplicate_printers)
-set_tests_properties(curve printers duplicate_printers PROPERTIES ENVIRONMENT "STP_DATA_PATH=${DATA}")
-install(TARGETS tirage-print tirage-curves printers printer_options unprint RUNTIME DESTINATION .)
+set_tests_properties(curve duplicate_printers PROPERTIES ENVIRONMENT "STP_DATA_PATH=${DATA}")
+install(TARGETS tirage-print tirage-curves printer_options unprint RUNTIME DESTINATION .)
 install(DIRECTORY "${DATA}/" DESTINATION xml)
-install(FILES "${CMAKE_BINARY_DIR}/generated/heads.json" "${ROOT}/../LICENSE" "${ROOT}/AUTHORS" DESTINATION .)
+install(FILES "${ROOT}/../LICENSE" "${ROOT}/AUTHORS" DESTINATION .)
 
 add_executable(tirage-submit "${ROOT}/src/windows/tirage-submit.c" "${ROOT}/src/windows/stream_output.c" "${ROOT}/src/windows/usb_devices.c")
 target_link_libraries(tirage-submit PRIVATE wincompat winspool ws2_32)
@@ -165,7 +163,6 @@ add_test(NAME page_layout COMMAND test-page-layout)
 set_target_properties(tirage-print PROPERTIES OUTPUT_NAME virage-print)
 set_target_properties(tirage-submit PROPERTIES OUTPUT_NAME virage-submit)
 set_target_properties(tirage-curves PROPERTIES OUTPUT_NAME virage-curves)
-set_target_properties(printers PROPERTIES OUTPUT_NAME virage-models)
 set_target_properties(printer_options PROPERTIES OUTPUT_NAME virage-options)
 set_target_properties(unprint PROPERTIES OUTPUT_NAME virage-unprint)
 
@@ -228,7 +225,7 @@ add_executable(test-escputil-d4 "${ROOT}/tests/windows/test_escputil_d4.c")
 target_include_directories(test-escputil-d4 PRIVATE "${ROOT}/src/escputil")
 add_test(NAME escputil-d4 COMMAND test-escputil-d4)
 
-install(FILES "${ROOT}/docs/TESTPATTERN_RU.txt" DESTINATION .)
+install(FILES "${ROOT}/../docs/Printer-Specs/TESTPATTERN_RU.txt" DESTINATION .)
 install(DIRECTORY "${ROOT}/src/testpattern/samples/" DESTINATION patterns FILES_MATCHING PATTERN "*.tp")
 
 # Native GUI launcher: no console allocation and no additional runtime libraries.

@@ -40,6 +40,8 @@ extern "C" {
 
 #include <gutenprint/gutenprint-module.h>
 #include <time.h>
+#include <limits.h>
+#include <math.h>
 
 /**
  * Utility functions (internal).
@@ -249,18 +251,36 @@ extern void stpi_find_duplicate_printers(void);
 
 extern time_t stpi_time(time_t *t);
 
-#define CAST_IS_SAFE GCC_DIAG_OFF(cast-qual)
-#define CAST_IS_UNSAFE GCC_DIAG_ON(cast-qual)
+/* The raster and protocol use integer units. Truncate fractions toward zero,
+ * as before, and reject values outside the destination range. */
+static inline int
+stpi_units_to_int(double value, const stp_vars_t *v)
+{
+  value = trunc(value);
+  STPI_ASSERT(value >= INT_MIN && value <= INT_MAX, v);
+  return (int) value;
+}
 
-#pragma GCC diagnostic ignored "-Woverlength-strings"
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wcast-qual"
+/* Quantize a computed tone to the 16-bit raster domain. */
+static inline unsigned short
+stpi_quantize_16(double value)
+{
+  if (!(value > 0.0))
+    return 0;
+  if (value >= 65535.0)
+    return 65535;
+  return (unsigned short) value;
+}
+
+extern short stpi_xmlstrtoshort(const char *text);
+extern unsigned short stpi_xmlstrtoushort(const char *text);
+extern char *stpi_strndup_size(const char *s, size_t n);
+
 static inline void *
 stpi_cast_safe(const void *ptr)
 {
   return (void *)ptr;
 }
-#pragma GCC diagnostic pop
 
 #ifdef __cplusplus
   }

@@ -508,7 +508,7 @@ void
 stp_set_string_parameter(stp_vars_t *v, const char *parameter,
 			 const char *value)
 {
-  int byte_count = 0;
+  size_t byte_count = 0;
   if (value)
       byte_count = strlen(value);
   stp_dprintf(STP_DBG_VARS, v, "stp_set_string_parameter(0x%p, %s, %s)\n",
@@ -533,7 +533,7 @@ void
 stp_set_default_string_parameter(stp_vars_t *v, const char *parameter,
 				 const char *value)
 {
-  int byte_count = 0;
+  size_t byte_count = 0;
   if (value)
     byte_count = strlen(value);
   stp_set_default_string_parameter_n(v, parameter, value, byte_count);
@@ -1739,13 +1739,13 @@ stp_parameter_get_categories(const stp_vars_t *v, const stp_parameter_t *desc)
       const char *xptr = strchr(dptr, '=');
       if (xptr)
 	{
-	  char *name = stp_strndup(dptr, xptr - dptr);
+	  char *name = stpi_strndup_size(dptr, (size_t) (xptr - dptr));
 	  char *text;
 	  dptr = xptr + 1;
 	  xptr = strchr(dptr, ',');
 	  if (xptr)
 	    {
-	      text = stp_strndup(dptr, xptr - dptr);
+	      text = stpi_strndup_size(dptr, (size_t) (xptr - dptr));
 	      dptr = xptr + 1;
 	    }
 	  else
@@ -1776,7 +1776,7 @@ stp_parameter_get_category(const stp_vars_t *v, const stp_parameter_t *desc,
 {
   const char *dptr;
   char *cptr;
-  int len;
+  size_t len;
   if (!v || !desc || !(desc->category) || !category)
     return NULL;
   dptr = desc->category;
@@ -1791,7 +1791,7 @@ stp_parameter_get_category(const stp_vars_t *v, const stp_parameter_t *desc,
 	  dptr += len;
 	  xptr = strchr(dptr, ',');
 	  if (xptr)
-	    answer = stp_strndup(dptr, xptr - dptr);
+	    answer = stpi_strndup_size(dptr, (size_t) (xptr - dptr));
 	  else
 	    answer = stp_strdup(dptr);
 	  stp_free(cptr);
@@ -1854,11 +1854,11 @@ stp_parameter_list_param(stp_const_parameter_list_t list, size_t item)
 {
   const stp_list_t *ilist = (const stp_list_t *)list;
   stp_list_item_t *i = NULL;
-  if (item >= stp_list_get_length(ilist))
+  if (item >= (size_t) stp_list_get_length(ilist))
     return NULL;
   else
     {
-      i = stp_list_get_item_by_index(ilist, item);
+      i = stp_list_get_item_by_index(ilist, (int) item);
       if (i == NULL)
         return NULL;
       return (const stp_parameter_t *) stp_list_item_get_data(i);
@@ -2136,17 +2136,17 @@ fill_vars_from_xmltree(stp_mxml_node_t *prop, stp_mxml_node_t *root,
 	      else if (!strcmp(prop_name, "color_conversion"))
 		stp_set_color_conversion(v, child->value.text.string);
 	      else if (!strcmp(prop_name, "left"))
-		stp_set_left(v, stp_xmlstrtol(child->value.text.string));
+		stp_set_left(v, stp_xmlstrtodim(child->value.text.string));
 	      else if (!strcmp(prop_name, "top"))
-		stp_set_top(v, stp_xmlstrtol(child->value.text.string));
+		stp_set_top(v, stp_xmlstrtodim(child->value.text.string));
 	      else if (!strcmp(prop_name, "width"))
-		stp_set_width(v, stp_xmlstrtol(child->value.text.string));
+		stp_set_width(v, stp_xmlstrtodim(child->value.text.string));
 	      else if (!strcmp(prop_name, "height"))
-		stp_set_height(v, stp_xmlstrtol(child->value.text.string));
+		stp_set_height(v, stp_xmlstrtodim(child->value.text.string));
 	      else if (!strcmp(prop_name, "page_width"))
-		stp_set_page_width(v, stp_xmlstrtol(child->value.text.string));
+		stp_set_page_width(v, stp_xmlstrtodim(child->value.text.string));
 	      else if (!strcmp(prop_name, "page_height"))
-		stp_set_page_height(v, stp_xmlstrtol(child->value.text.string));
+		stp_set_page_height(v, stp_xmlstrtodim(child->value.text.string));
 	    }
 	}
       else
@@ -2208,19 +2208,19 @@ stp_xmltree_create_from_vars(const stp_vars_t *v)
   varnode = stp_mxmlNewElement(NULL, "vars");
   add_text_node(varnode, "driver", stp_get_driver(v));
   add_text_node(varnode, "color_conversion", stp_get_color_conversion(v));
-  stp_mxmlNewInteger(stp_mxmlNewElement(varnode, "left"), stp_get_left(v));
-  stp_mxmlNewInteger(stp_mxmlNewElement(varnode, "top"), stp_get_top(v));
-  stp_mxmlNewInteger(stp_mxmlNewElement(varnode, "width"), stp_get_width(v));
-  stp_mxmlNewInteger(stp_mxmlNewElement(varnode, "height"), stp_get_height(v));
-  stp_mxmlNewInteger(stp_mxmlNewElement(varnode, "page_width"), stp_get_page_width(v));
-  stp_mxmlNewInteger(stp_mxmlNewElement(varnode, "page_height"), stp_get_page_height(v));
+  stp_mxmlNewDimension(stp_mxmlNewElement(varnode, "left"), stp_get_left(v));
+  stp_mxmlNewDimension(stp_mxmlNewElement(varnode, "top"), stp_get_top(v));
+  stp_mxmlNewDimension(stp_mxmlNewElement(varnode, "width"), stp_get_width(v));
+  stp_mxmlNewDimension(stp_mxmlNewElement(varnode, "height"), stp_get_height(v));
+  stp_mxmlNewDimension(stp_mxmlNewElement(varnode, "page_width"), stp_get_page_width(v));
+  stp_mxmlNewDimension(stp_mxmlNewElement(varnode, "page_height"), stp_get_page_height(v));
   for (i = STP_PARAMETER_TYPE_STRING_LIST; i < STP_PARAMETER_TYPE_INVALID; i++)
     {
       stp_string_list_t *list = stp_list_parameters(v, i);
       if (list)
 	{
-	  int j;
-	  int count = stp_string_list_count(list);
+	  size_t j;
+	  size_t count = stp_string_list_count(list);
 	  for (j = 0; j < count; j++)
 	    {
 	      const stp_param_string_t *pstr = stp_string_list_param(list, j);

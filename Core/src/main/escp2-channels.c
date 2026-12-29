@@ -38,15 +38,15 @@ load_subchannel(stp_mxml_node_t *node, stp_mxml_node_t *root, physical_subchanne
 
   name = stp_mxmlElementGetAttr(node, "color");
   if (name)
-    icl->color = stp_xmlstrtol(name);
+    icl->color = stpi_xmlstrtoshort(name);
   name = stp_mxmlElementGetAttr(node, "subchannel");
   if (name)
-    icl->subchannel = stp_xmlstrtol(name);
+    icl->subchannel = stpi_xmlstrtoshort(name);
   else
     icl->subchannel = -1;
   name = stp_mxmlElementGetAttr(node, "headOffset");
   if (name)
-    icl->head_offset = stp_xmlstrtol(name);
+    icl->head_offset = stpi_xmlstrtoshort(name);
   name = stp_mxmlElementGetAttr(node, "name");
   if (name)
     icl->name = stp_strdup(name);
@@ -71,7 +71,7 @@ load_subchannel(stp_mxml_node_t *node, stp_mxml_node_t *root, physical_subchanne
 	    {
 	      if (stp_mxmlElementGetAttr(child, "count"))
 		icl->split_channel_count =
-		  stp_xmlstrtoul(stp_mxmlElementGetAttr(child, "count"));
+		  stpi_xmlstrtoshort(stp_mxmlElementGetAttr(child, "count"));
 	      if (icl->split_channel_count > 0)
 		{
 		  char *endptr;
@@ -421,7 +421,8 @@ load_inkgroup(const char *name)
 	    count++;
 	  child = child->next;
 	}
-      igl->n_inklists = count;
+      STPI_ASSERT(count <= USHRT_MAX, NULL);
+      igl->n_inklists = (unsigned short) count;
       if (stp_mxmlElementGetAttr(node, "name"))
 	igl->name = stp_strdup(stp_mxmlElementGetAttr(node, "name"));
       else

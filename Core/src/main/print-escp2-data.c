@@ -160,7 +160,7 @@ load_model_from_file(const stp_vars_t *v, const char *filename, int depth)
 	      else if (!strcmp(name, "headConfiguration"))
 		{
 		  const char *htype = stp_mxmlElementGetAttr(tmp, "type");
-		  unsigned long data[4] = { 0, 0, 0, 0 };
+		  short data[4] = { 0, 0, 0, 0 };
 		  while (child)
 		    {
 		      if (child->type == STP_MXML_ELEMENT && child->child &&
@@ -169,13 +169,13 @@ load_model_from_file(const stp_vars_t *v, const char *filename, int depth)
 			  const char *cname = child->value.element.name;
 			  const char *cval = child->child->value.text.string;
 			  if (!strcmp(cname, "Nozzles"))
-			    data[0] = stp_xmlstrtoul(cval);
+			    data[0] = stpi_xmlstrtoshort(cval);
 			  else if (!strcmp(cname, "MinNozzles"))
-			    data[1] = stp_xmlstrtoul(cval);
+			    data[1] = stpi_xmlstrtoshort(cval);
 			  else if (!strcmp(cname, "FirstNozzle"))
-			    data[2] = stp_xmlstrtoul(cval);
+			    data[2] = stpi_xmlstrtoshort(cval);
 			  else if (!strcmp(cname, "NozzleSeparation"))
-			    data[3] = stp_xmlstrtoul(cval);
+			    data[3] = stpi_xmlstrtoshort(cval);
 			}
 		      child = child->next;
 		    }
@@ -220,7 +220,7 @@ load_model_from_file(const stp_vars_t *v, const char *filename, int depth)
 		  const char *itype = stp_mxmlElementGetAttr(tmp, "interleave");
 		  const char *mtype = stp_mxmlElementGetAttr(tmp, "media");
 		  const char *dtype = stp_mxmlElementGetAttr(tmp, "duplex");
-		  unsigned long data[4];
+		  stp_dimension_t data[4] = { 0, 0, 0, 0 };
 		  int i = 0;
 		  while (child && i < 4)
 		    {
@@ -269,47 +269,47 @@ load_model_from_file(const stp_vars_t *v, const char *filename, int depth)
 		    }
 		}
 	      else if (!strcmp(name, "physicalChannels"))
-		p->physical_channels = stp_xmlstrtoul(val);
+		p->physical_channels = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "baseSeparation"))
-		p->base_separation = stp_xmlstrtoul(val);
+		p->base_separation = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "resolutionScale"))
-		p->resolution_scale = stp_xmlstrtoul(val);
+		p->resolution_scale = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "maxBlackResolution"))
-		p->max_black_resolution = stp_xmlstrtoul(val);
+		p->max_black_resolution = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "minimumResolution"))
 		{
-		  p->min_hres = stp_xmlstrtoul(child->value.text.string);
+		  p->min_hres = stpi_xmlstrtoushort(child->value.text.string);
 		  child = child->next;
-		  p->min_vres = stp_xmlstrtoul(child->value.text.string);
+		  p->min_vres = stpi_xmlstrtoushort(child->value.text.string);
 		}
 	      else if (!strcmp(name, "maximumResolution"))
 		{
-		  p->max_hres = stp_xmlstrtoul(child->value.text.string);
+		  p->max_hres = stpi_xmlstrtoushort(child->value.text.string);
 		  child = child->next;
-		  p->max_vres = stp_xmlstrtoul(child->value.text.string);
+		  p->max_vres = stpi_xmlstrtoushort(child->value.text.string);
 		}
 	      else if (!strcmp(name, "extraVerticalFeed"))
-		p->extra_feed = stp_xmlstrtoul(val);
+		p->extra_feed = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "separationRows"))
-		p->separation_rows = stp_xmlstrtoul(val);
+		p->separation_rows = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "pseudoSeparationRows"))
-		p->pseudo_separation_rows = stp_xmlstrtoul(val);
+		p->pseudo_separation_rows = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "zeroMarginOffset"))
-		p->zero_margin_offset = stp_xmlstrtoul(val);
+		p->zero_margin_offset = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "microLeftMargin"))
-		p->micro_left_margin = stp_xmlstrtoul(val);
+		p->micro_left_margin = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "initialVerticalOffset"))
-		p->initial_vertical_offset = stp_xmlstrtoul(val);
+		p->initial_vertical_offset = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "blackInitialVerticalOffset"))
-		p->black_initial_vertical_offset = stp_xmlstrtoul(val);
+		p->black_initial_vertical_offset = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "printingInitialVerticalOffset"))
-		p->printing_initial_vertical_offset = stp_xmlstrtoul(val);
+		p->printing_initial_vertical_offset = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "extra720DPISeparation"))
-		p->extra_720dpi_separation = stp_xmlstrtoul(val);
+		p->extra_720dpi_separation = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "minHorizontalAlignment"))
-		p->min_horizontal_position_alignment = stp_xmlstrtoul(val);
+		p->min_horizontal_position_alignment = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "baseHorizontalAlignment"))
-		p->base_horizontal_position_alignment = stp_xmlstrtoul(val);
+		p->base_horizontal_position_alignment = stpi_xmlstrtoshort(val);
 	      else if (!strcmp(name, "bidirectionalAutoUpperLimit"))
 		p->bidirectional_upper_limit = stp_xmlstrtoul(val);
 	      else if (!strcmp(name, "minimumMediaSize"))
@@ -347,16 +347,16 @@ load_model_from_file(const stp_vars_t *v, const char *filename, int depth)
 	      else if (!strcmp(name, "AlignmentChoices"))
 		{
 		  p->alignment_passes =
-		    stp_xmlstrtoul(child->value.text.string);
+		    stpi_xmlstrtoshort(child->value.text.string);
 		  child = child->next;
 		  p->alignment_choices =
-		    stp_xmlstrtoul(child->value.text.string);
+		    stpi_xmlstrtoshort(child->value.text.string);
 		  child = child->next;
 		  p->alternate_alignment_passes =
-		    stp_xmlstrtoul(child->value.text.string);
+		    stpi_xmlstrtoshort(child->value.text.string);
 		  child = child->next;
 		  p->alternate_alignment_choices =
-		    stp_xmlstrtoul(child->value.text.string);
+		    stpi_xmlstrtoshort(child->value.text.string);
 		}
 	      else if (!strcmp(name, "ChannelNames"))
 		{

@@ -1,6 +1,47 @@
 ﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
+
+<#
+.SYNOPSIS
+Starts the VirageRIP Light graphical interface.
+
+.DESCRIPTION
+Loads the WinForms interface, printer catalog and saved preferences. Also runs
+the GUI self-tests when requested.
+
+.PARAMETER RuntimeDirectory
+Directory containing virage-print.exe and the printer XML data. The launcher
+looks for the built runtime if omitted.
+
+.PARAMETER SelfTest
+Runs the GUI checks, including local PRN generation, without sending a print job.
+
+.PARAMETER PreviewSelfTest
+Runs the GUI preview checks and skips the print-job fixtures.
+
+.PARAMETER ReportPath
+Optional path for the self-test JSON report.
+
+.PARAMETER ScreenshotPath
+Optional path for the first self-test PNG screenshot. Additional views use
+related filenames in the same directory.
+
+.PARAMETER TestWorkDirectory
+Parent directory for self-test fixtures. The test creates a separate run folder.
+
+.EXAMPLE
+./Gui/Start-VirageRIP.ps1 -RuntimeDirectory ./dist
+Starts the GUI with the runtime built in dist.
+
+.EXAMPLE
+./Gui/Start-VirageRIP.ps1 -PreviewSelfTest -RuntimeDirectory ./dist
+Runs the GUI preview checks using the runtime built in dist.
+
+.COMPONENT
+VirageRIP GUI
+#>
+
 param([string]$RuntimeDirectory='', [switch]$SelfTest, [switch]$PreviewSelfTest, [string]$ReportPath='', [string]$ScreenshotPath='', [string]$TestWorkDirectory='')
 $ErrorActionPreference='Stop'
 if($PreviewSelfTest){$SelfTest=$true}
@@ -39,17 +80,25 @@ if(-not $SelfTest){
 }
 $splashLogo=Join-Path $PSScriptRoot 'Assets/VirageRIP-logo-v2.png'
 if(-not(Test-Path -LiteralPath $splashLogo -PathType Leaf)){$splashLogo=Join-Path (Split-Path $PSScriptRoot -Parent) 'Installer/Assets/VirageRIP-logo-v2.png'}
+$script:holidayArtwork=Join-Path $PSScriptRoot 'Assets/VirageRIP-winter.jpg'
+if(-not [IO.File]::Exists($holidayArtwork)){$script:holidayArtwork=Join-Path (Split-Path $PSScriptRoot -Parent) 'Installer/Assets/VirageRIP-winter.jpg'}
+$script:holidayEmblem=Join-Path (Split-Path $holidayArtwork -Parent) 'VirageRIP-icon-v2.png'
 Set-VirageLanguage $startupLanguage
+$startupGreeting=Get-VirageText 'Holiday.Greeting'
 $startupMessages=@{modules=(Get-VirageText 'Loading interface modules...');catalog=(Get-VirageText 'Loading printers and paper sizes...');interface=(Get-VirageText 'Preparing the workspace...');settings=(Get-VirageText 'Loading printer options and preferences...');ready=(Get-VirageText 'Готово')}
 Set-VirageLanguage 'en-US'
-$script:splash=Start-VirageSplash -LogoPath $splashLogo -Language $startupLanguage -Messages $startupMessages -Palette (Get-VirageThemePalette (Get-VirageSystemTheme)) -Hidden:$SelfTest
+$script:splash=Start-VirageSplash -LogoPath $splashLogo -Language $startupLanguage -Messages $startupMessages -Palette (Get-VirageThemePalette (Get-VirageSystemTheme)) `
+    -HolidayArtwork $holidayArtwork -HolidayEmblem $holidayEmblem -HolidayGreeting $startupGreeting -Hidden:$SelfTest
 Import-Module (Join-Path $PSScriptRoot 'Virage.Gui.Core.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'Virage.Gui.PrnPreview.psm1')
 . (Join-Path $PSScriptRoot 'Virage.Gui.Forms.ps1')
 . (Join-Path $PSScriptRoot 'Virage.Gui.Preview.ps1')
 . (Join-Path $PSScriptRoot 'Virage.Gui.Tools.ps1')
 $script:runtime=$RuntimeDirectory
 $script:ui=@{}
 $script:state=@{Ready=$false;Busy=$false;CancelEvent=$null;CloseAfterJob=$false;Process=$null;Streams=@();QueueJobs=(New-Object Collections.ArrayList);QueueSubmission=$null;QueueCancelPending=$false;Cancelled=$false;Capabilities=$null;ConnectClient=$null;ConnectTask=$null;ConnectionWork=$null;ConnectionStarted=$null;Started=$null;LastSettings=$null}
+$state.Pdf=@{Source='';Identity='';Key='';Attempted='';Due=[datetime]::MinValue;Preview=$null;Print=$null;Work=$null;Error='';Updating=$false
+    Detail=$null;DetailAttempted=$false;DetailDue=[datetime]::MinValue}
 $script:configPath=Join-Path $env:LOCALAPPDATA 'VirageRIP/gui.json'
 Set-VirageSplashStatus $splash 'catalog'
 $script:papers=Get-ViragePaperCatalog $runtime
@@ -60,7 +109,7 @@ $script:font=New-Object Drawing.Font('Segoe UI',10)
 $script:editors=New-Object 'Collections.Generic.List[Windows.Forms.Control]'
 
 Set-VirageSplashStatus $splash 'interface'
-# Layout uses native Windows controls. The GUI does not decode source images.
+# Layout uses native Windows controls. PDF rendering runs in a separate process.
 $ui.Form=New-Object Windows.Forms.Form
 $iconPath=Join-Path $runtime 'VirageRIP.exe'
 $script:productVersion=''
@@ -83,7 +132,7 @@ $ui.Form.Padding=[Windows.Forms.Padding]::new(0,0,$gripMargin,0)
 $root=New-Object Windows.Forms.TableLayoutPanel
 $root.Dock='Fill';$root.ColumnCount=1;$root.RowCount=4;$root.Padding=[Windows.Forms.Padding]::new(12,12,[math]::Max(0,12-$gripMargin),12)
 [void]$root.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent',100)))
-foreach($height in @(48,-1,68,34)){
+foreach($height in @(48,-1,52,24)){
     [void]$root.RowStyles.Add($(if($height -eq -1){New-Object Windows.Forms.RowStyle('Percent',100)}else{New-Object Windows.Forms.RowStyle('Absolute',$height)}))
 }
 $ui.Form.Controls.Add($root)
@@ -101,8 +150,18 @@ $header.Controls.Add($ui.Wordmark,0,0)
 $subtitle=New-Label (Get-VirageText 'Потоковая печать · TIFF 8/16 бит')
 $subtitle.ForeColor=(Get-VirageThemeColor 'Muted')
 $subtitle.AutoSize=$false;$subtitle.AutoEllipsis=$true;$subtitle.Dock='Fill';$subtitle.TextAlign='MiddleLeft'
-$subtitle.Margin=New-Object Windows.Forms.Padding(18,0,0,0)
-$header.Controls.Add($subtitle,1,0)
+$subtitle.Margin=[Windows.Forms.Padding]::new(0)
+$headingLines=[Windows.Forms.TableLayoutPanel]::new()
+$headingLines.Dock='Fill';$headingLines.ColumnCount=1;$headingLines.RowCount=2
+$headingLines.Margin=[Windows.Forms.Padding]::new(18,0,0,0)
+foreach($row in 0,1){[void]$headingLines.RowStyles.Add([Windows.Forms.RowStyle]::new('Percent',50))}
+$headingLines.Controls.Add($subtitle,0,0)
+$ui.HolidayGreeting=New-Label ''
+$ui.HolidayGreeting.AutoSize=$false;$ui.HolidayGreeting.AutoEllipsis=$true
+$ui.HolidayGreeting.Dock='Fill';$ui.HolidayGreeting.TextAlign='MiddleLeft';$ui.HolidayGreeting.UseMnemonic=$false
+$ui.HolidayGreeting.Margin=[Windows.Forms.Padding]::new(0)
+$headingLines.Controls.Add($ui.HolidayGreeting,0,1)
+$header.Controls.Add($headingLines,1,0)
 $languageLabel=New-Label (Get-VirageText 'Language')
 $languageLabel.Anchor='Right';$languageLabel.Margin=New-Object Windows.Forms.Padding(16,0,8,0)
 $header.Controls.Add($languageLabel,2,0)
@@ -132,13 +191,62 @@ $ui.Language.Add_SelectedIndexChanged({if($state.Ready){Set-VirageLanguage (Get-
 
 $ui.Tabs=New-Object VirageRIP.ThemedTabs;$ui.Tabs.Dock='Fill';$root.Controls.Add($ui.Tabs,0,1)
 $layoutTab=Add-Tab (Get-VirageText 'Размещение');$printTab=Add-Tab (Get-VirageText 'Печать');$profileTab=Add-Tab (Get-VirageText 'Кривые');$calTab=Add-Tab (Get-VirageText 'Калибровка');$connectionTab=Add-Tab (Get-VirageText 'Соединение');$maintenanceTab=Add-Tab (Get-VirageText 'Maintenance');$ui.LogTab=Add-Tab (Get-VirageText 'Журнал')
+# Buffer each tab page and its layout body when switching tabs.
+$tabBufferProperty=[Windows.Forms.Control].GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic')
+foreach($page in $ui.Tabs.TabPages){
+    $tabBufferProperty.SetValue($page,$true,$null)
+    foreach($body in $page.Controls){$tabBufferProperty.SetValue($body,$true,$null)}
+}
 
-$imageSection=Add-Section $layoutTab (Get-VirageText 'Изображение');$section=$imageSection;$ui.Input=New-Text;$browse=New-Button (Get-VirageText 'Открыть…');$browse.Anchor='Top,Left';$browse.Add_Click({Browse-Input});Add-Row $section 'TIFF / PGM / PPM' $ui.Input $browse
+$imageSection=Add-Section $layoutTab (Get-VirageText 'Изображение');$section=$imageSection;$ui.Input=New-Text
+$browse=New-Button (Get-VirageText 'Открыть…');$browse.Anchor='Top,Left';$browse.Add_Click({Browse-Input})
+Add-Row $section 'TIFF / PGM / PPM / PDF' $ui.Input $browse
+$fileCaption=$section.Table.GetControlFromPosition(0,$section.Table.GetRow($ui.Input))
+$fileCaption.AutoSize=$false;$fileCaption.AutoEllipsis=$true;$fileCaption.Dock='Fill';$fileCaption.TextAlign='MiddleLeft'
+$ui.RasterDepthRow=[Windows.Forms.TableLayoutPanel]::new()
+$rasterRow=$ui.RasterDepthRow
+$rasterRow.AutoSize=$true;$rasterRow.Dock='Fill';$rasterRow.Margin=[Windows.Forms.Padding]::new(0)
+$rasterRow.ColumnCount=2;$rasterRow.RowCount=1
+[void]$rasterRow.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',100))
+[void]$rasterRow.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('AutoSize'))
 $ui.RasterDepth=New-Combo
 Set-Choices $ui.RasterDepth @([pscustomobject]@{Value='auto';Label=(Get-VirageText 'Как в исходном файле')},[pscustomobject]@{Value='8';Label=(Get-VirageText '8 бит на канал')},[pscustomobject]@{Value='16';Label=(Get-VirageText '16 бит на канал')}) 'auto'
-Add-Row $section (Get-VirageText 'Передача растра в RIP') $ui.RasterDepth
+$rasterRow.Controls.Add($ui.RasterDepth,0,0)
+
+$ui.PdfPageRow=[Windows.Forms.TableLayoutPanel]::new()
+$ui.PdfPageRow.AutoSize=$true;$ui.PdfPageRow.AutoSizeMode='GrowAndShrink';$ui.PdfPageRow.Dock='Fill'
+$ui.PdfPageRow.Margin=[Windows.Forms.Padding]::new($browse.Margin.Left,0,0,0)
+$ui.PdfPageRow.ColumnCount=2;$ui.PdfPageRow.RowCount=1
+for($column=0;$column -lt 2;$column++){
+    [void]$ui.PdfPageRow.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('AutoSize'))
+}
+$ui.PdfPageCaption=New-Label 'PDF'
+$ui.PdfPageCaption.Margin=[Windows.Forms.Padding]::new(6,0,2,0)
+$toolTip.SetToolTip($ui.PdfPageCaption,(Get-VirageText 'Pdf.PageLabel'))
+$rasterRow.Controls.Add($ui.PdfPageCaption,1,0)
+$ui.PdfPage=New-Number 1 1 1
+$ui.PdfPage.Width=58;$ui.PdfPage.Margin=[Windows.Forms.Padding]::new(0,0,2,0)
+$ui.PdfPage.AccessibleName=Get-VirageText 'Pdf.PageLabel'
+$editors.Add($ui.PdfPage)
+$ui.PdfPageCount=New-Label ''
+$ui.PdfPageCount.Margin=[Windows.Forms.Padding]::new(2,0,3,0)
+$ui.PdfPageRow.Controls.Add($ui.PdfPage,0,0)
+$ui.PdfPageRow.Controls.Add($ui.PdfPageCount,1,0)
+$ui.PdfPageRow.Visible=$ui.PdfPageCaption.Visible=$false
+$ui.PdfPage.Add_ValueChanged({if($state.Ready -and -not $state.Pdf.Updating){Request-PreviewUpdate}})
+Add-Row $section (Get-VirageText 'Передача растра в RIP') $rasterRow $ui.PdfPageRow
+$section.Table.SetColumnSpan($rasterRow,2)
+$ui.RasterDepthLabel=$section.Table.GetControlFromPosition(0,$section.Table.GetRow($rasterRow))
+$ui.RasterDepthLabel.AutoSize=$false;$ui.RasterDepthLabel.AutoEllipsis=$true
+$ui.RasterDepthLabel.Dock='Fill';$ui.RasterDepthLabel.TextAlign='MiddleLeft'
+$imageRowHeight=[math]::Max($ui.Input.PreferredHeight+$ui.Input.Margin.Vertical,
+    $ui.RasterDepth.PreferredHeight+$ui.RasterDepth.Margin.Vertical)
+foreach($rowStyle in $section.Table.RowStyles){
+    $rowStyle.SizeType='Absolute';$rowStyle.Height=$imageRowHeight
+}
 $ui.DepthHint=Add-Note $section ''
-$ui.InputInfo=Add-Note $section (Get-VirageText 'Выберите файл или перетащите его в окно. Изображение обрабатывает RIP построчно.')
+$ui.ImageGroup=$imageSection.Group
+Update-InputInfo
 $ui.Input.Add_TextChanged({Update-InputInfo})
 $printTab.Body.ColumnCount=2
 $printTab.Body.ColumnStyles.Clear()
@@ -153,20 +261,46 @@ $ui.Black=New-Combo
 Set-Choices $ui.Black @([pscustomobject]@{Value='Installed';Label=(Get-VirageText 'Установленный чёрный')},[pscustomobject]@{Value='Photo';Label=(Get-VirageText 'Photo Black')},[pscustomobject]@{Value='Matte';Label=(Get-VirageText 'Matte Black')}) 'Installed'
 Add-Row $section (Get-VirageText 'Чёрные чернила') $ui.Black
 $ui.BlackLabel=$section.Table.GetControlFromPosition(0,$section.Table.RowCount-1)
-foreach($pair in @(@('Media',(Get-VirageText 'Тип бумаги')),@('Resolution',(Get-VirageText 'Разрешение')),@('Slot',(Get-VirageText 'Подача бумаги')),@('Page',(Get-VirageText 'Формат листа')))){$ui[$pair[0]]=New-Combo;Add-Row $section $pair[1] $ui[$pair[0]]}
-$ui.PaperInfo=Add-Note $section ''
+$ui.Media=New-Combo
+Add-Row $section (Get-VirageText 'Тип бумаги') $ui.Media
+$ui.Page=New-Combo
+$ui.PaperInfo=New-Label ''
+$ui.PaperInfo.ForeColor=Get-VirageThemeColor 'Muted'
+$ui.PaperInfo.MaximumSize=[Drawing.Size]::new(145,0)
+Add-Row $section (Get-VirageText 'Формат листа') $ui.Page $ui.PaperInfo
 $ui.CustomSize=New-Flow;$ui.CustomSize.AutoSizeMode='GrowAndShrink';$ui.WidthMm=New-Number 1 5000 105 1;$ui.HeightMm=New-Number 1 5000 148 1
 foreach($control in @((New-LengthLabel 'Ширина, мм'),$ui.WidthMm,(New-LengthLabel 'Высота, мм'),$ui.HeightMm)){$ui.CustomSize.Controls.Add($control)}
 Add-Row $section (Get-VirageText 'Свой размер') $ui.CustomSize
+$ui.CustomSizeCaption=$section.Table.GetControlFromPosition(0,$section.Table.GetRow($ui.CustomSize))
+$ui.Slot=New-Combo
+Add-Row $section (Get-VirageText 'Подача бумаги') $ui.Slot
+$ui.Resolution=New-Combo
+Add-Row $section (Get-VirageText 'Разрешение') $ui.Resolution
+$ui.Resampling=New-Combo
+Set-Choices $ui.Resampling @(
+    [pscustomobject]@{Value='driver';Label=(Get-VirageText 'Resample.Direct')}
+    [pscustomobject]@{Value='auto';Label=(Get-VirageText 'Resample.Auto')}
+    [pscustomobject]@{Value='nearest';Label=(Get-VirageText 'Resample.Nearest')}
+    [pscustomobject]@{Value='bilinear';Label=(Get-VirageText 'Resample.Bilinear')}
+    [pscustomobject]@{Value='mitchell';Label='Mitchell–Netravali'}
+    [pscustomobject]@{Value='lanczos3';Label='Lanczos-3'}
+) 'driver'
+$ui.Resampling.Enabled=Get-ViragePreviewSupport $runtime -Resampling
+Add-Row $section (Get-VirageText 'Resample.Caption') $ui.Resampling
+$ui.ResamplingHelp=Add-Note $section ''
+$ui.ResamplingHelp.MaximumSize=[Drawing.Size]::new(280,0)
+$ui.Resampling.Add_SelectedIndexChanged({Update-ResamplingHelp})
 $ui.Direction=New-Combo;Add-Row $section (Get-VirageText 'Направление печати') $ui.Direction
 $ui.Dither=New-Combo;Add-Row $section (Get-VirageText 'Дизеринг') $ui.Dither
 $ui.DitherHelp=Add-Note $section ''
 $ui.DitherHelp.MaximumSize=[Drawing.Size]::new(280,0)
 $section.Table.Add_SizeChanged({
     param($sender,$eventArgs)
-    $width=$sender.ClientSize.Width-$ui.DitherHelp.Margin.Horizontal
-    if($width -gt 0 -and $ui.DitherHelp.MaximumSize.Width -ne $width){
-        $ui.DitherHelp.MaximumSize=[Drawing.Size]::new($width,0)
+    foreach($note in @($ui.ResamplingHelp,$ui.DitherHelp)){
+        $width=$sender.ClientSize.Width-$note.Margin.Horizontal
+        if($width -gt 0 -and $note.MaximumSize.Width -ne $width){
+            $note.MaximumSize=[Drawing.Size]::new($width,0)
+        }
     }
 })
 $ui.Dither.Add_SelectedIndexChanged({Update-DitherHelp})
@@ -185,46 +319,154 @@ Add-WideControl $section $ui.FixedDropPanel
 $ui.FixedDrop.Add_CheckedChanged({$ui.DropCode.Enabled=$ui.FixedDrop.Checked})
 Initialize-AdvancedPrintControls $printTab
 $section=Add-Section $layoutTab (Get-VirageText 'Размещение и печать')
-$unitPanel=New-Object Windows.Forms.FlowLayoutPanel
-$unitPanel.FlowDirection='LeftToRight';$unitPanel.WrapContents=$false;$unitPanel.AutoSize=$true;$unitPanel.Dock='Fill'
+$unitPanel=[Windows.Forms.TableLayoutPanel]::new()
+$ui.Orientation=[Windows.Forms.TableLayoutPanel]::new()
+foreach($radioPanel in @($unitPanel,$ui.Orientation)){
+    $radioPanel.ColumnCount=2;$radioPanel.RowCount=1
+    $radioPanel.AutoSize=$true;$radioPanel.Dock='Fill';$radioPanel.Margin=[Windows.Forms.Padding]::new(0)
+    [void]$radioPanel.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Absolute',112))
+    [void]$radioPanel.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',100))
+}
 $ui.LengthUnits=@{}
 foreach($pair in @(@('mm','Millimeters (mm)'),@('in','Inches (in)'))){
     $radio=New-Object Windows.Forms.RadioButton
     $radio.Text=$pair[0];$radio.Tag=$pair[0];$radio.AutoSize=$true
-    $radio.Margin=[Windows.Forms.Padding]::new(3,3,14,3)
+    $radio.Anchor='Left'
     $toolTip.SetToolTip($radio,(Get-VirageText $pair[1]))
     $ui.LengthUnits[$pair[0]]=$radio
-    $unitPanel.Controls.Add($radio)
+    $unitPanel.Controls.Add($radio,$unitPanel.Controls.Count,0)
 }
 $ui.LengthUnits['mm'].Checked=$true
+$unitPanel.ColumnCount=3
+$unitPanel.ColumnStyles[1].SizeType='AutoSize'
+[void]$unitPanel.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',100))
+$copyPanel=[Windows.Forms.TableLayoutPanel]::new()
+$copyPanel.AutoSize=$true;$copyPanel.Dock='Fill';$copyPanel.Margin=[Windows.Forms.Padding]::new(0)
+$copyPanel.ColumnCount=2;$copyPanel.RowCount=1
+[void]$copyPanel.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',100))
+[void]$copyPanel.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('AutoSize'))
+$copiesCaption=New-Label (Get-VirageText 'Копий')
+$copiesCaption.AutoSize=$false;$copiesCaption.AutoEllipsis=$true;$copiesCaption.Dock='Fill'
+$copiesCaption.TextAlign='MiddleRight';$copiesCaption.Margin=[Windows.Forms.Padding]::new(0,0,3,0)
+$ui.Copies=New-Number 1 999 1;$ui.Copies.Width=55;$ui.Copies.TextAlign='Right'
+$ui.Copies.Margin=[Windows.Forms.Padding]::new(0,0,3,0)
+$copyPanel.Controls.Add($copiesCaption,0,0)
+$copyPanel.Controls.Add($ui.Copies,1,0)
+$unitPanel.Controls.Add($copyPanel,2,0)
 Add-Row $section (Get-VirageText 'Measurement units') $unitPanel
-$ui.Orientation=New-Flow
-$ui.Orientation.AutoSizeMode='GrowAndShrink'
+
 $ui.OrientationChoices=[ordered]@{}
 foreach($pair in @(@('portrait','Книжная (Portrait)'),@('landscape','Альбомная (Landscape)'))){
     $radio=New-Object Windows.Forms.RadioButton
     $radio.AutoSize=$true;$radio.Text=Get-VirageText $pair[1];$radio.Tag=$pair[0]
-    $radio.Margin=[Windows.Forms.Padding]::new(3,3,14,3)
+    $radio.Anchor='Left'
     $ui.OrientationChoices[$pair[0]]=$radio
-    $ui.Orientation.Controls.Add($radio)
+    $ui.Orientation.Controls.Add($radio,$ui.Orientation.Controls.Count,0)
 }
 $ui.OrientationChoices['portrait'].Checked=$true
 Add-Row $section (Get-VirageText 'Ориентация макета') $ui.Orientation
-$ui.Fit=New-Object Windows.Forms.CheckBox;$ui.Fit.Text=(Get-VirageText 'Вписать в печатную область и центрировать');$ui.Fit.AutoSize=$true;$ui.Fit.Checked=$true;Add-Row $section (Get-VirageText 'Масштабирование') $ui.Fit
 $ui.Rotation=New-Combo
-Set-Choices $ui.Rotation @([pscustomobject]@{Value='auto';Label=(Get-VirageText 'Автоматически: 0° или 90°')},[pscustomobject]@{Value='0';Label=(Get-VirageText 'Без поворота')},[pscustomobject]@{Value='90';Label=(Get-VirageText '90° против часовой стрелки')}) 'auto'
+$fullPhotoRotation=Get-ViragePreviewSupport $runtime -FullRotation
+$rotationChoices=@(
+    [pscustomobject]@{Value='auto';Label=(Get-VirageText 'Автоматически: 0° или 90°')}
+    [pscustomobject]@{Value='0';Label=(Get-VirageText 'Без поворота')}
+    [pscustomobject]@{Value='90';Label=(Get-VirageText '90° против часовой стрелки')}
+    if($fullPhotoRotation){
+        [pscustomobject]@{Value='180';Label='180°'}
+        [pscustomobject]@{Value='270';Label='270°'}
+    }
+)
+Set-Choices $ui.Rotation $rotationChoices 'auto'
 Add-Row $section (Get-VirageText 'Поворот') $ui.Rotation
-$flow=New-Flow;$ui.Dpi=New-Number 1 9600 360;$ui.Copies=New-Number 1 999 1
-foreach($item in @(@('PPI исходника',$ui.Dpi),@('Копий',$ui.Copies))){
-    $pair=New-Flow;$pair.AutoSizeMode='GrowAndShrink';$pair.WrapContents=$false;$pair.Dock='None'
-    $pair.Controls.Add((New-Label (Get-VirageText $item[0])));$pair.Controls.Add($item[1])
-    $flow.Controls.Add($pair)
+$ui.Fit=New-Object Windows.Forms.CheckBox
+$ui.Fit.Text=Get-VirageText 'Вписать в печатную область и центрировать';$ui.Fit.AutoSize=$true;$ui.Fit.Checked=$true
+$ui.Fit.Anchor='Left'
+$ui.Fit.Margin=[Windows.Forms.Padding]::new(3,3,4,3)
+$toolTip.SetToolTip($ui.Fit,$ui.Fit.Text)
+Add-Row $section (Get-VirageText 'Масштабирование') $ui.Fit
+$layoutNumberFont=[Drawing.Font]::new($font.FontFamily,9)
+$layoutNumberWidth=[Windows.Forms.TextRenderer]::MeasureText((-999.99).ToString('F2'),$layoutNumberFont).Width+
+    [Windows.Forms.SystemInformation]::VerticalScrollBarWidth+2
+$layoutUnitWidth=(@('PPI','mm','мм','in') | ForEach-Object {
+    [Windows.Forms.TextRenderer]::MeasureText($_,$font).Width
+} | Measure-Object -Maximum).Maximum+2
+$sizeRow=[Windows.Forms.TableLayoutPanel]::new()
+$sizeRow.ColumnCount=4;$sizeRow.RowCount=1
+$sizeRow.AutoSize=$true;$sizeRow.Dock='Fill';$sizeRow.Margin=[Windows.Forms.Padding]::new(0)
+[void]$sizeRow.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('AutoSize'))
+[void]$sizeRow.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',100))
+[void]$sizeRow.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('AutoSize'))
+[void]$sizeRow.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Absolute',$layoutUnitWidth))
+$sizeCaption=New-Label (Get-VirageText 'Размер без подгонки')
+$sizeCaption.Margin=[Windows.Forms.Padding]::new(1,0,1,0)
+$sizeCaption.AutoSize=$false;$sizeCaption.AutoEllipsis=$true;$sizeCaption.Dock='Fill'
+$sizeCaption.TextAlign='MiddleRight'
+$ui.PreviewScale=New-Number 0.1 100 100 1
+$ui.Dpi=New-Number 1 1000000 360 2
+$ppiUnit=New-Label 'PPI'
+$ppiUnit.Margin=[Windows.Forms.Padding]::new(2,0,0,0)
+$sizeRow.Controls.Add($ui.PreviewScale,0,0)
+$sizeRow.Controls.Add($sizeCaption,1,0)
+$sizeRow.Controls.Add($ui.Dpi,2,0)
+$sizeRow.Controls.Add($ppiUnit,3,0)
+Add-Row $section (Get-VirageText 'Масштаб, %') $sizeRow
+$scaleCaption=$section.Table.GetControlFromPosition(0,$section.Table.GetRow($sizeRow))
+foreach($control in @($scaleCaption,$ui.PreviewScale)){
+    $toolTip.SetToolTip($control,(Get-VirageText '100% — размер при вписывании в печатную область.'))
 }
-Add-Row $section (Get-VirageText 'Размер без подгонки') $flow
-$ui.Position=New-Object Windows.Forms.CheckBox;$ui.Position.Text=(Get-VirageText 'Задать положение вручную');$ui.Position.AutoSize=$true;Add-Row $section (Get-VirageText 'Положение') $ui.Position
-$ui.PositionFields=New-Flow;$ui.LeftMm=New-Number -5000 5000 3.2 1;$ui.TopMm=New-Number -5000 5000 3.2 1
-foreach($control in @((New-LengthLabel 'Сверху (Y), мм'),$ui.TopMm,(New-LengthLabel 'Слева (X), мм'),$ui.LeftMm)){$ui.PositionFields.Controls.Add($control)}
-Add-WideControl $section $ui.PositionFields
+foreach($control in @($ui.Dpi,$ppiUnit)){
+    $toolTip.SetToolTip($control,(Get-VirageText 'PPI исходника'))
+}
+$ui.Position=New-Object Windows.Forms.CheckBox
+$ui.Position.Text=Get-VirageText 'Положение';$ui.Position.AutoSize=$true
+$ui.Position.Anchor='Left'
+$ui.Position.Margin=[Windows.Forms.Padding]::new(3,3,0,3)
+$toolTip.SetToolTip($ui.Position,(Get-VirageText 'Задать положение вручную'))
+$positionCaption=[Windows.Forms.TableLayoutPanel]::new()
+$ui.PositionFields=[Windows.Forms.TableLayoutPanel]::new()
+foreach($panel in @($positionCaption,$ui.PositionFields)){
+    $panel.AutoSize=$true;$panel.Dock='Fill';$panel.Margin=[Windows.Forms.Padding]::new(0)
+    $panel.RowCount=1
+    [void]$panel.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('AutoSize'))
+    [void]$panel.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',100))
+}
+$positionCaption.ColumnCount=2
+$ui.PositionFields.ColumnCount=4
+[void]$ui.PositionFields.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('AutoSize'))
+[void]$ui.PositionFields.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Absolute',$layoutUnitWidth))
+$topCaption=New-LengthLabel 'Сверху (Y), мм' -WithoutUnit
+$leftCaption=New-LengthLabel 'Слева (X), мм' -WithoutUnit
+$positionUnit=New-LengthLabel 'mm'
+$positionUnit.Margin=[Windows.Forms.Padding]::new(2,0,0,0)
+foreach($label in @($topCaption,$leftCaption)){
+    $label.AutoSize=$false;$label.AutoEllipsis=$true;$label.Dock='Fill'
+    $label.TextAlign='MiddleRight';$label.Margin=[Windows.Forms.Padding]::new(0,0,1,0)
+}
+$positionCaption.Controls.Add($ui.Position,0,0)
+$positionCaption.Controls.Add($topCaption,1,0)
+$ui.PositionFields.Tag=$topCaption
+$ui.PositionFields.Add_EnabledChanged({param($sender,$eventArgs) $sender.Tag.Enabled=$sender.Enabled})
+$ui.LeftMm=New-Number -5000 5000 3.2 2
+$ui.TopMm=New-Number -5000 5000 3.2 2
+foreach($number in @($ui.PreviewScale,$ui.Dpi,$ui.TopMm,$ui.LeftMm)){
+    $number.Font=$layoutNumberFont
+    $number.Width=$layoutNumberWidth
+    $number.TextAlign='Right'
+    $number.Margin=[Windows.Forms.Padding]::new(0,3,0,3)
+}
+foreach($number in @($ui.PreviewScale,$ui.TopMm)){
+    $number.Margin=[Windows.Forms.Padding]::new(3,3,0,3)
+}
+$ui.PositionFields.Controls.Add($ui.TopMm,0,0)
+$ui.PositionFields.Controls.Add($leftCaption,1,0)
+$ui.PositionFields.Controls.Add($ui.LeftMm,2,0)
+$ui.PositionFields.Controls.Add($positionUnit,3,0)
+$row=$section.Table.RowCount
+$section.Table.RowCount++
+[void]$section.Table.RowStyles.Add([Windows.Forms.RowStyle]::new('AutoSize'))
+$section.Table.Controls.Add($positionCaption,0,$row)
+$section.Table.Controls.Add($ui.PositionFields,1,$row)
+$section.Table.SetColumnSpan($ui.PositionFields,2)
 
 $section=Add-Section $profileTab (Get-VirageText 'Профили');$ui.Curves=@();$ui.CurveBrowse=@();$ui.CurvePreview=@();$ui.CurveClear=@()
 $section.Table.ColumnStyles[0].SizeType='AutoSize'
@@ -298,8 +540,31 @@ for($r=0;$r -lt 3;$r++){
 Add-WideControl $section $ui.SplitTonePanel
 for($g=0;$g -lt 4;$g++){Set-BlendGroup $g ([int[]]@(100,0,0))};$state.UpdatingBlend=$false
 $section=Add-Section $profileTab (Get-VirageText 'Поправки')
+$adjustmentScale=[Windows.Forms.TableLayoutPanel]::new()
+$adjustmentScale.AutoSize=$true;$adjustmentScale.AutoSizeMode='GrowAndShrink';$adjustmentScale.Anchor='Left'
+$adjustmentScale.ColumnCount=2;$adjustmentScale.RowCount=1
+[void]$adjustmentScale.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',50))
+[void]$adjustmentScale.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',50))
+[void]$adjustmentScale.RowStyles.Add([Windows.Forms.RowStyle]::new('AutoSize'))
+$lightest=New-Label (Get-VirageText 'Adjustment.Lightest')
+$darkest=New-Label (Get-VirageText 'Adjustment.Darkest')
+$darkest.Anchor='Right'
+foreach($label in @($lightest,$darkest)){
+    $label.Margin=[Windows.Forms.Padding]::new(0)
+    $label.ForeColor=Get-VirageThemeColor 'Muted'
+}
+$adjustmentScale.Controls.Add($lightest,0,0)
+$adjustmentScale.Controls.Add($darkest,1,0)
+$section.Table.RowCount=1
+[void]$section.Table.RowStyles.Add([Windows.Forms.RowStyle]::new('AutoSize'))
+$section.Table.Controls.Add($adjustmentScale,1,0)
+$section.Table.SetColumnSpan($adjustmentScale,2)
 Add-ValueSlider $section 'Gamma' -15 15 0 (Get-VirageText 'Gamma (−15…+15)')
 Add-ValueSlider $section 'Limit' -50 50 0 (Get-VirageText 'Ink Limit (−50…+50)') '%'
+# Match the visible ends of the tracks, inside the TrackBar control edges.
+$trackInset=8
+$adjustmentScale.Margin=[Windows.Forms.Padding]::new(($ui.Gamma.Margin.Left+$trackInset),0,0,0)
+$adjustmentScale.MinimumSize=[Drawing.Size]::new(($ui.Gamma.Width-2*$trackInset),0)
 [void](Add-Note $section (Get-VirageText '0 — без поправки. Ползунки автоматически сохраняют сумму 100%. В калибровке профили и поправки не применяются.'))
 
 $calTab.Body.ColumnCount=2
@@ -344,12 +609,70 @@ foreach($targetType in @('calibration','linearization')){
     $calTab.Body.SetColumnSpan($targetGroup,2)
 }
 
+$connectionTab.Body.ColumnCount=2
+$connectionTab.Body.ColumnStyles.Clear()
+[void]$connectionTab.Body.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',50))
+[void]$connectionTab.Body.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent',50))
 $section=Add-Section $connectionTab (Get-VirageText 'Способ отправки');$ui.Transport=New-Combo
 Set-Choices $ui.Transport @([pscustomobject]@{Value='File';Label=(Get-VirageText 'Сохранить PRN-файл')},[pscustomobject]@{Value='TCP';Label=(Get-VirageText 'TCP/IP — принтер в сети')},[pscustomobject]@{Value='USB';Label=(Get-VirageText 'USB — прямое подключение')},[pscustomobject]@{Value='RAW';Label=(Get-VirageText 'Очередь Windows — RAW')}) 'File'
 $ui.CheckConnection=New-Button (Get-VirageText 'Проверить связь');$ui.CheckConnection.Add_Click({Check-Connection})
-Add-Row $section (Get-VirageText 'Отправить в') $ui.Transport $ui.CheckConnection
+$transportHost=New-TransportComboHost $ui.Transport
+Add-Row $section (Get-VirageText 'Отправить в') $transportHost $ui.CheckConnection
 $ui.ConnectionStatus=Add-Note $section ''; $ui.TransportSections=@{}
+$section.Table.ColumnStyles[0].Width=110
+$section.Group.Margin=[Windows.Forms.Padding]::new(0,0,6,8)
+$section.Table.Tag=$ui.ConnectionStatus
+$section.Table.Add_SizeChanged({
+    param($sender,$eventArgs)
+    if($sender.Width -gt 12){$sender.Tag.MaximumSize=[Drawing.Size]::new(($sender.Width-12),0)}
+})
+$section=Add-Section $connectionTab (Get-VirageText 'Выходной файл') 1;$ui.TransportSections.File=$section
+$ui.Output=New-Text;$browse=New-Button (Get-VirageText 'Сохранить…');$browse.Add_Click({Browse-Output});Add-Row $section (Get-VirageText 'PRN-файл') $ui.Output $browse
+$outputNote=(Add-Note $section (Get-VirageText 'Печатный поток будет записан в файл. Принтер не открывается.'))
+$ui.PrnPreview=[Windows.Forms.CheckBox]::new()
+$ui.PrnPreview.Text=Get-VirageText 'Предпросмотр растра'
+$ui.PrnPreview.AutoSize=$true;$ui.PrnPreview.Anchor='Left'
+$toolTip.SetToolTip($ui.PrnPreview,(Get-VirageText 'После сохранения PRN откроется отдельное окно для просмотра дизеринга растра.'))
+Add-WideControl $section $ui.PrnPreview
+$ui.PrnColor=New-Combo
+Set-Choices $ui.PrnColor @(
+    [pscustomobject]@{Value='Color';Label=(Get-VirageText 'Цветной растр')}
+    [pscustomobject]@{Value='Black';Label=(Get-VirageText 'Чёрные точки')}
+    [pscustomobject]@{Value='QuadTone';Label='QuadTone (-Q)'}
+) 'Color'
+Add-Row $section (Get-VirageText 'Отображение растра') $ui.PrnColor
+$prnColorLabel=$section.Table.GetControlFromPosition(0,($section.Table.RowCount-1))
+$prnColorLabel.MaximumSize=[Drawing.Size]::new(104,0)
+$ui.PrnChannelLabel=New-Label (Get-VirageText 'Каналы (без выбора видны все)')
+Add-WideControl $section $ui.PrnChannelLabel
+$ui.PrnChannels=New-Flow
+$ui.PrnChannelChecks=@()
+Add-WideControl $section $ui.PrnChannels
+$ui.PrnUnweave=[Windows.Forms.CheckBox]::new()
+$ui.PrnUnweave.Text=Get-VirageText 'Разложить проходы'
+$ui.PrnUnweave.AutoSize=$true;$ui.PrnUnweave.Anchor='Left'
+Add-WideControl $section $ui.PrnUnweave
+$toolTip.SetToolTip($ui.PrnColor,(Get-VirageText 'Цветной растр показывает цвета каналов. Чёрные точки показывают все выбранные чернила чёрным. QuadTone (-Q) передаёт каналы оттенками серого.'))
+$channelHint=Get-VirageText 'Отметьте каналы принтера, точки которых хотите рассмотреть. Каналы без рабочей кривой неактивны. Если ничего не отметить, видны все точки из PRN.'
+$toolTip.SetToolTip($ui.PrnChannels,$channelHint)
+$toolTip.SetToolTip($ui.PrnChannelLabel,$channelHint)
+$toolTip.SetToolTip($ui.PrnUnweave,(Get-VirageText 'Диагностический режим. Перестраивает вертикальные смещения, чтобы разделить проходы печатающей головки и рассмотреть точки каждого прохода.'))
+$ui.PrnPreview.Add_CheckedChanged({Update-PrnPreviewControls -RefreshChannels})
+$ui.Tabs.Add_SelectedIndexChanged({
+    $state.PrnChannelRefreshAfter=$null
+    if($state.Ready -and $ui.PrnPreview.Checked -and $ui.Tabs.SelectedTab -eq $connectionTab.Page){
+        $state.PrnChannelRefreshAfter=[datetime]::UtcNow.AddMilliseconds(120)
+    }
+})
+$section.Table.ColumnStyles[0].Width=110
+$section.Group.Margin=[Windows.Forms.Padding]::new(6,0,0,8)
+$section.Table.Tag=$outputNote
+$section.Table.Add_SizeChanged({
+    param($sender,$eventArgs)
+    if($sender.Width -gt 12){$sender.Tag.MaximumSize=[Drawing.Size]::new(($sender.Width-12),0)}
+})
 $section=Add-Section $connectionTab 'TCP/IP';$ui.TransportSections.TCP=$section
+$connectionTab.Body.SetColumnSpan($section.Group,2)
 $ui.HostBox=New-Text
 $ui.FindNetworkPrinter=New-Button (Get-VirageText 'Найти принтеры')
 $ui.FindNetworkPrinter.Glyph='NetworkSearch'
@@ -360,14 +683,15 @@ Resize-VirageButton $ui.FindNetworkPrinter
 Add-Row $section (Get-VirageText 'IP-адрес или имя') $ui.HostBox $ui.FindNetworkPrinter
 $ui.Port=New-Number 1 65535 9100;Add-Row $section (Get-VirageText 'TCP-порт') $ui.Port
 $section=Add-Section $connectionTab (Get-VirageText 'Прямой USB');$ui.TransportSections.USB=$section
+$connectionTab.Body.SetColumnSpan($section.Group,2)
 $ui.Usb=New-Combo $true;$refresh=New-Button (Get-VirageText 'Обновить');$refresh.Add_Click({Refresh-Devices});Add-Row $section (Get-VirageText 'USB-принтер') $ui.Usb $refresh
 [void](Add-Note $section (Get-VirageText 'Список использует USBPRINT Windows. Также можно ввести точный путь или уникальный идентификатор устройства.'))
 $section=Add-Section $connectionTab (Get-VirageText 'Очередь Windows');$ui.TransportSections.RAW=$section
+$connectionTab.Body.SetColumnSpan($section.Group,2)
 $ui.Queue=New-Combo $true;$refresh=New-Button (Get-VirageText 'Обновить');$refresh.Add_Click({Refresh-Devices});Add-Row $section (Get-VirageText 'Очередь RAW') $ui.Queue $refresh
-$section=Add-Section $connectionTab (Get-VirageText 'Выходной файл');$ui.TransportSections.File=$section
-$ui.Output=New-Text;$browse=New-Button (Get-VirageText 'Сохранить…');$browse.Add_Click({Browse-Output});Add-Row $section (Get-VirageText 'PRN-файл') $ui.Output $browse
-[void](Add-Note $section (Get-VirageText 'Печатный поток будет записан в файл. Принтер не открывается.'))
 $section=Add-Section $connectionTab (Get-VirageText 'Ink cartridge status')
+$ui.InkStatusGroup=$section.Group
+$connectionTab.Body.SetColumnSpan($section.Group,2)
 $ui.InkRefresh=New-Button (Get-VirageText 'Read ink levels');$ui.InkRefresh.Add_Click({Start-InkStatus})
 Add-WideControl $section $ui.InkRefresh
 # Keep the status frame fitted to the wrapped indicators, including when the window gets wider.
@@ -414,33 +738,37 @@ foreach($entry in @(@($commandSection,$ui.LogSplit.Panel1),@($section,$ui.LogSpl
 $ui.LogTab.Page.Controls.Remove($ui.LogTab.Body);$ui.LogTab.Body.Dispose()
 $ui.LogTab.Page.AutoScroll=$false;$ui.LogTab.Page.Controls.Add($ui.LogSplit)
 
-$footer=New-Object Windows.Forms.TableLayoutPanel;$footer.Dock='Fill';$footer.ColumnCount=5;$footer.RowCount=1
+$footer=New-Object Windows.Forms.TableLayoutPanel;$footer.Dock='Fill';$footer.ColumnCount=5;$footer.RowCount=1;$footer.Margin=[Windows.Forms.Padding]::new(3,3,3,6)
 [void]$footer.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent',100)))
+[void]$footer.RowStyles.Add([Windows.Forms.RowStyle]::new('Percent',100))
 for($k=0;$k -lt 4;$k++){[void]$footer.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('AutoSize')))}
-$modeBadge=New-Flow;$modeBadge.WrapContents=$false
-$modeBadge.Padding=[Windows.Forms.Padding]::new(8,0,0,0)
-$ui.ModeCaption=New-Label (Get-VirageText 'Режим: ')
-$ui.ModeSummary=New-Label (Get-VirageText 'Профильная печать')
-$ui.ModeCaption.Margin=[Windows.Forms.Padding]::new(0,8,2,0)
-$ui.ModeSummary.Margin=[Windows.Forms.Padding]::new(0,8,0,0)
-$modeBadge.Controls.Add($ui.ModeCaption);$modeBadge.Controls.Add($ui.ModeSummary)
-$footer.Controls.Add($modeBadge,0,0)
 $show=New-Button (Get-VirageText 'Показать команду');$show.Add_Click({Show-Command});$footer.Controls.Add($show,1,0)
 $ui.OpenQueue=New-Button (Get-VirageText 'Open print queue');$ui.OpenQueue.Enabled=$false;$ui.OpenQueue.Add_Click({Show-WindowsPrintQueue});$footer.Controls.Add($ui.OpenQueue,2,0)
 $ui.Stop=New-Button (Get-VirageText 'Отмена печати');$ui.Stop.Enabled=$false;$ui.Stop.Add_Click({Stop-GuiJob});$footer.Controls.Add($ui.Stop,3,0)
 $toolTip.SetToolTip($ui.Stop,(Get-VirageText 'Останавливает текущий процесс RIP. Уже переданные принтеру данные могут продолжить печататься.'))
 $ui.Start=New-Button (Get-VirageText 'Сформировать PRN');$ui.Start.BackColor=[Drawing.Color]::FromArgb(35,95,150);$ui.Start.ForeColor=[Drawing.Color]::White
 $ui.Start.FlatStyle='Flat';$ui.Start.Add_Click({Start-GuiJob});$footer.Controls.Add($ui.Start,4,0);$root.Controls.Add($footer,0,2)
-$statusLine=New-Object Windows.Forms.TableLayoutPanel;$statusLine.ColumnCount=2;$statusLine.RowCount=1;$statusLine.Dock='Fill'
+$statusLine=New-Object Windows.Forms.TableLayoutPanel;$statusLine.ColumnCount=3;$statusLine.RowCount=1;$statusLine.Dock='Fill';$statusLine.Margin=[Windows.Forms.Padding]::new(3,0,3,0)
 [void]$statusLine.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent',100)))
+[void]$statusLine.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Absolute',210))
 [void]$statusLine.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Absolute',180)))
+$ui.StatusModel=New-Label ''
+$ui.StatusModel.AutoSize=$false;$ui.StatusModel.AutoEllipsis=$true;$ui.StatusModel.UseMnemonic=$false
+$ui.StatusModel.Dock='Fill';$ui.StatusModel.TextAlign='MiddleRight';$ui.StatusModel.ForeColor=Get-VirageThemeColor 'Muted'
 $ui.Status=New-Label (Get-VirageText 'Готово');$ui.Status.AutoSize=$false;$ui.Status.AutoEllipsis=$true
-$ui.Status.UseMnemonic=$false;$ui.Status.TextAlign='MiddleLeft';$ui.Status.Dock='Fill'
-$ui.Progress=New-Object Windows.Forms.ProgressBar;$ui.Progress.Dock='Fill';$ui.Progress.Margin=New-Object Windows.Forms.Padding(8,9,2,9)
-$statusLine.Controls.Add($ui.Status,0,0);$statusLine.Controls.Add($ui.Progress,1,0);$root.Controls.Add($statusLine,0,3)
+$ui.Status.UseMnemonic=$false;$ui.Status.TextAlign='MiddleLeft';$ui.Status.Dock='Fill';$ui.Status.Margin=[Windows.Forms.Padding]::new(3,0,8,0)
+$ui.Progress=New-Object Windows.Forms.ProgressBar;$ui.Progress.Dock='Fill';$ui.Progress.Margin=New-Object Windows.Forms.Padding(8,6,2,6)
+$statusLine.Controls.Add($ui.Status,0,0);$statusLine.Controls.Add($ui.StatusModel,1,0)
+$statusLine.Controls.Add($ui.Progress,2,0);$root.Controls.Add($statusLine,0,3)
 
 Initialize-PrintPreview $layoutTab
 Initialize-LengthFields
+foreach($control in @($ui.Direction,$ui.DropCode)){
+    $control.Add_SelectedIndexChanged({Update-PrintSummary})
+}
+$ui.FixedDrop.Add_CheckedChanged({Update-PrintSummary})
+$ui.Copies.Add_ValueChanged({Update-PrintSummary})
+$ui.Output.Add_TextChanged({Update-PrintSummary})
 foreach($radio in $ui.LengthUnits.Values){
     $radio.Add_CheckedChanged({param($sender) if($sender.Checked){Set-LengthUnit $sender.Tag}})
 }
@@ -489,22 +817,33 @@ $ui.Fit.Add_CheckedChanged({
 })
 $ui.Transport.Add_SelectedIndexChanged({Update-Transport;Request-InkStatus})
 $ui.Usb.Add_TextChanged({if($state.Ready -and (Get-Choice $ui.Transport) -eq 'USB'){Update-Transport}})
-$ui.Usb.Add_SelectionChangeCommitted({Request-InkStatus})
-$ui.Queue.Add_SelectionChangeCommitted({Request-InkStatus})
+$ui.Usb.Add_SelectionChangeCommitted({Select-VirageLocalPrinterModel 'USB';Request-InkStatus})
+$ui.Queue.Add_SelectionChangeCommitted({Select-VirageLocalPrinterModel 'RAW';Request-InkStatus})
 $ui.Usb.Add_Leave({if((Get-Choice $ui.Transport) -eq 'USB'){Request-InkStatus}})
-$ui.Queue.Add_Leave({if((Get-Choice $ui.Transport) -eq 'RAW'){Request-InkStatus}})
+$ui.Queue.Add_Leave({if((Get-Choice $ui.Transport) -eq 'RAW'){
+    if(-not $ui.Queue.SelectedItem){Select-VirageLocalPrinterModel 'RAW'}
+    Request-InkStatus
+}})
 $ui.HostBox.Add_Leave({if((Get-Choice $ui.Transport) -eq 'TCP'){Request-InkStatus}})
 $ui.Queue.Add_TextChanged({if($state.Ready -and (Get-Choice $ui.Transport) -eq 'RAW'){Update-Transport}else{Update-QueueShortcut}})
 $ui.HostBox.Add_TextChanged({if($state.Ready){Update-Transport}})
 $ui.Port.Add_ValueChanged({if($state.Ready){Update-Transport}})
 $ui.Form.Add_DragEnter({param($sender,$eventArgs) if(-not $state.Busy -and $eventArgs.Data.GetDataPresent([Windows.Forms.DataFormats]::FileDrop)){$eventArgs.Effect=[Windows.Forms.DragDropEffects]::Copy}})
-$ui.Form.Add_DragDrop({param($sender,$eventArgs) $files=$eventArgs.Data.GetData([Windows.Forms.DataFormats]::FileDrop);if($files.Count -gt 0){$ui.Input.Text=$files[0]}})
+$ui.Form.Add_DragDrop({param($sender,$eventArgs) $files=$eventArgs.Data.GetData([Windows.Forms.DataFormats]::FileDrop);if(-not $state.Busy -and $files.Count -gt 0){$ui.Input.Text=$files[0]}})
 $timer=New-Object Windows.Forms.Timer;$timer.Interval=100
-$timer.Add_Tick({try{Update-VirageSystemTheme;Pump-GuiJob;Pump-VirageQueueJobs;Pump-ToolProcess;Pump-InkStatus;Pump-Connection;Pump-RequestedInkStatus;Pump-PrintPreview}catch{Add-Log $_.Exception.Message}})
+$timer.Add_Tick({try{Update-VirageSystemTheme;Pump-GuiJob;Pump-VirageQueueJobs;Pump-ToolProcess;Pump-InkStatus;Pump-Connection;Pump-RequestedInkStatus;Pump-ViragePdfWork;Pump-PrintPreview}catch{Add-Log $_.Exception.Message}})
+$timer.Add_Tick({
+    if($state.PrnChannelRefreshAfter -and [datetime]::UtcNow -ge $state.PrnChannelRefreshAfter){
+        $state.PrnChannelRefreshAfter=$null
+        if($ui.Tabs.SelectedTab -eq $connectionTab.Page -and $ui.PrnPreview.Checked){
+            Update-PrnPreviewControls -RefreshChannels
+        }
+    }
+})
 $ui.Form.Add_FormClosing({param($sender,$eventArgs)
     if($state.DeviceTask){$eventArgs.Cancel=$true;$state.CloseAfterStatus=$true;return}
     if($state.Busy -and -not $state.Cancelled -and [Windows.Forms.MessageBox]::Show($ui.Form,(Get-VirageText 'Остановить текущий RIP и закрыть окно?'),'VirageRIP Light','YesNo','Question') -ne 'Yes'){$eventArgs.Cancel=$true;return}
-    if($state.Busy){$eventArgs.Cancel=$true;$state.CloseAfterJob=$true;if($state.Process){Stop-GuiJob};return};Save-UiSettings
+    if($state.Busy){$eventArgs.Cancel=$true;$state.CloseAfterJob=$true;Stop-GuiJob;return};Save-UiSettings
 })
 $ui.Form.Add_FormClosed({$timer.Stop();Close-PrintPreview;if($state.ConnectionWork){$state.ConnectionWork.Worker.Dispose()};if($state.ConnectClient){$state.ConnectClient.Dispose()};if($state.Process){$state.Process.Dispose()};if($state.CancelEvent){$state.CancelEvent.Dispose()}})
 Set-VirageSplashStatus $splash 'settings'
@@ -540,6 +879,13 @@ if($SelfTest){
     [Windows.Forms.Application]::DoEvents()
     $ui.Form.PerformLayout();$root.PerformLayout()
     if((Get-VirageLanguage) -ne 'en-US' -or $layoutTab.Page.Text -ne 'Layout'){throw 'English must be the default GUI language'}
+    $methodCell=$connectionTab.Body.GetPositionFromControl($ui.CheckConnection.Parent.Parent)
+    $fileCell=$connectionTab.Body.GetPositionFromControl($ui.TransportSections.File.Group)
+    if($methodCell.Row -ne $fileCell.Row -or $methodCell.Column -ne 0 -or $fileCell.Column -ne 1 -or
+       $ui.PrnPreview.Checked -or -not $toolTip.GetToolTip($ui.PrnPreview)){
+        throw 'PRN preview layout, default state or tooltip is incorrect'
+    }
+    if($ui.InkStatusGroup.Enabled -or $ui.InkRefresh.Enabled){throw 'Ink status is enabled for PRN output'}
     $beforeLanguage=Get-UiSettings
     $ui.Language.SelectedIndex=1
     if($layoutTab.Page.Text -ne 'Размещение' -or (Get-VirageLanguage) -ne 'ru-RU'){throw 'Russian language switch failed'}
@@ -560,14 +906,20 @@ if($SelfTest){
             if($current[$key] -ne $languageSettings[$key]){throw ('Localization changed setting '+$key+' in '+$languageChoice.Value)}
         }
         $mmRadio=$ui.LengthUnits['mm'];$inRadio=$ui.LengthUnits['in']
-        if($mmRadio.Top -ne $inRadio.Top -or $mmRadio.Right -gt $inRadio.Left -or
-           -not $unitPanel.ClientRectangle.Contains($inRadio.Bounds)){
-            throw ('Measurement unit options do not fit in {0}: {1}, {2}, available {3}' -f $languageChoice.Value,$mmRadio.Bounds,$inRadio.Bounds,$unitPanel.ClientRectangle)
+        $portraitRadio=$ui.OrientationChoices['portrait'];$landscapeRadio=$ui.OrientationChoices['landscape']
+        if($mmRadio.Top -ne $inRadio.Top -or $portraitRadio.Top -ne $landscapeRadio.Top -or
+           ($unitPanel.Left+$mmRadio.Left) -ne ($ui.Orientation.Left+$portraitRadio.Left) -or
+           ($unitPanel.Left+$inRadio.Left) -ne ($ui.Orientation.Left+$landscapeRadio.Left) -or
+           $portraitRadio.Right -gt $landscapeRadio.Left -or $portraitRadio.Width -lt $portraitRadio.PreferredSize.Width -or $landscapeRadio.Width -lt $landscapeRadio.PreferredSize.Width -or
+           -not $unitPanel.ClientRectangle.Contains($inRadio.Bounds) -or
+           -not $ui.Orientation.ClientRectangle.Contains($landscapeRadio.Bounds)){
+            throw ('Unit and orientation options must fit in aligned columns in '+$languageChoice.Value)
         }
         $toolbar=$ui.PreviewToolbar;$toolbar.PerformLayout()
-        if($toolbar.Controls.Count -ne 9 -or $toolbar.Controls[4] -ne $ui.PreviewFill -or
-           $toolbar.Controls[5] -ne $ui.PreviewFillPage -or $toolbar.Controls[6] -ne $ui.Flip -or
-           $toolbar.Top -ge $ui.PreviewCanvas.Top){throw 'Preview commands must be above the sheet, in toolbar order'}
+        if($toolbar.Controls.Count -ne 12 -or $toolbar.Controls[5] -ne $ui.PreviewFill -or
+           $toolbar.Controls[6] -ne $ui.PreviewFillPage -or $toolbar.Controls[7] -ne $ui.Flip -or
+           $toolbar.Controls[8] -ne $ui.Negative -or $toolbar.Controls[9] -ne $ui.PreviewRotate -or
+           $toolbar.Controls[11] -ne $ui.PreviewPanorama -or $toolbar.Parent.Top -ge $ui.PreviewCanvasHost.Top){throw 'Preview commands must be above the sheet, in toolbar order'}
         foreach($button in $toolbar.Controls){
             if($button.Text -or -not $toolTip.GetToolTip($button) -or
                $button.AccessibleName -ne $toolTip.GetToolTip($button) -or
@@ -580,10 +932,15 @@ if($SelfTest){
             throw ('Preview alignment tooltips do not follow the language '+$languageChoice.Value)
         }
         $measurements=$ui.PreviewWidth.Parent
-        if($ui.PreviewTop.Top -ne $ui.PreviewLeft.Top -or $ui.PreviewWidth.Top -ne $ui.PreviewHeight.Top -or
-           $ui.PreviewTop.Left -ne $ui.PreviewWidth.Left -or $ui.PreviewLeft.Left -ne $ui.PreviewHeight.Left -or
-           -not $measurements.ClientRectangle.Contains($ui.PreviewHeight.Bounds)){
-            throw ('Preview fields are misaligned in '+$languageChoice.Value)
+        $fields=@($ui.PreviewTop,$ui.PreviewLeft,$ui.PreviewWidth,$ui.PreviewHeight)
+        $previousRight=0
+        foreach($field in $fields){
+            if($field.DecimalPlaces -ne 2 -or $field.Top -ne $ui.PreviewTop.Top -or $field.Left -lt $previousRight -or
+               -not $measurements.ClientRectangle.Contains($field.Bounds) -or
+               -not $toolTip.GetToolTip($field) -or $field.AccessibleName -ne $toolTip.GetToolTip($field)){
+                throw ('Preview fields must fit on one row and have localized hints in '+$languageChoice.Value)
+            }
+            $previousRight=$field.Right
         }
         for($index=0;$index -lt $ui.Dither.Items.Count;$index++){
             $ui.Dither.SelectedIndex=$index
@@ -624,8 +981,10 @@ if($SelfTest){
     }
     $printerPaper=$printTab.Body.GetControlFromPosition(0,0)
     if($ui.Direction.Parent.Parent -ne $printerPaper -or $ui.Dither.Parent.Parent -ne $printerPaper){throw 'Direction and dithering must be in Printer and paper'}
-    $transportRow=$ui.Transport.Parent.GetRow($ui.Transport)
-    if($ui.CheckConnection.Parent -ne $ui.Transport.Parent -or $ui.CheckConnection.Parent.GetRow($ui.CheckConnection) -ne $transportRow){throw 'Connection button is not beside transport'}
+    $transportTable=$ui.CheckConnection.Parent
+    $transportRow=$transportTable.GetRow($transportHost)
+    if($ui.Transport.Parent -ne $transportHost -or $transportHost.Parent -ne $transportTable -or
+       $transportTable.GetRow($ui.CheckConnection) -ne $transportRow){throw 'Connection button is not beside transport'}
     if($ui.TargetChannels.DropDownStyle -ne 'DropDownList' -or ($ui.TargetChannels.Items.Value -join ',') -ne '1,2,3,4,5,6,7,8,9,10' -or
        (Get-Choice $ui.TargetChannels) -ne '8'){throw 'Calibration channel choices or default differ'}
     foreach($type in @('calibration','linearization')){
@@ -638,12 +997,47 @@ if($SelfTest){
 
 
     if($ui.Tabs.TabPages[0] -ne $layoutTab.Page -or $layoutTab.Body.GetControlFromPosition(0,0) -ne $imageSection.Group){throw 'Placement must be first, with Image above placement settings'}
+    $placementTable=$sizeRow.Parent
+    if($placementTable.GetRow($ui.Rotation) -ne $placementTable.GetRow($ui.Orientation)+1 -or
+        $placementTable.GetRow($ui.Fit) -ne $placementTable.GetRow($ui.Rotation)+1 -or
+        $placementTable.GetColumn($ui.Fit) -ne $placementTable.GetColumn($ui.Rotation)){
+        throw 'Rotation must follow orientation, then the scaling caption and Fit on one row'
+    }
+    if($placementTable.GetRow($positionCaption) -ne $placementTable.GetRow($ui.PositionFields) -or
+        $placementTable.GetColumn($ui.PositionFields) -ne $placementTable.GetColumn($sizeRow) -or
+        $positionCaption.GetControlFromPosition(0,0) -ne $ui.Position -or
+        $ui.PositionFields.GetControlFromPosition(0,0) -ne $ui.TopMm -or
+        $ui.PositionFields.GetControlFromPosition(2,0) -ne $ui.LeftMm -or
+        -not $toolTip.GetToolTip($ui.Fit) -or -not $toolTip.GetToolTip($ui.Position)){
+        throw 'Position must precede its coordinate editors on the same row'
+    }
+    if($copyPanel.Parent -ne $unitPanel -or $ui.Copies.Parent -ne $copyPanel -or
+        $unitPanel.GetColumn($copyPanel) -ne 2){
+        throw 'Copies must be to the right of the measurement units'
+    }
+    if($placementTable.GetRow($sizeRow) -ne $placementTable.GetRow($ui.Fit)+1 -or
+        $placementTable.GetColumn($sizeRow) -ne $placementTable.GetColumn($ui.Rotation) -or
+        $sizeRow.GetControlFromPosition(0,0) -ne $ui.PreviewScale -or
+        $sizeRow.GetControlFromPosition(1,0) -ne $sizeCaption -or
+        $sizeRow.GetControlFromPosition(2,0) -ne $ui.Dpi){
+        throw 'Scale percentage must be followed by size without fitting on the same row'
+    }
+    if($ui.PreviewCanvasHost.Parent.RowCount -ne 4 -or $ui.PreviewCanvasHost.Parent.RowStyles[1].SizeType -ne 'Percent'){
+        throw 'Preview canvas must use the freed row height'
+    }
     if($ui.Gamma.Minimum -ne -15 -or $ui.Gamma.Maximum -ne 15 -or $ui.Limit.Minimum -ne -50 -or $ui.Limit.Maximum -ne 50){throw 'Adjustment ranges differ'}
     Set-ConnectionResult $true 'Self-test'
     if((Get-VirageSystemTheme) -ne 'contrast' -and $ui.CheckConnection.BackColor -ne [Drawing.Color]::SeaGreen){throw 'Connection success must remain green'}
     $themeSettings=Get-UiSettings
-    Add-Log 'Self-test diagnostic warning' -Role Warning
-    $warningStart=$ui.Log.Text.LastIndexOf('Self-test diagnostic warning',[StringComparison]::Ordinal)
+    Add-Log 'TIFF: warning: Self-test diagnostic warning'
+    Add-Log 'RASTER source_bits=8 raster_bits=16'
+    Add-Log 'virage-print: INK mode_density=0.4398 applied_once=1 source=calibration'
+    Add-Log 'RESAMPLE method=lanczos3 lanczos_65=none'
+    $warningStart=$ui.Log.Text.LastIndexOf('TIFF: warning:',[StringComparison]::Ordinal)
+    $detailStart=$ui.Log.Text.LastIndexOf('Self-test diagnostic warning',[StringComparison]::Ordinal)
+    $metricStarts=@(foreach($metric in 'source_bits=8','mode_density=0.4398','lanczos_65=none'){
+        $ui.Log.Text.LastIndexOf($metric,[StringComparison]::Ordinal)
+    })
     $selectedTab=$ui.Tabs.SelectedTab
     foreach($mode in @('dark','light','contrast','dark')){
         Apply-VirageTheme $mode
@@ -652,7 +1046,14 @@ if($SelfTest){
         Apply-VirageTheme $mode
         $ui.Log.Select($warningStart,1)
         $palette=Get-VirageThemePalette $mode
-        if($ui.Log.SelectionColor.ToArgb() -ne $palette.Warning.ToArgb()){throw ('Theme refresh erased the diagnostic warning color: '+$mode)}
+        $diagnosticColors=Get-DiagnosticColors
+        if($ui.Log.SelectionColor.ToArgb() -ne $diagnosticColors.Warning.ToArgb()){throw ('Theme refresh erased the diagnostic warning color: '+$mode)}
+        $ui.Log.Select($detailStart,1)
+        if($ui.Log.SelectionColor.ToArgb() -ne $diagnosticColors.Default.ToArgb()){throw ('Diagnostic details inherited the warning color: '+$mode)}
+        foreach($metricStart in $metricStarts){
+            $ui.Log.Select($metricStart,1)
+            if($ui.Log.SelectionColor.ToArgb() -ne $diagnosticColors.Key.ToArgb()){throw ('Diagnostic metric lost its highlight: '+$mode)}
+        }
         if($ui.Command.BackColor.ToArgb() -ne $palette.Field.ToArgb()){throw ('Command field theme failed: '+$mode)}
         if($ui.Model.ForeColor.ToArgb() -ne $palette.FieldText.ToArgb()){throw ('Combo foreground theme failed: '+$mode)}
         if($mode -ne 'contrast' -and $ui.CheckConnection.BackColor -ne [Drawing.Color]::SeaGreen){throw 'Theme change erased connection-success green'}
@@ -686,6 +1087,9 @@ if($SelfTest){
     for($cycle=0;$cycle -lt 10;$cycle++){
         foreach($unit in @('in','mm')){
             $ui.LengthUnits[$unit].Checked=$true
+            foreach($control in @($ui.LeftMm,$ui.TopMm,$ui.PreviewLeft,$ui.PreviewTop,$ui.PreviewWidth,$ui.PreviewHeight)){
+                if($control.DecimalPlaces -ne 2){throw 'Placement fields must show two decimal places in both units'}
+            }
             $converted=Get-UiSettings
             foreach($key in @('WidthMm','HeightMm','LeftMm','TopMm')){if($converted[$key] -ne $unitSettings[$key]){throw ('Unit switch changed physical '+$key)}}
             $converted.Page='Custom';$converted.Position=$true;$converted.Transport='File';$converted.Output=$unitSettings.Output
@@ -714,13 +1118,29 @@ if($SelfTest){
         foreach($control in @($lengthSnapshot.Keys)){Set-LengthMm $control $lengthSnapshot[$control]}
     }
 
-    if(-not $PreviewSelfTest){
     $singleOutput=Join-Path $TestWorkDirectory 'single.prn';$ui.Output.Text=$singleOutput
+    $ui.PrnPreview.Checked=$true
+    if(-not $ui.PrnColor.Enabled -or -not $ui.PrnChannels.Enabled -or -not $ui.PrnUnweave.Enabled){
+        throw 'PRN preview options did not become available'
+    }
+    $ui.PrnColor.SelectedIndex=2
+    $channelCheck=@($ui.PrnChannelChecks|Where-Object{$_.Tag.Name -eq (Get-Choice $ui.CalSlot)})
+    if($channelCheck.Count -ne 1 -or -not $channelCheck[0].Enabled -or
+       @($ui.PrnChannelChecks|Where-Object{$_.Enabled}).Count -ne 1){throw 'Wrong channels for single-ink calibration'}
+    $channelCheck[0].Checked=$true
+    if(-not $PreviewSelfTest){
     Start-GuiJob
     $deadline=[datetime]::Now.AddSeconds(30)
     while($state.Busy -and [datetime]::Now -lt $deadline){Pump-GuiJob;[Windows.Forms.Application]::DoEvents();Start-Sleep -Milliseconds 10}
     if($state.Busy -or -not(Test-Path -LiteralPath $singleOutput) -or (Get-Item -LiteralPath $singleOutput).Length -le 128 -or $ui.Status.ForeColor.ToArgb() -ne (Get-VirageThemeColor 'Success').ToArgb()){throw ('GUI single-channel file job failed: '+$ui.Log.Text)}
     $ui.ModeProfile.Checked=$true
+    if($ui.InkStatusGroup.Enabled -or $ui.InkRefresh.Enabled){throw 'A completed PRN job enabled ink status'}
+    $prnWindow=@($ui.Form.OwnedForms|Where-Object{$_.Name -eq 'ViragePrnPreview'})
+    if($prnWindow.Count -ne 1 -or -not $prnWindow[0].Text.EndsWith('single.prn')){throw 'The completed PRN did not open a preview'}
+    $prnWindow[0].Close();$ui.PrnPreview.Checked=$false
+    if($ui.PrnColor.Enabled -or $ui.PrnChannels.Enabled -or $ui.PrnUnweave.Enabled){
+        throw 'PRN preview options remained available with preview off'
+    }
     for($k=0;$k -lt 3;$k++){
         $curvePath=Join-Path $TestWorkDirectory ('curve'+$k+'.quad');$lines=New-Object 'Collections.Generic.List[string]'
         $lines.Add('## QuadToneRIP K,C,M,Y')
@@ -737,6 +1157,9 @@ if($SelfTest){
     Start-GuiJob;$deadline=[datetime]::Now.AddSeconds(30)
     while($state.Busy -and [datetime]::Now -lt $deadline){Pump-GuiJob;[Windows.Forms.Application]::DoEvents();Start-Sleep -Milliseconds 10}
     if($state.Busy -or -not(Test-Path -LiteralPath $blendOutput) -or (Get-Item -LiteralPath $blendOutput).Length -le 128 -or $ui.Status.ForeColor.ToArgb() -ne (Get-VirageThemeColor 'Success').ToArgb()){throw ('GUI three-curve file job failed: '+$ui.Log.Text)}
+    if(@($ui.Form.OwnedForms|Where-Object{$_.Name -eq 'ViragePrnPreview'}).Count){
+        throw 'An unchecked PRN preview setting opened a window'
+    }
     Set-BlendGroup 1 ([int[]]@(40,30,30));$ui.WeightSliders[1][0].Value=90
     if($ui.Weights[0][0].Value -ne 10 -or $ui.Weights[1][0].Value -ne 90 -or $ui.Weights[2][0].Value -ne 0){throw 'Cyclic sliders differ'}
     $ui.Weights[1][0].Value=0
@@ -773,8 +1196,43 @@ if($SelfTest){
             Pump-PrintPreview;[Windows.Forms.Application]::DoEvents();Start-Sleep -Milliseconds 20
         }
         if(-not $state.Preview.Image -or -not $state.Preview.Pose){throw ('Native preview failed: '+$ui.PreviewInfo.Text)}
+        $blackLabel=$ui.Black.SelectedItem.Label
+        if(-not $ui.PrintSummaryRows.Mode.Value.Text.Contains((Get-VirageText '8 бит на канал')) -or
+            -not $ui.PrintSummaryRows.Mode.Value.Text.Contains($blackLabel)){
+            throw 'Mode summary must report source depth and the selected black ink'
+        }
+        $savedCaps=$state.Capabilities
+        try{
+            $state.Capabilities=Get-VirageCapabilities $runtime 'escp2-xp750'
+            Update-PrintSummary
+            if($ui.PrintSummaryRows.Mode.Value.Text.Contains($blackLabel) -or
+                -not $ui.PrintSummaryRows.Mode.Value.Text.Contains((Get-VirageText '8 бит на канал'))){
+                throw 'Mode summary must omit the black position on XP-750'
+            }
+        }finally{
+            $state.Capabilities=$savedCaps
+            Update-PrintSummary
+        }
+        if($state.Capabilities.RasterDepthSupported){
+            $savedDepth=$ui.RasterDepth.SelectedIndex
+            try{
+                $ui.RasterDepth.SelectedIndex=2
+                if(-not $ui.PrintSummaryRows.Mode.Value.Text.Contains((Get-VirageText '16 бит на канал'))){throw 'Mode summary must report the chosen raster depth'}
+            }finally{$ui.RasterDepth.SelectedIndex=$savedDepth}
+        }
         if($state.Preview.Meta.source_width -ne 64 -or $state.Preview.Meta.source_height -ne 96){throw 'Native thumbnail source dimensions differ'}
         $nativePreviewTested=$true
+        <#
+        .SYNOPSIS
+        Waits for the native preview layout during the GUI self-test and reports diagnostics on timeout.
+
+        .DESCRIPTION
+        Pumps Windows messages during the self-test wait so results can be applied on the UI
+        thread.
+
+        .INPUTS
+        None.
+        #>
         function Wait-PreviewConfirmation {
             $state.Preview.Due=[datetime]::MinValue;$deadline=[datetime]::Now.AddSeconds(30)
             $p=$state.Preview
@@ -786,6 +1244,39 @@ if($SelfTest){
             }
         }
         $ui.Tabs.SelectedTab=$layoutTab.Page;[Windows.Forms.Application]::DoEvents()
+        Wait-PreviewConfirmation
+        $state.Preview.Crop=@(4,4,50,80)
+        $state.Preview.CropSource=$state.Preview.DesiredSource
+        Request-PreviewUpdate;Wait-PreviewConfirmation
+        Move-PreviewFromKey ([Windows.Forms.KeyEventArgs]::new([Windows.Forms.Keys]::Delete))
+        if($ui.Input.Text -or $state.Preview.Pose -or $state.Preview.Image -or
+           @($state.Preview.Crop).Count -or -not (Test-Path -LiteralPath $source -PathType Leaf)){
+            throw 'Delete must clear the cropped preview and preserve the source file'
+        }
+        $ui.Input.Text=$source
+        Wait-PreviewConfirmation
+        if($state.Preview.Pose.source_width -ne 64 -or $state.Preview.Pose.source_height -ne 96){
+            throw 'Reopening the source after Delete must restore the full frame'
+        }
+        if($fullPhotoRotation){
+            $savedRotation=$ui.Rotation.SelectedIndex
+            $expectedAngle=$state.Preview.Pose.rotation
+            $savedCrop=@($state.Preview.Crop)
+            foreach($click in 1..4){
+                $expectedAngle=($expectedAngle+90)%360
+                $ui.PreviewRotate.PerformClick()
+                Wait-PreviewConfirmation
+                $printArguments=New-VirageJobArguments (Get-UiSettings) $state.Capabilities
+                $rotateIndex=[array]::IndexOf($printArguments,'--rotate')
+                if((Get-Choice $ui.Rotation) -ne [string]$expectedAngle -or $state.Preview.Pose.rotation -ne $expectedAngle -or
+                   $rotateIndex -lt 0 -or $printArguments[$rotateIndex+1] -ne [string]$expectedAngle -or
+                   ($state.Preview.Crop -join ',') -ne ($savedCrop -join ',')){
+                    throw 'Toolbar rotation must agree with the preview and print command and preserve the crop'
+                }
+            }
+            $ui.Rotation.SelectedIndex=$savedRotation
+            Wait-PreviewConfirmation
+        }
         $ui.PreviewWidth.Value=[decimal]22.4;Wait-PreviewConfirmation
         if([math]::Abs((Get-LengthMm $ui.PreviewWidth)-22.4) -gt 0.001 -or [math]::Abs((Get-LengthMm $ui.PreviewHeight)-33.6) -gt 0.001){
             throw 'Portrait size inputs must preserve physical proportions'
@@ -837,7 +1328,7 @@ if($SelfTest){
             $ui.LengthUnits['mm'].Checked=$true
         }
         $ui.Fit.Checked=$true;Wait-PreviewConfirmation;$ui.PreviewCanvas.Refresh()
-        if(-not $state.Preview.PageRect.Equals($pageBeforeClip) -or $ui.PreviewClipInfo.Visible){
+        if(-not $state.Preview.PageRect.Equals($pageBeforeClip) -or $state.Preview.Clipped){
             throw 'Fit must restore placement without changing paper zoom or leaving a clipping warning'
         }
         if($ui.PreviewInfo.Text -notmatch 'Shift'){throw 'Keyboard help must be visible under the preview'}
@@ -846,8 +1337,17 @@ if($SelfTest){
         $point=New-Object Drawing.Point(([int]($rect.X+$rect.Width/2)),([int]($rect.Y+$rect.Height/2)))
         Begin-PreviewDrag $point
         if(-not $state.Preview.Drag){throw 'Native preview drag did not start'}
+        $dragSequence=$state.Preview.Sequence
+        $savedPrintLeft=Get-LengthMm $ui.LeftMm
         Move-PreviewDrag (New-Object Drawing.Point(($point.X+19),($point.Y+23)))
+        Pump-PrintPreview
+        if($state.Preview.Sequence -ne $dragSequence -or (Get-LengthMm $ui.LeftMm) -ne $savedPrintLeft){
+            throw 'Mouse move must not update print fields or run a native preview query'
+        }
         $dragX=[double]$state.Preview.Pose.left_pt;$dragY=[double]$state.Preview.Pose.top_pt
+        if([math]::Abs([double](Get-LengthMm $ui.PreviewLeft)-$dragX*25.4/72) -gt 0.00001){
+            throw 'Preview coordinates must follow the image during mouse move'
+        }
         End-PreviewDrag
         if(-not $state.Preview.Pose -or [math]::Abs($state.Preview.Pose.left_pt-$dragX) -gt 0.00001 -or [math]::Abs($state.Preview.Pose.top_pt-$dragY) -gt 0.00001){throw 'Mouse release must preserve displayed placement while querying native layout'}
         Wait-PreviewConfirmation
@@ -929,6 +1429,16 @@ if($SelfTest){
         $ui.Flip.Checked=$true;Request-PreviewUpdate;Wait-PreviewConfirmation
         $mirrorFlag=if($state.Capabilities.MirrorAxisSupported){'--mirror-axis'}else{'--flip'}
         if(-not $state.Preview.RenderFlip -or (New-ViragePreviewArguments (Get-UiSettings) $state.Capabilities 'Layout') -notcontains $mirrorFlag){throw 'Flip must reach preview and print'}
+        if($state.Capabilities.NegativeSupported){
+            $tone=$state.Preview.Image.GetPixel(0,0).R
+            $ui.Negative.Checked=$true;Wait-PreviewConfirmation
+            if([math]::Abs($state.Preview.Image.GetPixel(0,0).R+$tone-255) -gt 1 -or
+               (New-VirageJobArguments (Get-UiSettings) $state.Capabilities) -notcontains '--negative'){
+                throw 'Negative must invert the preview and reach the print command'
+            }
+            $ui.Negative.Checked=$false;Wait-PreviewConfirmation
+            if($state.Preview.Image.GetPixel(0,0).R -ne $tone){throw 'Negative toggle did not restore the original thumbnail'}
+        }
         # Exercise all eight handles against the native layout in both views.
         foreach($orientationIndex in @(0,1)){
             Reset-PreviewCrop;Wait-PreviewConfirmation
@@ -1008,13 +1518,13 @@ if($SelfTest){
                     if([math]::Abs($pageFill.left_pt-$left) -gt 0.001 -or [math]::Abs($pageFill.top_pt-$top) -gt 0.001 -or
                        [math]::Abs($pageFill.width_pt-($right-$left)) -gt 0.001 -or
                        [math]::Abs($pageFill.height_pt-($bottom-$top)) -gt 0.001 -or
-                       $ui.Fit.Checked -or $ui.Position.Checked -or $ui.PreviewClipInfo.Visible -or
+                       $ui.Fit.Checked -or $ui.Position.Checked -or $state.Preview.Clipped -or
                        (New-ViragePreviewArguments (Get-UiSettings) $state.Capabilities 'Layout') -notcontains '--stretch-to-printable'){
                         throw 'Fill Page must stretch the entire photo to all four printable margins'
                     }
                 }
-                $ui.PreviewToolbar.Controls[3].PerformClick();Wait-PreviewConfirmation
-                if(-not $ui.Fit.Checked -or $ui.PreviewClipInfo.Visible){throw 'Fit must restore the full image after Fill Photo'}
+                $ui.PreviewToolbar.Controls[4].PerformClick();Wait-PreviewConfirmation
+                if(-not $ui.Fit.Checked -or $state.Preview.Clipped){throw 'Fit must restore the full image after Fill Photo'}
 
                 $fitWidth=Get-PreviewFitWidth $state.Preview.Pose
                 $ui.PreviewScale.Value=160;Wait-PreviewConfirmation
@@ -1105,6 +1615,6 @@ if($SelfTest){
     $report=[ordered]@{tabs=@($ui.Tabs.TabPages|ForEach-Object{$_.Text});models=$models.Count;driver=(Get-Choice $ui.Model);resolutions=$state.Capabilities.Options.Resolution.Count;pages=$state.Capabilities.Pages.Count;gamma=@([int]$ui.Gamma.Minimum,[int]$ui.Gamma.Maximum);limit=@([int]$ui.Limit.Minimum,[int]$ui.Limit.Maximum);rasterDepthChoices=$ui.RasterDepth.Items.Count;rasterDepthSupported=$state.Capabilities.RasterDepthSupported;physicalPrintJobs=0;sourceImageDecoded=$false;connectionSuccessGreen=$true;singleChannelFileJob=(-not [bool]$PreviewSelfTest);threeCurveFileJob=(-not [bool]$PreviewSelfTest);ownedProcessStop=(-not [bool]$PreviewSelfTest);cooperativeCancelEvent=(-not [bool]$PreviewSelfTest);boundedLog=(-not [bool]$PreviewSelfTest);cyclicSliders=(-not [bool]$PreviewSelfTest);allToneAndSplitTone=(-not [bool]$PreviewSelfTest);language=(Get-VirageLanguage);languageSwitchPreservesIds=$true;languagesTested=$languagesTested;wordmarkSingleControl=($ui.Wordmark.Text -eq "VirageRIP Light");orientationChoices=$ui.OrientationChoices.Count;previewColumns=$ui.LayoutColumns.ColumnCount;previewTab=$layoutTab.Page.Text;previewFreePlacement=([bool]$state.Capabilities.ClippingSupported);previewScaleBoundToCLI=$true;nativePreviewRuntimeTested=$nativePreviewTested;nativeDragRoundTrip=$nativeDragRoundTrip;landscapeDragRoundTrip=$landscapeDragRoundTrip;landscapePrintStartRight=$true;portraitImageMatchesNativeOrientation=$true;systemTheme=$script:viragePalette.Mode;themeSwitchPreservesIds=$true;highContrastPaletteTested=$true;splashShown=([bool]$splash -and $splash.State.Shown);splashClosed=([bool]$splash -and $splash.State.Closed);imageSectionFirst=$true;lengthUnitsTested=2;lengthUnitCliInvariant=$true;lengthUnitPreferenceRoundTrip=$true;cropResetPreservesScale=$nativePreviewTested;atomicCropReset=$nativePreviewTested;horizontalFlip=$true;previewCornerResizeAndCrop=$nativePreviewTested;fitCheckboxClearsManualPosition=$true;fitCheckboxCentersNativeLayout=$nativeDragRoundTrip}
     if($ReportPath){[IO.File]::WriteAllText($ReportPath,($report|ConvertTo-Json -Depth 5),(New-Object Text.UTF8Encoding($false)))}
     $report|ConvertTo-Json -Depth 5
-    Close-PrintPreview;$ui.Form.Dispose();$timer.Dispose();$font.Dispose();$toolTip.Dispose();if($guiIcon){$guiIcon.Dispose()};exit 0
+    Close-PrintPreview;$ui.Form.Dispose();$timer.Dispose();$layoutNumberFont.Dispose();$font.Dispose();$toolTip.Dispose();if($guiIcon){$guiIcon.Dispose()};exit 0
 }
-try{$timer.Start();[Windows.Forms.Application]::Run($ui.Form)}finally{Stop-VirageSplash $splash;$timer.Dispose();$ui.Form.Dispose();$font.Dispose();$toolTip.Dispose();if($guiIcon){$guiIcon.Dispose()}}
+try{$timer.Start();[Windows.Forms.Application]::Run($ui.Form)}finally{Stop-VirageSplash $splash;$timer.Dispose();$ui.Form.Dispose();$layoutNumberFont.Dispose();$font.Dispose();$toolTip.Dispose();if($guiIcon){$guiIcon.Dispose()}}

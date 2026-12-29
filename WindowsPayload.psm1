@@ -1,8 +1,30 @@
 # SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
+
+<#
+.SYNOPSIS
+Shared Windows packaging functions for VirageRIP Light.
+
+.DESCRIPTION
+Internal module used by Package-Windows.ps1 and Build-InnoSetup.ps1.
+It selects package files, calculates their SHA-256 checksums, creates ZIP
+archives and copies files into the installer staging directory.
+
+To read help from the project root, run:
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module .\WindowsPayload.psm1 -ErrorAction Stop; Get-Help New-VirageZip -Detailed"
+
+Import-Module makes New-VirageZip available to Get-Help in that session.
+This command displays help without creating a ZIP.
+#>
+
+$ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Version.ps1')
 
+<#
+.SYNOPSIS
+Reads the built version and checks the architecture of the Windows executables.
+#>
 function Get-ViragePackageInfo([string]$Distribution,[string]$ExpectedVersion) {
     $exe=Join-Path $Distribution 'virage-print.exe'
     $reported=(& $exe --version) -join "`n"
@@ -13,7 +35,7 @@ function Get-ViragePackageInfo([string]$Distribution,[string]$ExpectedVersion) {
     if($ExpectedVersion -and $version -cne $ExpectedVersion){
         throw "The requested version $ExpectedVersion differs from the built runtime $version."
     }
-    $executables=@('virage-print.exe','virage-submit.exe','virage-curves.exe','virage-models.exe',
+    $executables=@('virage-print.exe','virage-submit.exe','virage-curves.exe',
         'virage-options.exe','virage-unprint.exe','testpattern.exe','escputil.exe','VirageRIP.exe')
     $architecture=$null
     foreach($name in $executables){
@@ -38,6 +60,10 @@ function Get-ViragePackageInfo([string]$Distribution,[string]$ExpectedVersion) {
     }
 }
 
+<#
+.SYNOPSIS
+Validates the runtime catalog and returns the files for the Windows package.
+#>
 function Get-VirageRuntimeFiles([string]$Distribution,$Info) {
     $catalog=Get-Content -LiteralPath (Join-Path $Distribution 'Gui/Locales/catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $languages=@($catalog.languages | ForEach-Object code)
@@ -65,11 +91,12 @@ function Get-VirageRuntimeFiles([string]$Distribution,$Info) {
         }
     }
 
-    $paths=@($Info.Executables)+@('AUTHORS','LICENSE','LICENSE_WINDOWS.txt','heads.json','README_WINDOWS_EN.txt',
+    $paths=@($Info.Executables)+@('AUTHORS','LICENSE','LICENSE_WINDOWS.txt','README_WINDOWS_EN.txt',
         'README_WINDOWS_RU.txt','GUI_README_EN.txt','GUI_README_RU.txt','TESTPATTERN_RU.txt')
-    $gui=@('Start-VirageRIP.ps1','Virage.Gui.Core.psm1','Virage.Gui.Forms.ps1','Virage.Gui.Preview.ps1',
+    $gui=@('Start-VirageRIP.ps1','Virage.Gui.Core.psm1','Virage.Gui.PrnPreview.psm1','Virage.Gui.Pdf.psm1','Virage.Gui.Forms.ps1','Virage.Gui.Preview.ps1',
         'Virage.Gui.Localization.psm1','Virage.Gui.Splash.ps1','Virage.Gui.Theme.ps1','Virage.Gui.Tools.ps1',
-        'english.json','Assets/VirageRIP-logo-v2.png','Assets/VirageRIP-logo-v2.png.license','Locales/catalog.json','Locales/messages.json')
+        'english.json','Assets/VirageRIP-logo-v2.png','Assets/VirageRIP-logo-v2.png.license','Assets/VirageRIP-icon-v2.png','Assets/VirageRIP-icon-v2.png.license',
+        'Assets/VirageRIP-winter.jpg','Assets/VirageRIP-winter.jpg.license','Locales/catalog.json','Locales/messages.json')
     $paths+=@($gui | ForEach-Object { "Gui/$_" })
     $paths+=@($languages | ForEach-Object { "Gui/Locales/$_.json" })
     $paths+=@('01-gray-patch','02-gray-gradients','03-rgb-separation-10','04-linearization-21',
@@ -108,6 +135,10 @@ function Get-ViragePackageFile([string]$Root,[string]$Relative) {
     return $item.FullName
 }
 
+<#
+.SYNOPSIS
+Returns the source files selected by the source package manifest.
+#>
 function Get-VirageSourceFiles([string]$Project) {
     $manifestPath=Join-Path $Project 'Core/packaging/windows/source-package-files.json'
     $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -135,6 +166,10 @@ function Get-VirageSourceFiles([string]$Project) {
     return @($selected | Sort-Object)
 }
 
+<#
+.SYNOPSIS
+Calculates SHA-256 checksums for the selected package files.
+#>
 function Get-VirageChecksums([string]$Root,[string[]]$Paths) {
     $hashes=[ordered]@{}
     foreach($name in $Paths){
@@ -144,6 +179,10 @@ function Get-VirageChecksums([string]$Root,[string[]]$Paths) {
     return $hashes
 }
 
+<#
+.SYNOPSIS
+Formats a checksum map for SHA256SUMS.txt.
+#>
 function Format-VirageChecksums($Checksums) {
     $lines=foreach($key in $Checksums.Keys){'{0}  {1}' -f $Checksums[$key],$key}
     return ($lines -join "`n")+"`n"
@@ -166,12 +205,20 @@ function Get-ViragePackageMetadata([string]$Directory,$Info,$Checksums,[string]$
     return ($metadata | ConvertTo-Json -Depth 4)+"`n"
 }
 
+<#
+.SYNOPSIS
+Writes PACKAGE_INFO.json and SHA256SUMS.txt to a staging directory.
+#>
 function Write-ViragePackageMetadata([string]$Directory,$Info,$Checksums,[string]$Kind) {
     $encoding=[Text.UTF8Encoding]::new($false)
     [IO.File]::WriteAllText((Join-Path $Directory 'PACKAGE_INFO.json'),(Get-ViragePackageMetadata $Directory $Info $Checksums $Kind),$encoding)
     [IO.File]::WriteAllText((Join-Path $Directory 'SHA256SUMS.txt'),(Format-VirageChecksums $Checksums),$encoding)
 }
 
+<#
+.SYNOPSIS
+Stages package files and verifies their SHA-256 checksums after copying.
+#>
 function Copy-ViragePackageFiles([string]$Source,[string]$Destination,$Checksums) {
     foreach($name in $Checksums.Keys){
         $target=Join-Path $Destination $name
@@ -181,12 +228,25 @@ function Copy-ViragePackageFiles([string]$Source,[string]$Destination,$Checksums
     }
 }
 
+<#
+.SYNOPSIS
+Writes a .sha256 sidecar for a finished package and returns its hash.
+#>
 function Write-VirageFileHash([string]$Path) {
     $hash=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText(($Path+'.sha256'),($hash+'  '+[IO.Path]::GetFileName($Path)+"`n"),[Text.Encoding]::ASCII)
     return $hash
 }
 
+<#
+.SYNOPSIS
+Creates and verifies a ZIP archive from a selected set of package files.
+
+.DESCRIPTION
+Used by Package-Windows.ps1 to prepare the program ZIP and the source ZIP.
+Includes a SHA256SUMS.txt for the contents and writes a .sha256 file for
+the finished archive. Run Package-Windows.ps1 -Package for normal use.
+#>
 function New-VirageZip([string]$Root,[string]$TopLevel,[string]$Destination,$Checksums,$Info,[string]$Kind) {
     Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
     $temp=$Destination+'.'+[guid]::NewGuid().ToString('N')+'.partial'
@@ -224,3 +284,16 @@ function New-VirageZip([string]$Root,[string]$TopLevel,[string]$Destination,$Che
         if(Test-Path -LiteralPath $temp){Remove-Item -LiteralPath $temp}
     }
 }
+
+Export-ModuleMember -Function @(
+    'Get-VirageBuildVersion',
+    'Get-ViragePackageInfo',
+    'Get-VirageRuntimeFiles',
+    'Get-VirageSourceFiles',
+    'Get-VirageChecksums',
+    'Format-VirageChecksums',
+    'Write-ViragePackageMetadata',
+    'Copy-ViragePackageFiles',
+    'Write-VirageFileHash',
+    'New-VirageZip'
+)

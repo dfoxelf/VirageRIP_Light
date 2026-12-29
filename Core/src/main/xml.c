@@ -466,6 +466,35 @@ stp_xmlstrtoul(const char *textval)
   return val;
 }
 
+/* The ESC/P2 catalogue stores these values in 16-bit model fields. */
+static long
+parse_xml_short(const char *text, long min, long max)
+{
+  char *end;
+  long value = strtol(text, &end, 0);
+  int valid = end != text;
+  while (isspace((unsigned char) *end))
+    end++;
+  if (!valid || *end || value < min || value > max)
+    {
+      stp_erprintf("Invalid 16-bit ESC/P2 catalogue value: %s\n", text);
+      stp_abort();
+    }
+  return value;
+}
+
+short
+stpi_xmlstrtoshort(const char *text)
+{
+  return (short) parse_xml_short(text, SHRT_MIN, SHRT_MAX);
+}
+
+unsigned short
+stpi_xmlstrtoushort(const char *text)
+{
+  return (unsigned short) parse_xml_short(text, 0, USHRT_MAX);
+}
+
 /*
  * Convert a text string into a double.
  */
@@ -570,8 +599,8 @@ stp_strtoxmlstr(const char *str)
 {
   if (str && strlen(str) > 0)
     {
-      unsigned int i;
-      unsigned int bytes = strlen(str);
+      size_t i;
+      size_t bytes = strlen(str);
       const unsigned char *data = (const unsigned char *) (str);
       char *answer = stp_malloc((bytes * 4) + 1); /* "\012" is worst case */
       unsigned char *aptr = (unsigned char *) answer;

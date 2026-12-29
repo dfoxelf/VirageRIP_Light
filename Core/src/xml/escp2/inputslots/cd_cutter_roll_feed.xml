@@ -31,11 +31,6 @@ xsi:schemaLocation="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0 gutenprint.
   <DeinitSequence>IR\002\000\000\000</DeinitSequence>
  </slot>
 
- <slot translate="text" name="CD" text="Print to CD">
-  <CD/>
-  <InitSequence>PM\002\000\000\000IR\002\000\000\001EX\006\000\000\000\000\000\005\000FP\003\000\000\000\000PP\003\000\000\002\001</InitSequence>
-  <DeinitSequence>IR\002\000\000\000</DeinitSequence>
- </slot>
 
  <slot translate="text" name="RollCutPage" text="Roll Feed (cut each page)">
   <RollFeed><CutAll/></RollFeed>

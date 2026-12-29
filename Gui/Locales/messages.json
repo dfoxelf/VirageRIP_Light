@@ -5,6 +5,181 @@
   "license": "GPL-3.0-only",
   "messages": [
     {
+      "id": "Holiday.Greeting",
+      "source": "Holiday.Greeting",
+      "english": "Merry Christmas and Happy New Year!"
+    },
+    {
+      "id": "Pdf.PageLabel",
+      "source": "Pdf.PageLabel",
+      "english": "PDF page"
+    },
+    {
+      "id": "Pdf.Preparing",
+      "source": "Pdf.Preparing",
+      "english": "Preparing PDF page…"
+    },
+    {
+      "id": "Pdf.Unavailable",
+      "source": "Pdf.Unavailable",
+      "english": "The Windows PDF component is unavailable. Use a TIFF file."
+    },
+    {
+      "id": "Pdf.Open",
+      "source": "Pdf.Open",
+      "english": "Could not open the PDF. Check that the file exists and opens normally."
+    },
+    {
+      "id": "Pdf.Protected",
+      "source": "Pdf.Protected",
+      "english": "This PDF is password-protected."
+    },
+    {
+      "id": "Pdf.Page",
+      "source": "Pdf.Page",
+      "english": "The selected PDF page does not exist."
+    },
+    {
+      "id": "Pdf.Size",
+      "source": "Pdf.Size",
+      "english": "The PDF page is too large to render."
+    },
+    {
+      "id": "Pdf.Timeout",
+      "source": "Pdf.Timeout",
+      "english": "PDF rendering timed out."
+    },
+    {
+      "id": "Pdf.Render",
+      "source": "Pdf.Render",
+      "english": "The PDF page could not be rendered. See the log for details."
+    },
+    {
+      "id": "Pdf.Calibration",
+      "source": "Pdf.Calibration",
+      "english": "For calibration, use a TIFF test chart."
+    },
+    {
+      "id": "Resample.Auto",
+      "source": "Resample.Auto",
+      "english": "Automatic"
+    },
+    {
+      "id": "Resample.Help.auto",
+      "source": "Resample.Help.auto",
+      "english": "Chooses exact pixel replication at whole-number enlargement factors and Lanczos-3 at other ratios. On a compatible 2400 DPI axis, it uses the fixed 2880-to-2400 filter automatically. Good for mixed print modes when you want the engine to select the filter."
+    },
+    {
+      "id": "Resample.Help.lanczos3",
+      "source": "Resample.Help.lanczos3",
+      "english": "Uses a windowed sinc filter, with wider sampling when reducing the image. Keeps fine details and reduces aliasing when downsizing, at the cost of more processing and possible halos on hard edges. A compatible 2400 DPI axis automatically uses the fixed 6:5 filter."
+    },
+    {
+      "id": "Resample.Direct",
+      "source": "Resample.Direct",
+      "english": "Direct pixel sampling (Gutenprint)"
+    },
+    {
+      "id": "Resample.Caption",
+      "source": "Resample.Caption",
+      "english": "Resampling"
+    },
+    {
+      "id": "Resample.Nearest",
+      "source": "Resample.Nearest",
+      "english": "Nearest neighbour"
+    },
+    {
+      "id": "Resample.Bilinear",
+      "source": "Resample.Bilinear",
+      "english": "Bilinear"
+    },
+    {
+      "id": "Resample.Help.driver",
+      "source": "Resample.Help.driver",
+      "english": "The default ESC/P2 path repeats or skips source pixels and rows during dithering. It has low overhead and works well for routine printing. Diagonals can look jagged when the print is resized."
+    },
+    {
+      "id": "Resample.Help.nearest",
+      "source": "Resample.Help.nearest",
+      "english": "Copies the closest pixel, keeping its exact value. It is the fastest choice for pixel art and RGB ink selector charts. Diagonal lines and photo edges can look jagged, and downscaling can lose fine detail."
+    },
+    {
+      "id": "Resample.Help.bilinear",
+      "source": "Resample.Help.bilinear",
+      "english": "Blends the four nearest pixels and smooths transitions with a small processing cost. It suits photos and gradients when a slightly softer result is acceptable. Fine details can blur, and strong downscaling can still alias."
+    },
+    {
+      "id": "Resample.Help.mitchell",
+      "source": "Resample.Help.mitchell",
+      "english": "Uses a cubic filter with a 4 × 4 pixel neighbourhood. It retains more local contrast than bilinear interpolation and works well for photographic enlargement. It takes more processing and can leave faint halos around hard edges."
+    },
+    {
+      "id": "Resample.UpdateEngine",
+      "source": "Resample.UpdateEngine",
+      "english": "Update the print engine to choose a resampling method."
+    },
+    {
+      "id": "Resample.Chart",
+      "source": "Resample.Chart",
+      "english": "For RGB ink selector charts, choose nearest neighbour or direct pixel sampling."
+    },
+    {
+      "id": "Adjustment.Lightest",
+      "source": "Adjustment.Lightest",
+      "english": "Lightest"
+    },
+    {
+      "id": "Adjustment.Darkest",
+      "source": "Adjustment.Darkest",
+      "english": "Darkest"
+    },
+    {
+      "id": "Preview.SetWidth",
+      "source": "Preview.SetWidth",
+      "english": "Set width…"
+    },
+    {
+      "id": "Preview.SetHeight",
+      "source": "Preview.SetHeight",
+      "english": "Set height…"
+    },
+    {
+      "id": "Preview.PhotoDimensions",
+      "source": "Preview.PhotoDimensions",
+      "english": "{0:0.##} × {1:0.##} {2} (H × W)"
+    },
+    {
+      "id": "Preview.PhotoMouseHint",
+      "source": "Preview.PhotoMouseHint",
+      "english": "Left button: drag to move the photo. Right button: open the menu."
+    },
+    {
+      "id": "Preview.TiffInfo",
+      "source": "Preview.TiffInfo",
+      "english": "TIFF file information…"
+    },
+    {
+      "id": "PrintSummary.Title",
+      "source": "PrintSummary.Title",
+      "english": "Print summary"
+    },
+    {
+      "id": "Preview.FitPanorama",
+      "source": "Preview.FitPanorama",
+      "english": "Fit the panorama to the printable width and calculate the paper length"
+    },
+    {
+      "id": "Preview.AlignTopLeft",
+      "source": "Preview.AlignTopLeft",
+      "english": "Align to the top-left corner of the printable area"
+    },
+    {
+      "id": "Preview.Negative",
+      "source": "Negative",
+      "english": "Negative"
+    },
+    {
       "id": "Dither.Help.None",
       "source": "Dither.Help.None",
       "english": "The engine selects a method using the job type and quality. This choice can change between jobs; select an explicit algorithm for repeatable comparisons."
@@ -225,6 +400,16 @@
       "english": "Printer connectivity could not be verified for this Windows port."
     },
     {
+      "id": "Connection.QueueInkUnavailable",
+      "source": "Ink levels could not be read through the Windows queue. Check that the printer is on and connected.",
+      "english": "Ink levels could not be read through the Windows queue. Check that the printer is on and connected."
+    },
+    {
+      "id": "Connection.QueueInkBusy",
+      "source": "Wait until the selected Windows print queue is empty before reading Epson ink levels.",
+      "english": "Wait until the selected Windows print queue is empty before reading Epson ink levels."
+    },
+    {
       "id": "Connection.QueueCheckFailed",
       "source": "Проверка принтера не выполнена: ",
       "english": "Printer check failed: "
@@ -242,7 +427,7 @@
     {
       "id": "AdvancedPrint.ScanDryTime",
       "source": "Сушка после прохода",
-      "english": "Drying after pass"
+      "english": "Drying Time per Print Head Pass"
     },
     {
       "id": "AdvancedPrint.ScanMinDryTime",
@@ -252,22 +437,22 @@
     {
       "id": "AdvancedPrint.PlatenGap",
       "source": "Зазор печатающей головки",
-      "english": "Platen gap"
+      "english": "Platen Gap"
     },
     {
       "id": "AdvancedPrint.PaperThickness",
       "source": "Толщина бумаги",
-      "english": "Paper thickness"
+      "english": "Paper Thickness"
     },
     {
       "id": "AdvancedPrint.VacuumIntensity",
       "source": "Вакуумный прижим",
-      "english": "Paper suction"
+      "english": "Paper Suction"
     },
     {
       "id": "AdvancedPrint.FeedAdjustment",
       "source": "Коррекция подачи бумаги",
-      "english": "Paper feed adjustment"
+      "english": "Paper Feed Adjustment"
     },
     {
       "id": "AdvancedPrint.Weave",
@@ -283,6 +468,56 @@
       "id": "AdvancedPrint.Default",
       "source": "По настройкам бумаги / принтера",
       "english": "Paper / printer default"
+    },
+    {
+      "id": "AdvancedPrint.Hint.PageDryTime",
+      "source": "AdvancedPrint.Hint.PageDryTime",
+      "english": "Pauses after each page so the ink can dry. Increase it if a freshly printed page smears."
+    },
+    {
+      "id": "AdvancedPrint.Hint.ScanDryTime",
+      "source": "AdvancedPrint.Hint.ScanDryTime",
+      "english": "Pauses after each print head pass. Increase it if slow-drying ink smears between passes."
+    },
+    {
+      "id": "AdvancedPrint.Hint.ScanMinDryTime",
+      "source": "AdvancedPrint.Hint.ScanMinDryTime",
+      "english": "Sets the minimum drying time per pass. Increase it if short passes leave too little time for the ink to dry."
+    },
+    {
+      "id": "AdvancedPrint.Hint.PlatenGap",
+      "source": "AdvancedPrint.Hint.PlatenGap",
+      "english": "Sets the distance between the paper and the print head. Use a wider gap for thick or curled media, or if you see scuff marks."
+    },
+    {
+      "id": "AdvancedPrint.Hint.PaperThickness",
+      "source": "AdvancedPrint.Hint.PaperThickness",
+      "english": "Sets the actual paper thickness in millimetres. Use the paper maker’s specification when setting up a new media type."
+    },
+    {
+      "id": "AdvancedPrint.Hint.VacuumIntensity",
+      "source": "AdvancedPrint.Hint.VacuumIntensity",
+      "english": "Sets the vacuum that holds the paper flat. Try lower suction if thin or soft media feeds poorly. Media presets identify known XML settings."
+    },
+    {
+      "id": "AdvancedPrint.Hint.FeedAdjustment",
+      "source": "AdvancedPrint.Hint.FeedAdjustment",
+      "english": "Adjusts how far the paper advances. Use a feed test pattern to correct gaps or overlaps between passes. Media presets apply the corresponding XML values."
+    },
+    {
+      "id": "AdvancedPrint.Hint.Weave",
+      "source": "AdvancedPrint.Hint.Weave",
+      "english": "Changes the order in which the print passes are interleaved. Start with the default and try another pattern if you see regular bands."
+    },
+    {
+      "id": "AdvancedPrint.Hint.BandEnhancement",
+      "source": "AdvancedPrint.Hint.BandEnhancement",
+      "english": "Increases the number of vertical passes in software weaving. Use it to reduce banding; printing takes longer."
+    },
+    {
+      "id": "AdvancedPrint.MediaPreset",
+      "source": "Media preset: ",
+      "english": "Media preset: "
     },
     {
       "id": "AdvancedPrint.Code",
@@ -553,6 +788,11 @@
       "id": "Message.3681a2658ab51b2d",
       "source": "Вписать",
       "english": "Fit"
+    },
+    {
+      "id": "Layout.FitPrintableArea",
+      "source": "Layout.FitPrintableArea",
+      "english": "Fit to printable area"
     },
     {
       "id": "Message.655d9486d96cb29d",
@@ -1878,6 +2118,176 @@
       "id": "JobMode.ChartHint",
       "source": "RGB-мишень для проверки чернил. R и B выбирают канал, G задаёт подачу. Мишень можно создать ниже.",
       "english": "Print an RGB ink target. R and B select the ink, and G sets the amount. Generate the target below."
+    },
+    {
+      "id": "PreviewPrn.Caption",
+      "source": "Предпросмотр растра",
+      "english": "Raster preview"
+    },
+    {
+      "id": "PreviewPrn.Hint",
+      "source": "После сохранения PRN откроется отдельное окно для просмотра дизеринга растра.",
+      "english": "After the PRN file is saved, a separate window opens to show the raster’s dither pattern."
+    },
+    {
+      "id": "PreviewPrn.Display",
+      "source": "Отображение растра",
+      "english": "Raster display"
+    },
+    {
+      "id": "PreviewPrn.Color",
+      "source": "Цветной растр",
+      "english": "Color raster"
+    },
+    {
+      "id": "PreviewPrn.BlackDots",
+      "source": "Чёрные точки",
+      "english": "Black dots"
+    },
+    {
+      "id": "PreviewPrn.Channels",
+      "source": "Каналы (без выбора видны все)",
+      "english": "Channels (none selected shows all)"
+    },
+    {
+      "id": "PreviewPrn.Unweave",
+      "source": "Разложить проходы",
+      "english": "Separate print passes"
+    },
+    {
+      "id": "PreviewPrn.ZoomIn",
+      "source": "Увеличить",
+      "english": "Zoom in"
+    },
+    {
+      "id": "PreviewPrn.ZoomOut",
+      "source": "Уменьшить",
+      "english": "Zoom out"
+    },
+    {
+      "id": "PreviewPrn.DisplayHint",
+      "source": "Цветной растр показывает цвета каналов. Чёрные точки показывают все выбранные чернила чёрным. QuadTone (-Q) передаёт каналы оттенками серого.",
+      "english": "Color raster shows the channel colors. Black dots shows all selected inks in black. QuadTone (-Q) shows the channels in grayscale."
+    },
+    {
+      "id": "PreviewPrn.ChannelsHint",
+      "source": "Отметьте каналы принтера, точки которых хотите рассмотреть. Каналы без рабочей кривой неактивны. Если ничего не отметить, видны все точки из PRN.",
+      "english": "Select the printer channels to inspect. Channels without an active curve are disabled. Leaving the selection empty shows all dots in the PRN."
+    },
+    {
+      "id": "PreviewPrn.UnweaveHint",
+      "source": "Диагностический режим. Перестраивает вертикальные смещения, чтобы разделить проходы печатающей головки и рассмотреть точки каждого прохода.",
+      "english": "Diagnostic mode. Changes the vertical offsets to separate the print-head passes and show the dots in each pass."
+    },
+    {
+      "id": "PreviewPrn.WheelHint",
+      "source": "Ctrl и колесо мыши меняют масштаб вокруг курсора.",
+      "english": "Hold Ctrl and turn the mouse wheel to zoom around the pointer."
+    },
+    {
+      "id": "PreviewPrn.ActualHint",
+      "source": "Масштаб 100% с пропорциями отпечатка. Перетащите растр мышью, чтобы рассмотреть другой участок.",
+      "english": "Show the raster at 100% with the print proportions. Drag the raster to inspect another area."
+    },
+    {
+      "id": "PreviewPrn.FitHint",
+      "source": "Подобрать масштаб так, чтобы весь растр был виден в окне.",
+      "english": "Scale the entire raster to fit in the window."
+    },
+    {
+      "id": "PreviewPrn.PixelPointer",
+      "source": "Наведите курсор на растр, чтобы увидеть координаты и коды капель.",
+      "english": "Point to the raster to see its coordinates and drop codes."
+    },
+    {
+      "id": "PreviewPrn.DropLegend",
+      "source": "0 — нет капли. Коды 1–3 обозначают размеры капель в режиме печати.",
+      "english": "0 means no drop. Codes 1–3 represent the drop sizes for the print mode."
+    },
+    {
+      "id": "PreviewPrn.DropUnavailable",
+      "source": "Коды капель недоступны.",
+      "english": "Drop codes are unavailable."
+    },
+    {
+      "id": "PreviewPrn.SelectionHint",
+      "source": "Выделите область и щёлкните внутри для увеличения. Средняя кнопка или Пробел + левая — перемещение. Esc снимает выделение.",
+      "english": "Drag to select and click inside to zoom. Pan with the middle button or Space + left drag. Esc clears the selection."
+    },
+    {
+      "id": "PreviewPrn.NoDrop",
+      "source": "0 — нет капли",
+      "english": "0 means no drop"
+    },
+    {
+      "id": "PreviewPrn.OnlySize",
+      "source": "Единственный размер",
+      "english": "Only size"
+    },
+    {
+      "id": "JobFailure.ChartInput",
+      "source": "Нужна калибровочная RGB-мишень. Каналов в файле: {0}. Для обычного фото выберите печать с профилем.",
+      "english": "An RGB calibration target is required. Channels in the selected file: {0}. For a regular photo, choose printing with a profile."
+    },
+    {
+      "id": "JobFailure.SingleInput",
+      "source": "Для калибровки одного канала выберите изображение в градациях серого.",
+      "english": "Choose a grayscale image for single-channel calibration."
+    },
+    {
+      "id": "JobFailure.UnreadableImage",
+      "source": "Не удалось прочитать изображение. Проверьте формат и целостность файла.",
+      "english": "The image could not be read. Check the file format and whether the file is damaged."
+    },
+    {
+      "id": "JobFailure.Diagnostic",
+      "source": "Задание не выполнено. {0}",
+      "english": "The job could not be completed. {0}"
+    },
+    {
+      "id": "JobFailure.NoDiagnostic",
+      "source": "Движок завершился с кодом {0} без сообщения о причине.",
+      "english": "The print engine exited with code {0} without reporting a reason."
+    },
+    {
+      "id": "PreviewPrn.ZoomMenu",
+      "source": "Масштаб и подгонка",
+      "english": "Zoom and fit"
+    },
+    {
+      "id": "PreviewPrn.FitWidth",
+      "source": "Подогнать по ширине",
+      "english": "Fit to width"
+    },
+    {
+      "id": "PreviewPrn.FitHeight",
+      "source": "Подогнать по высоте",
+      "english": "Fit to height"
+    },
+    {
+      "id": "PreviewPrn.FitShrink",
+      "source": "Вписать только большие изображения",
+      "english": "Fit only large images"
+    },
+    {
+      "id": "PreviewPrn.Help",
+      "source": "Справка",
+      "english": "Help"
+    },
+    {
+      "id": "PreviewPrn.HelpNavigation",
+      "source": "Мышь и клавиатура",
+      "english": "Mouse and keyboard"
+    },
+    {
+      "id": "PreviewPrn.HelpInspection",
+      "source": "Координаты и коды капель",
+      "english": "Coordinates and drop codes"
+    },
+    {
+      "id": "PreviewPrn.HelpZoomBody",
+      "source": "Выберите масштаб от 10 до 500% или используйте лупы. Четыре варианта подгонки показывают весь растр, подгоняют его по ширине или высоте либо уменьшают только большие изображения.",
+      "english": "Choose 10–500% or use the magnifiers. The four fit choices show the full raster, fit its width or height, or shrink only images larger than the window."
     }
   ]
 }

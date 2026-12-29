@@ -37,10 +37,10 @@ print_color_very_fast(const stpi_dither_t *d, stpi_dither_channel_t *dc,
 		      int val, int x, int y, unsigned char bit,
 		      unsigned bits, int length)
 {
-  int j;
+  unsigned j;
   (void)y;
 
-  if (bits && val >= ditherpoint(d, &(dc->dithermat), x))
+  if (bits && val >= 0 && (unsigned) val >= ditherpoint(d, &(dc->dithermat), x))
     {
       unsigned char *tptr = dc->ptr + d->ptr_offset;
 
@@ -69,7 +69,7 @@ stpi_dither_very_fast(stp_vars_t *v,
 		length;
   unsigned char *bit_patterns;
   unsigned char	bit;
-  int i;
+  unsigned i;
   int one_bit_only = 1;
 
   int xerror, xstep, xmod;

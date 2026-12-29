@@ -67,8 +67,7 @@ buffered_image_get_row(stp_image_t* image,unsigned char *data, size_t byte_limit
 	int width = buffered_image_width(image);
 	int height = buffered_image_height(image);
 	/* FIXME this will break with padding bytes */
-	int bytes_per_pixel = byte_limit / width;
-	int inc = bytes_per_pixel;
+	size_t bytes_per_pixel = byte_limit / width;
 	unsigned char* src;
 	int i;
 	/* fill buffer */
@@ -90,13 +89,14 @@ buffered_image_get_row(stp_image_t* image,unsigned char *data, size_t byte_limit
 
 	if(priv->flags & BUFFER_FLAG_FLIP_X){
 		src += byte_limit - bytes_per_pixel;
-		inc = -bytes_per_pixel;
 	}
 
 	/* copy data */
 	for( i = 0 ; i < width ; i++){
 		memcpy(data,src,bytes_per_pixel);
-		src += inc;
+		if (i + 1 < width)
+			src = priv->flags & BUFFER_FLAG_FLIP_X ?
+				src - bytes_per_pixel : src + bytes_per_pixel;
 		data += bytes_per_pixel;
 	}
 	return STP_IMAGE_STATUS_OK;

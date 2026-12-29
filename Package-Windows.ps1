@@ -1,9 +1,55 @@
 # SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
-param([string]$Distribution='',[string]$Version='')
+
+<#
+.SYNOPSIS
+Creates the Windows runtime ZIP and the source ZIP for VirageRIP Light.
+
+.DESCRIPTION
+Packages an existing Windows build and writes both archives to packages.
+The script also writes SHA-256 checksums. Build-Windows.ps1 normally calls
+this script after the build.
+
+.PARAMETER Distribution
+Directory containing the built Windows runtime. Defaults to dist in the
+project directory.
+
+.PARAMETER Version
+Expected version of the built runtime. Omit to use the version reported by
+virage-print.exe.
+
+.PARAMETER Package
+Packages the default distribution.
+
+.PARAMETER Help
+Displays this help and exits. You can also use -h, -?, /?, /help or --help.
+
+.EXAMPLE
+.\Package-Windows.ps1 -Package
+Packages the existing dist directory.
+
+.EXAMPLE
+.\Package-Windows.ps1 -Distribution C:\Builds\VirageRIP\dist
+Packages an existing runtime from the specified directory.
+#>
+param(
+    [string]$Distribution = '',
+    [string]$Version = '',
+    [switch]$Package,
+    [Alias("h", "?")][switch]$Help
+)
+if ($Help -or ($PSBoundParameters.Count -eq 1 -and $Distribution -in "/help", "--help", "/?", "-Help", "-h", "-?")) {
+    Get-Help -Name $PSCommandPath -Detailed
+    return
+}
+if ($PSBoundParameters.Count -eq 0 -and $args.Count -eq 0) {
+    Write-Output "Help: .\Package-Windows.ps1 -Help (also -h, -?, /?, /help, --help)"
+    Write-Output "Package the default distribution: .\Package-Windows.ps1 -Package"
+    return
+}
 $ErrorActionPreference='Stop'
-. (Join-Path $PSScriptRoot 'Packaging/WindowsPayload.ps1')
+Import-Module (Join-Path $PSScriptRoot 'WindowsPayload.psm1') -Force
 if(!$Distribution){$Distribution=Join-Path $PSScriptRoot 'dist'}
 $Distribution=(Resolve-Path -LiteralPath $Distribution).ProviderPath
 $info=Get-ViragePackageInfo $Distribution $Version

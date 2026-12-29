@@ -80,8 +80,10 @@ stp_string_list_destroy(stp_string_list_t *list)
 stp_param_string_t *
 stp_string_list_param(const stp_string_list_t *list, size_t element)
 {
+  if (element >= stp_string_list_count(list))
+    return NULL;
   stp_list_item_t *answer =
-    stp_list_get_item_by_index((const stp_list_t *)list, element);
+    stp_list_get_item_by_index((const stp_list_t *)list, (int) element);
   if (answer)
     return (stp_param_string_t *) stp_list_item_get_data(answer);
   else

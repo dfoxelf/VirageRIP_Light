@@ -87,27 +87,6 @@
       <height value="416"/>
       <unit value="english"/>
     </paper>
-    <paper name="CD5Inch">
-      <description translate="value" value="CD - 5 inch"/>
-      <comment value="CD, 116mm diameter"/>
-      <width value="329"/>
-      <height value="329"/>
-      <unit value="english"/>
-    </paper>
-    <paper name="CD3Inch">
-      <description translate="value" value="CD - 3 inch"/>
-      <comment value="CD, 65mm diameter"/>
-      <width value="184"/>
-      <height value="184"/>
-      <unit value="english"/>
-    </paper>
-    <paper name="CDCustom">
-      <description translate="value" value="CD - Custom"/>
-      <comment value="CD, custom diameter"/>
-      <width value="340"/>
-      <height value="340"/>
-      <unit value="english"/>
-    </paper>
     <paper name="w216h360">
       <description translate="value" value="3x5"/>
       <width value="216"/>

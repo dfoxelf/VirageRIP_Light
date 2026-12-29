@@ -155,51 +155,6 @@ xsi:schemaLocation="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0 gutenprint.
  </ink>
 
 </paper>
-<paper name="Tirage" text="TirageRIP (no media id)" class="plain" PreferredInkset="pro10">
- <!-- TirageRIP's own paper (curate_xml.py would clone Plain without PaperMedia
-      and PrintMethod; this entry replaces that clone for the PRO10 printers).
-      No PaperMedia, so no MI media id and the printer keeps its panel paper
-      setting. The print method per mode is what QuadToneRIP 2.8.2 sends the
-      SC-P900 (streams captured 2026-11-01): 0x74 with dot code 0x12 for the
-      1440-row modes, 0x90 with dot code 0x14 for the 2880-row modes. The
-      360/720 modes have no QuadToneRIP counterpart and send none. -->
- <resolution name="1440x720sw">
-  <parameter type="integer" name="PrintMethod">0x74</parameter>
- </resolution>
- <resolution name="1440sw">
-  <parameter type="integer" name="PrintMethod">0x74</parameter>
- </resolution>
- <resolution name="2880x1440sw">
-  <parameter type="integer" name="PrintMethod">0x90</parameter>
- </resolution>
- <resolution name="5760x1440sw">
-  <parameter type="integer" name="PrintMethod">0x90</parameter>
- </resolution>
- <resolution name="2880x2880sw">
-  <parameter type="integer" name="PrintMethod">0x90</parameter>
- </resolution>
- <resolution name="5760x2880sw">
-  <parameter type="integer" name="PrintMethod">0x90</parameter>
- </resolution>
-
- <ink translate="text" name="pro10" text="UltraChrome PRO10">
-  <parameter type="float" name="Density">0.720000</parameter>
-  <parameter type="float" name="SubchannelCutoff">0.500000</parameter>
-  <parameter type="float" name="BlackTrans">1.000000</parameter>
-  <parameter type="float" name="GCRLower">0.000000</parameter>
-  <parameter type="float" name="GCRUpper">0.000000</parameter>
-  <parameter type="float" name="CyanBalance">0.900000</parameter>
-  <parameter type="float" name="MagentaBalance">1.000000</parameter>
-  <parameter type="float" name="YellowBalance">1.000000</parameter>
-  <parameter type="float" name="BlackDensity">1.000000</parameter>
-  <parameter type="float" name="Saturation">1.000000</parameter>
-  <parameter type="float" name="Gamma">1.000000</parameter>
-  <parameter type="curve" name="HueMap" ref="hue_map"/>
-  <parameter type="curve" name="LumMap" ref="lum_map"/>
-  <parameter type="curve" name="SatMap" ref="sat_map"/>
- </ink>
-
-</paper>
 
 <paper translate="text" name="Postcard" text="Postcard" class="plain" PreferredInkset="pro10">
  <parameter type="integer" name="PaperMedia">1</parameter>

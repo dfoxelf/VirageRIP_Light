@@ -31,13 +31,14 @@ TOOLS
 virage-print.exe renders TIFF/PGM/PPM and streams to one destination.
 virage-submit.exe sends existing PRN or binary stdin without rendering.
 virage-curves.exe imports, dumps and validates .quad/.tcp/.tiragecurves.
-virage-models.exe lists XML models; virage-options.exe DRIVER lists options.
+virage-options.exe DRIVER lists the options for a model.
 virage-unprint.exe is a diagnostic ESC/P2 decoder with incomplete dialect
-coverage. Its help is -h, not --help.
+coverage. Use -h or --help to show usage. Run
+.\virage-unprint.exe input.prn output.ppm to export the dot grid.
 
 READ-ONLY CATALOG COMMANDS (run from the portable folder or source-tree dist)
   $env:STP_DATA_PATH = Join-Path $PWD.Path 'xml'
-  .\virage-models.exe
+  ([xml](Get-Content .\xml\printers\escp2.xml -Raw -Encoding UTF8)).SelectNodes('//*[local-name()="printer"]') | Select-Object driver, name
   .\virage-options.exe escp2-p600
   .\virage-print.exe --driver escp2-p600 --list-options
   .\virage-print.exe --driver escp2-p600 --resolution 2880x1440sw --mode-info
@@ -145,21 +146,20 @@ process; the file may be incomplete. Ctrl+C does not guarantee sheet ejection.
 BUILD, VERIFY AND PACKAGE (from the source archive's root)
 Requires Visual Studio C++ tools, a Windows SDK, CMake 3.24 or newer,
 Windows PowerShell 5.1, and Inno Setup 6.3 or newer for the installer.
-  .\Build-Windows.ps1
-CMake source is Core; installation is dist. The build directory is
-normally %TEMP%\VirageRIP-build; another checkout gets a path-specific folder
-instead of overwriting its cache. The chosen directory is printed.
+  .\Build-Windows.ps1 -Build
+CMake sources are in Core. Intermediate files go in build/windows-x64 or
+build/windows-arm64 within this checkout. The finished runtime goes in dist.
 Reports are in its Testing and *-results directories, not in the portable ZIP.
 Verification uses files/loopback receivers, not physical printers.
 Successful builds create runtime/source ZIPs AND the Inno Setup EXE, each
 with a SHA-256 sidecar, in packages. Package an existing dist without compiling:
-  .\Package-Windows.ps1
+  .\Package-Windows.ps1 -Package
 -SkipPackage on Build-Windows.ps1 disables ZIPs; -SkipInstaller disables Setup. The source allowlist
 is Core/packaging/windows/source-package-files.json. Archived bytes are SHA-256 checked;
 environments, previous ZIPs and build outputs are excluded. Standalone
 packaging requires an existing dist. Update GUI/docs without compilation:
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-Gui.ps1
-Then run Package-Windows.ps1 again. See GUI_README_EN.txt for GUI-only tests.
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-Gui.ps1 -Update
+Then run .\Package-Windows.ps1 -Package again. See GUI_README_EN.txt for GUI-only tests.
 
 LICENSES
 Our contributions: Copyright 2026 Alexander Eichhorn, GPL-3.0-only.
@@ -168,15 +168,16 @@ LICENSE_WINDOWS.txt, Core/AUTHORS, LICENSES and runtime licenses.
 This is a derived Windows development port, not an official upstream release.
 
 REPACKAGING AN EXISTING BUILD WITH INNO SETUP
-  .\Build-InnoSetup.ps1 -SkipRuntimeUpdate
+  .\Build-InnoSetup.ps1 -SkipGuiUpdate
 This snapshots and SHA-256 checks an existing dist, compiles
 Installer/VirageRIP.iss, and refreshes both ZIPs at the existing version.
-With no version or paths specified, Build-InnoSetup.ps1 starts a full build
+Build-InnoSetup.ps1 -Build starts a full build with the default settings
 and assigns a new version. ISCC.exe is found in
 Inno Setup 6 or PATH; override it with -ISCCPath "C:\path\ISCC.exe".
 -Distribution PATH selects an existing runtime, -OutputDirectory PATH selects
-Setup output, -SkipPackage leaves ZIPs untouched, -SkipRuntimeUpdate packages
-the supplied runtime as-is. -CheckCompilerOnly checks compiler availability.
+Setup output, and -SkipPackage leaves ZIPs untouched. -SkipGuiUpdate uses
+the GUI files already in the selected directory. -CheckCompilerOnly checks
+compiler availability.
 Run the finished Setup EXE to perform the normal installation. No driver,
 print queue, certificate, service, PATH or file-association changes are made.
 The icon's source is Installer/Generate-Icon.ps1; Installer is in source ZIP.
@@ -267,7 +268,7 @@ Read-only device query (select an idle printer):
 This returns decoded ink levels as JSON through the native protocol helper.
 
 CHOOSING THE BUILD VERSION
-A default run of Build-Windows.ps1 or Build-InnoSetup.ps1 increments the
+Running Build-Windows.ps1 -Build or Build-InnoSetup.ps1 -Build increments the
 patch number in VERSION, for example 0.1.5 → 0.1.6 → 0.1.7. The number is
 reserved before compilation, so a failed attempt may leave a gap.
 The EXE, ZIP archives and installer share this version.
@@ -278,8 +279,8 @@ The -Version parameter leaves the VERSION counter alone. To change the
 version series, edit VERSION and keep it in numeric major.minor.patch form.
 
 To repackage an existing dist at its current version:
-  .\Build-InnoSetup.ps1 -SkipRuntimeUpdate
-  .\Package-Windows.ps1
+  .\Build-InnoSetup.ps1 -SkipGuiUpdate
+  .\Package-Windows.ps1 -Package
 Both commands accept -Version to check the existing EXE. Build-InnoSetup.ps1
 also uses the existing EXE when given an explicit version, distribution path
 or output directory.

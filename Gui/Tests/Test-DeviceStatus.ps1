@@ -1,8 +1,40 @@
 ﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
+
+<#
+.SYNOPSIS
+Tests the installed escputil protocol, ink decoding and maintenance data.
+
+.DESCRIPTION
+Uses local BDC response fixtures and checks the generated maintenance commands
+for supported models without sending them to a printer.
+
+.PARAMETER RuntimeDirectory
+Directory containing escputil.exe. Defaults to dist in the project directory.
+
+.EXAMPLE
+./Gui/Tests/Test-DeviceStatus.ps1 -RuntimeDirectory ./dist
+#>
+
 param([string]$RuntimeDirectory=(Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'dist'))
 $ErrorActionPreference='Stop'
 $exe=Join-Path $RuntimeDirectory 'escputil.exe'
+<#
+.SYNOPSIS
+Invokes the device status executable with the arguments for one test case.
+
+.DESCRIPTION
+Uses the test runtime to run the selected command and collect its response.
+
+.PARAMETER Arguments
+Native argument values for the test case.
+
+.INPUTS
+None.
+
+.OUTPUTS
+System.String. Native command response captured by the test.
+#>
 function Query-Native([string[]]$Arguments){
  $result=& $exe @Arguments
  if($LASTEXITCODE){throw ('Native status fixture failed: '+($Arguments -join ' '))}

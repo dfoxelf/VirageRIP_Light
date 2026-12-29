@@ -36,9 +36,3 @@ tirage_init(const char *datadir)
     return -1;
   return stp_init() ? -1 : 0;
 }
-
-const char *
-tirage_version(void)
-{
-  return "TirageRIP core 0.1.0 (Gutenprint " VERSION ")";
-}

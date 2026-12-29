@@ -1220,7 +1220,7 @@ stp_pack_tiff(stp_vars_t *v,
     {
       const unsigned char *start = line;	/* Start of compressed data */
       unsigned char repeat;		/* Repeating char */
-      int count;			/* Count of compressed bytes */
+      ptrdiff_t count;		/* Count of compressed bytes */
       /*
        * Get a run of at least 3 non-repeated chars...
        */
@@ -1244,7 +1244,7 @@ stp_pack_tiff(stp_vars_t *v,
       count = line - start;
       while (count > 0)
 	{
-	  int tcount = count > 128 ? 128 : count;
+	  int tcount = count > 128 ? 128 : (int) count;
 
 	  comp_pti[0] = tcount - 1;
 	  memcpy(comp_pti + 1, start, tcount);
@@ -1280,7 +1280,7 @@ stp_pack_tiff(stp_vars_t *v,
       count = line - start;
       while (count > 0)
 	{
-	  int tcount = count > 128 ? 128 : count;
+	  int tcount = count > 128 ? 128 : (int) count;
 
 	  comp_pti[0] = 1 - tcount;
 	  comp_pti[1] = repeat;

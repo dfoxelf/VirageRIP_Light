@@ -158,8 +158,7 @@ compute_linear_deltas(stp_curve_t *curve)
 static void
 compute_spline_deltas_piecewise(stp_curve_t *curve)
 {
-  int i;
-  int k;
+  size_t i;
   double *u;
   double *y2;
   const double *data = NULL;
@@ -181,16 +180,16 @@ compute_spline_deltas_piecewise(stp_curve_t *curve)
   if (curve->wrap_mode == STP_CURVE_WRAP_AROUND)
     {
       int reps = 3;
-      int count = reps * real_point_count;
+      size_t count = reps * real_point_count;
       double *y2a = stp_malloc(sizeof(double) * count);
       double *ua = stp_malloc(sizeof(double) * count);
       y2a[0] = 0.0;
       ua[0] = 0.0;
       for (i = 1; i < count - 1; i++)
 	{
-	  int im1 = (i - 1) % point_count;
-	  int ia = i % point_count;
-	  int ip1 = (i + 1) % point_count;
+	  size_t im1 = (i - 1) % point_count;
+	  size_t ia = i % point_count;
+	  size_t ip1 = (i + 1) % point_count;
 
 	  sig = (dp[ia].x - dp[im1].x) / (dp[ip1].x - dp[im1].x);
 	  p = sig * y2a[im1] + 2.0;
@@ -202,8 +201,8 @@ compute_spline_deltas_piecewise(stp_curve_t *curve)
 	    (((6.0 * ua[ia]) / (dp[ip1].x - dp[im1].x)) - (sig * ua[im1])) / p;
 	}
       y2a[count - 1] = 0.0;
-      for (k = count - 2 ; k >= 0; k--)
-	y2a[k] = y2a[k] * y2a[k + 1] + ua[k];
+      for (size_t next = count - 1; next > 0; next--)
+	y2a[next - 1] = y2a[next - 1] * y2a[next] + ua[next - 1];
       memcpy(u, ua + ((reps / 2) * point_count),
 	     sizeof(double) * real_point_count);
       memcpy(y2, y2a + ((reps / 2) * point_count),
@@ -213,14 +212,14 @@ compute_spline_deltas_piecewise(stp_curve_t *curve)
     }
   else
     {
-      int count = real_point_count - 1;
+      size_t count = real_point_count - 1;
 
       y2[0] = 0;
       u[0] = 2 * (dp[1].y - dp[0].y);
       for (i = 1; i < count; i++)
 	{
-	  int im1 = (i - 1);
-	  int ip1 = (i + 1);
+	  size_t im1 = (i - 1);
+	  size_t ip1 = (i + 1);
 
 	  sig = (dp[i].x - dp[im1].x) / (dp[ip1].x - dp[im1].x);
 	  p = sig * y2[im1] + 2.0;
@@ -231,15 +230,15 @@ compute_spline_deltas_piecewise(stp_curve_t *curve)
 	  u[i] =
 	    (((6.0 * u[i]) / (dp[ip1].x - dp[im1].x)) - (sig * u[im1])) / p;
 	  stp_deprintf(STP_DBG_CURVE,
-		       "%d sig %f p %f y2 %f u %f x %f %f %f y %f %f %f\n",
+		       "%zu sig %f p %f y2 %f u %f x %f %f %f y %f %f %f\n",
 		       i, sig, p, y2[i], u[i],
 		       dp[im1].x, dp[i].x, dp[ip1].x,
 		       dp[im1].y, dp[i].y, dp[ip1].y);
 	}
       y2[count] = 0.0;
       u[count] = 0.0;
-      for (k = real_point_count - 2; k >= 0; k--)
-	y2[k] = y2[k] * y2[k + 1] + u[k];
+      for (size_t next = count; next > 0; next--)
+	y2[next - 1] = y2[next - 1] * y2[next] + u[next - 1];
     }
 
   curve->interval = y2;
@@ -249,8 +248,7 @@ compute_spline_deltas_piecewise(stp_curve_t *curve)
 static void
 compute_spline_deltas_dense(stp_curve_t *curve)
 {
-  int i;
-  int k;
+  size_t i;
   double *u;
   double *y2;
   const double *y;
@@ -268,20 +266,20 @@ compute_spline_deltas_dense(stp_curve_t *curve)
   if (curve->wrap_mode == STP_CURVE_WRAP_AROUND)
     {
       int reps = 3;
-      int count = reps * real_point_count;
+      size_t count = reps * real_point_count;
       double *y2a = stp_malloc(sizeof(double) * count);
       double *ua = stp_malloc(sizeof(double) * count);
       y2a[0] = 0.0;
       ua[0] = 0.0;
       for (i = 1; i < count - 1; i++)
 	{
-	  int im1 = (i - 1);
-	  int ip1 = (i + 1);
-	  int im1a = im1 % point_count;
-	  int ia = i % point_count;
-	  int ip1a = ip1 % point_count;
+	  size_t im1 = (i - 1);
+	  size_t ip1 = (i + 1);
+	  size_t im1a = im1 % point_count;
+	  size_t ia = i % point_count;
+	  size_t ip1a = ip1 % point_count;
 
-	  sig = (i - im1) / (ip1 - im1);
+	  sig = (double) ((i - im1) / (ip1 - im1));
 	  p = sig * y2a[im1] + 2.0;
 	  y2a[i] = (sig - 1.0) / p;
 
@@ -289,8 +287,8 @@ compute_spline_deltas_dense(stp_curve_t *curve)
 	  ua[i] = 3.0 * ua[i] - sig * ua[im1] / p;
 	}
       y2a[count - 1] = 0.0;
-      for (k = count - 2 ; k >= 0; k--)
-	y2a[k] = y2a[k] * y2a[k + 1] + ua[k];
+      for (size_t next = count - 1; next > 0; next--)
+	y2a[next - 1] = y2a[next - 1] * y2a[next] + ua[next - 1];
       memcpy(u, ua + ((reps / 2) * point_count),
 	     sizeof(double) * real_point_count);
       memcpy(y2, y2a + ((reps / 2) * point_count),
@@ -300,16 +298,16 @@ compute_spline_deltas_dense(stp_curve_t *curve)
     }
   else
     {
-      int count = real_point_count - 1;
+      size_t count = real_point_count - 1;
 
       y2[0] = 0;
       u[0] = 2 * (y[1] - y[0]);
       for (i = 1; i < count; i++)
 	{
-	  int im1 = (i - 1);
-	  int ip1 = (i + 1);
+	  size_t im1 = (i - 1);
+	  size_t ip1 = (i + 1);
 
-	  sig = (i - im1) / (ip1 - im1);
+	  sig = (double) ((i - im1) / (ip1 - im1));
 	  p = sig * y2[im1] + 2.0;
 	  y2[i] = (sig - 1.0) / p;
 
@@ -321,8 +319,8 @@ compute_spline_deltas_dense(stp_curve_t *curve)
       y2[count] = 0.0;
 
       u[count] = 0.0;
-      for (k = real_point_count - 2; k >= 0; k--)
-	y2[k] = y2[k] * y2[k + 1] + u[k];
+      for (size_t next = count; next > 0; next--)
+	y2[next - 1] = y2[next - 1] * y2[next] + u[next - 1];
     }
 
   curve->interval = y2;
@@ -495,7 +493,7 @@ stp_curve_reverse(stp_curve_t *dest, const stp_curve_t *source)
       new_data = stp_malloc(sizeof(double) * size);
       for (i = 0; i < size; i += 2)
 	{
-	  int j = size - i - 2;
+	  size_t j = size - i - 2;
 	  new_data[i] = 1.0 - source_data[j];
 	  new_data[i + 1] = source_data[j + 1];
 	}
@@ -1084,7 +1082,10 @@ do_interpolate_spline(double low, double high, double frac,
 static inline double
 interpolate_point_internal(const stp_curve_t *curve, double where)
 {
-  int integer = where;
+  const size_t points = get_point_count(curve);
+  if (!(where >= 0.0 && where <= (double) points))
+    return HUGE_VAL;
+  size_t integer = (size_t) where;
   double frac = where - (double) integer;
   double bhi, blo;
 
@@ -1106,13 +1107,11 @@ interpolate_point_internal(const stp_curve_t *curve, double where)
     }
   else
     {
-      size_t point_count;
+      const size_t point_count = points;
       double ival, ip1val;
       double retval;
-      int i = integer;
-      int ip1 = integer + 1;
-
-      point_count = get_point_count(curve);
+      size_t i = integer;
+      size_t ip1 = integer + 1;
 
       if (ip1 >= point_count)
 	ip1 -= point_count;
@@ -1284,7 +1283,7 @@ stp_curve_resample(stp_curve_t *curve, size_t points)
       for (i = 0; i < limit; i++)
 	{
 	  double where = ((double) i * (double) old / (double) (limit - 1));
-	  int iwhere = (int) where;
+	  size_t iwhere = (size_t) where;
 	  double frac = where - (double) iwhere;
 	  if (frac == 0.0)
 	    new_vec[i] = seq_data[iwhere];
@@ -1292,7 +1291,7 @@ stp_curve_resample(stp_curve_t *curve, size_t points)
 	    new_vec[i] = seq_data[iwhere] + (frac * curve->interval[iwhere]);
 	  else
 	    {
-	      int iwhere1 = iwhere + 1;
+	      size_t iwhere1 = iwhere + 1;
 	      while (iwhere1 > point_count)
 		iwhere1 -= point_count;
 	      new_vec[i] =
@@ -1312,10 +1311,10 @@ stp_curve_resample(stp_curve_t *curve, size_t points)
   return 1;
 }
 
-static unsigned
-gcd(unsigned a, unsigned b)
+static size_t
+gcd(size_t a, size_t b)
 {
-  unsigned tmp;
+  size_t tmp;
   if (b > a)
     {
       tmp = a;
@@ -1332,21 +1331,18 @@ gcd(unsigned a, unsigned b)
     }
 }
 
-static unsigned
-lcm(unsigned a, unsigned b)
+static int
+lcm(size_t a, size_t b)
 {
-  if (a == b)
-    return a;
-  else if (a * b == 0)
-    return a > b ? a : b;
-  else
+  const size_t limit = curve_point_limit;
+  if (a == 0 || b == 0)
     {
-      double rval = (double) a / gcd(a, b) * b;
-      if (rval > curve_point_limit)
-	return curve_point_limit;
-      else
-	return rval;
+      size_t nonzero = a > b ? a : b;
+      return nonzero > limit ? curve_point_limit : (int) nonzero;
     }
+
+  const size_t factor = a / gcd(a, b);
+  return factor > limit / b ? curve_point_limit : (int) (factor * b);
 }
 
 static int
@@ -1413,8 +1409,8 @@ stp_curve_compose(stp_curve_t **retval,
   double *tmp_data;
   double gamma_a = stp_curve_get_gamma(a);
   double gamma_b = stp_curve_get_gamma(b);
-  unsigned points_a = stp_curve_count_points(a);
-  unsigned points_b = stp_curve_count_points(b);
+  size_t points_a = stp_curve_count_points(a);
+  size_t points_b = stp_curve_count_points(b);
   double alo, ahi, blo, bhi;
 
   if (a->piecewise && b->piecewise)

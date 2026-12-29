@@ -1,15 +1,72 @@
 # SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
+
+<#
+.SYNOPSIS
+Builds the XML catalog used by VirageRIP Light.
+
+.DESCRIPTION
+CMake runs this script at configure time. It selects the printers listed in
+Printers, copies their XML dependencies and applies the optional overlay.
+The script writes a list of generated XML paths and a catalog report. It removes obsolete
+generated entries from Output when they are listed in the previous manifest.
+Use a dedicated build directory for Output, Manifest and Report.
+
+.PARAMETER Source
+Directory containing the base XML catalog, usually Core\src\xml.
+
+.PARAMETER Printers
+Text file listing the printer IDs to include, usually Core\data\printers.txt.
+
+.PARAMETER Output
+Directory in which to create the generated XML tree.
+
+.PARAMETER Manifest
+Path of the generated XML file list. The previous manifest identifies
+generated XML files that can be removed when they are no longer needed.
+
+.PARAMETER Report
+Path of the generated text report with the printer and XML inventory.
+
+.PARAMETER Overlay
+Optional project XML directory. Files there take precedence over base XML
+at matching paths. VirageRIP Light uses Core\src\xml-tirage.
+
+.PARAMETER NoCustomInkList
+Omits automatic addition of the custom ink list to ink XML.
+
+.EXAMPLE
+PS C:\Dev\VirageRIP> .\Core\tools\Curate-Xml.ps1 -Source .\Core\src\xml -Printers .\Core\data\printers.txt -Overlay .\Core\src\xml-tirage -Output .\build\catalog\xml -Manifest .\build\catalog\xml-manifest.txt -Report .\build\catalog\xml-report.txt
+
+Generates the same catalog as the Windows build in a separate build directory.
+
+.PARAMETER Help
+Displays usage, parameters and examples.
+
+.PARAMETER HelpOption
+Accepts /help, --help and /? as standalone arguments.
+#>
+[CmdletBinding(DefaultParameterSetName='Help',PositionalBinding=$false)]
 param(
-    [Parameter(Mandatory=$true)][string]$Source,
-    [Parameter(Mandatory=$true)][string]$Printers,
-    [Parameter(Mandatory=$true)][string]$Output,
-    [Parameter(Mandatory=$true)][string]$Manifest,
-    [Parameter(Mandatory=$true)][string]$Report,
-    [string]$Overlay,
-    [switch]$NoCustomInkList
+    [Parameter(Mandatory=$true,ParameterSetName='Run')][string]$Source,
+    [Parameter(Mandatory=$true,ParameterSetName='Run')][string]$Printers,
+    [Parameter(Mandatory=$true,ParameterSetName='Run')][string]$Output,
+    [Parameter(Mandatory=$true,ParameterSetName='Run')][string]$Manifest,
+    [Parameter(Mandatory=$true,ParameterSetName='Run')][string]$Report,
+    [Parameter(ParameterSetName='Run')][string]$Overlay,
+    [Parameter(ParameterSetName='Run')][switch]$NoCustomInkList,
+    [Parameter(ParameterSetName='Help')][Alias('h','?')][switch]$Help,
+    [Parameter(ParameterSetName='Help',Position=0)][ValidateSet('/help','--help','/?')][string]$HelpOption
 )
+if($PSCmdlet.ParameterSetName -eq 'Help'){
+    if($Help -or $HelpOption){
+        Get-Help -Name $PSCommandPath -Detailed
+    }else{
+        Write-Output 'Run .\Curate-Xml.ps1 -Help for parameters and examples. Also accepts -h, -?, /help, --help and /?.'
+    }
+    return
+}
 $ErrorActionPreference='Stop'
 $encoding=[Text.UTF8Encoding]::new($false)
 $namespace='http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0'
@@ -77,22 +134,7 @@ function Add-MediaFeatures([string]$Text) {
                 $ink.Groups[3].Value+"</ink>`n"+$paper.Groups[3].Value
         })
     }
-    if (!$Text.Contains('<paper ') -or $Text.Contains('name="Tirage"')) { return $Text }
-    $papers=[regex]::Matches($Text,'(?s)<paper\b[^>]*>.*?</paper>\n?')
-    if (!$papers.Count) { throw 'Malformed paper definition.' }
-    $plain=$papers[0]
-    foreach ($paper in $papers) {
-        if (($paper.Value -split '>',2)[0] -cmatch 'name="Plain"') { $plain=$paper; break }
-    }
-    $pieces=$plain.Value -split '>',2
-    $head=$pieces[0] -creplace '\s*translate="[^"]*"',''
-    $head=[regex]::new('name="[^"]*"').Replace($head,'name="Tirage"',1)
-    $head=[regex]::new('text="[^"]*"').Replace($head,'text="TirageRIP (no media id)"',1)
-    $body=$pieces[1] -creplace '[ \t]*<parameter type="integer" name="(PaperMedia|PrintMethod)">[^<]*</parameter>[ \t]*\n',''
-    $body=$body -creplace '[ \t]*<resolution name="[^"]*">\s*</resolution>[ \t]*\n',''
-    $block=$head+'>'+$body
-    if (!$block.EndsWith("`n")) { $block+="`n" }
-    return $Text.Insert($plain.Index+$plain.Length,$block)
+    return $Text
 }
 
 $drivers=@([IO.File]::ReadAllLines($Printers,$encoding) |
@@ -181,18 +223,18 @@ foreach ($relative in $paths) {
 
 if (Test-Path -LiteralPath $Manifest -PathType Leaf) {
     foreach ($line in [IO.File]::ReadAllLines($Manifest,$encoding)) {
-        if ($line -notmatch '^[a-f0-9]{64}  ([\w./-]+\.xml)  \d+$' -or $written.Contains($Matches[1])) { continue }
-        $stale=[IO.Path]::GetFullPath((Join-Path $outputRoot $Matches[1]))
+        # Read both the current path list and manifests left by older builds.
+        if ($line -match '^([\w./-]+\.xml)$' -or $line -match '^[a-f0-9]{64}  ([\w./-]+\.xml)  \d+$') {
+            $relative=$Matches[1]
+        } else { continue }
+        if ($written.Contains($relative)) { continue }
+        $stale=[IO.Path]::GetFullPath((Join-Path $outputRoot $relative))
         if ($stale.StartsWith($outputRoot,[StringComparison]::Ordinal) -and (Test-Path -LiteralPath $stale -PathType Leaf)) {
             Remove-Item -LiteralPath $stale
         }
     }
 }
-$hashes=foreach ($relative in $paths) {
-    $path=Join-Path $outputRoot $relative
-    '{0}  {1}  {2}' -f (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant(),$relative,(Get-Item -LiteralPath $path).Length
-}
-[IO.File]::WriteAllText($Manifest,(($hashes -join "`n")+"`n"),$encoding)
+[IO.File]::WriteAllText($Manifest,(($paths -join "`n")+"`n"),$encoding)
 $rows=foreach ($driver in $drivers) {
     $model=$models[$driver];$ink=$modelInks[$model]
     $sets=@()

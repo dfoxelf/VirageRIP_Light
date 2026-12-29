@@ -1,16 +1,67 @@
 ﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
+
+<#
+.SYNOPSIS
+Tests the printer capabilities and native commands used by the GUI.
+
+.DESCRIPTION
+Checks the installed XML catalog, command arguments, PRN generation and print
+geometry against an existing build.
+
+.PARAMETER RuntimeDirectory
+Directory containing the built RIP and its XML data.
+
+.PARAMETER ReportPath
+Optional path for the JSON report.
+
+.EXAMPLE
+./Gui/Tests/Test-GuiCore.ps1 -RuntimeDirectory ./dist
+#>
+
 param([string]$RuntimeDirectory,[string]$ReportPath='')
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'Virage.Gui.Core.psm1') -Force
 $work=Join-Path ([IO.Path]::GetTempPath()) ('VirageGuiCore-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($work)
 $results=New-Object 'Collections.Generic.List[object]'
+<#
+.SYNOPSIS
+Fails the test when the named GUI core assertion is false.
+
+.DESCRIPTION
+Records successful checks and reports failures with their case name.
+
+.PARAMETER Condition
+Assertion result.
+
+.PARAMETER Name
+Test label used in the report.
+
+.INPUTS
+None.
+#>
 function Check([bool]$Condition,[string]$Name){
     if(-not $Condition){throw ('FAIL: '+$Name)}
     $results.Add([pscustomobject]@{test=$Name;passed=$true})
 }
+<#
+.SYNOPSIS
+Verifies that invalid settings are rejected by the supplied action.
+
+.DESCRIPTION
+Runs the test action and checks that it fails as expected.
+
+.PARAMETER Action
+Script block that should throw.
+
+.PARAMETER Name
+Test case label.
+
+.INPUTS
+None.
+#>
 function Reject([scriptblock]$Action,[string]$Name){
     $rejected=$false;try{& $Action}catch{$rejected=$true}
     Check $rejected $Name
@@ -38,6 +89,13 @@ $caps=Get-VirageCapabilities $RuntimeDirectory 'escp2-p600'
 Check (($caps.BlackPositions -join ',') -eq 'Installed,Photo,Matte') 'P600 offers black ink positions'
 $models=@(Get-VirageCatalog $RuntimeDirectory)
 Check ($models.Count -ge 40) 'XML catalog loaded'
+$photo1430=@($models | Where-Object Value -eq 'escp2-artisan1430')
+Check ($photo1430.Count -eq 1 -and $photo1430[0].Label -eq 'Epson Stylus Photo 1500W / Artisan 1430') 'One profile for both regional names'
+foreach($name in 'EPSON Stylus Photo 1500W','Stylus Photo 1500 Series','EPSON Artisan 1430 Series'){
+    Check ((Resolve-ViragePrinterModel @($name) $models) -eq 'escp2-artisan1430') ('Regional printer name: '+$name)
+}
+Check (-not (Resolve-ViragePrinterModel @('Epson Stylus Color 1500') $models)) 'Stylus Color 1500 is not a 1500W alias'
+Check (-not (Resolve-ViragePrinterModel @('Epson XP-15000 Series','EPSON Artisan 1430') $models)) 'Conflicting device names are not auto-selected'
 foreach($model in $models){
     $c=Get-VirageCapabilities $RuntimeDirectory $model.Value
     if($model.Value -match '^escp2-(?:xp[0-9]+|p50)$'){
@@ -59,6 +117,19 @@ $curve=Join-Path $work "Профиль &'x.quad"
 $lines=New-Object 'Collections.Generic.List[string]';$lines.Add('## QuadToneRIP K,C,M,Y')
 foreach($ink in @('K','C','M','Y')){$lines.Add('# '+$ink+' Curve');for($i=0;$i -lt 256;$i++){$lines.Add([string]$(if($ink -eq 'K'){$i*257}else{0}))}}
 [IO.File]::WriteAllLines($curve,$lines.ToArray(),(New-Object Text.UTF8Encoding($false)))
+<#
+.SYNOPSIS
+Returns baseline GUI settings for testing native argument construction.
+
+.DESCRIPTION
+Builds an independent settings snapshot for each command-line scenario.
+
+.INPUTS
+None.
+
+.OUTPUTS
+System.Collections.Hashtable. Baseline settings for one argument construction test.
+#>
 function New-TestSettings{
     @{
         Driver='escp2-p600';Black='Installed';Resolution='720sw';Media='Plain';Slot='Standard';Page='A6';Dither='Ordered';Direction='Unidirectional'

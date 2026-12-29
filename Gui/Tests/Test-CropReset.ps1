@@ -1,6 +1,22 @@
 # SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
+
+<#
+.SYNOPSIS
+Checks that resetting the Layout crop preserves the image placement.
+
+.DESCRIPTION
+Exercises the crop reset across rotations, mirror settings and scales using
+in-memory fixtures. It checks the origin, scale and confirmation request.
+
+.PARAMETER GuiDirectory
+Directory containing the GUI scripts. Defaults to the parent of this test directory.
+
+.EXAMPLE
+./Gui/Tests/Test-CropReset.ps1
+#>
+
 param([string]$GuiDirectory='')
 $ErrorActionPreference='Stop'
 if(-not $GuiDirectory){$GuiDirectory=Split-Path $PSScriptRoot -Parent}
@@ -8,9 +24,62 @@ Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 . (Join-Path $GuiDirectory 'Virage.Gui.Preview.ps1')
 # Real placement code and controls, without the full application or a printer.
+
+<#
+.SYNOPSIS
+Assigns a numeric value directly in the crop reset fixture.
+
+.DESCRIPTION
+Sets the fixture control directly so assertions can inspect the resulting position.
+
+.PARAMETER Control
+Fixture numeric control updated by the preview.
+
+.PARAMETER Value
+Value written to the fixture control.
+
+.INPUTS
+None.
+#>
 function Set-LengthMm($Control,[decimal]$Value){$Control.Value=$Value}
+<#
+.SYNOPSIS
+Stubs the numeric field refresh for the crop reset fixture.
+
+.DESCRIPTION
+Provides the dependency expected by the preview code without opening a GUI.
+
+.INPUTS
+None.
+#>
 function Update-PreviewNumbers {}
+<#
+.SYNOPSIS
+Counts preview refresh requests from crop reset operations.
+
+.DESCRIPTION
+Increments the scenario counter instead of starting the native preview process.
+
+.INPUTS
+None.
+#>
 function Request-PreviewUpdate {$script:queries++}
+<#
+.SYNOPSIS
+Creates a numeric control with extra precision for crop placement assertions.
+
+.DESCRIPTION
+Sets decimal precision and range for placement comparisons.
+
+.PARAMETER maximum
+Largest value accepted by the fixture control.
+
+.INPUTS
+None.
+
+.OUTPUTS
+System.Windows.Forms.NumericUpDown. Fixture editor with test precision.
+#>
 function Number($maximum){$n=New-Object Windows.Forms.NumericUpDown;$n.Maximum=$maximum;$n.DecimalPlaces=8;return $n}
 $ui=@{Fit=(New-Object Windows.Forms.CheckBox);Position=(New-Object Windows.Forms.CheckBox);Flip=(New-Object Windows.Forms.CheckBox);Rotation=(New-Object Windows.Forms.ComboBox);Dpi=(Number 1000000);LeftMm=(Number 5000);TopMm=(Number 5000);PreviewCanvas=(New-Object Windows.Forms.Panel)}
 $ui.Rotation.Items.AddRange([object[]]@('auto','0','90'))

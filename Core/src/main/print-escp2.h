@@ -582,7 +582,7 @@ typedef struct
   stp_dimension_t cd_outer_radius;	/* CD radius (micro units) */
   stp_dimension_t cd_inner_radius;	/* CD radius (micro units) */
   int page_extra_height;	/* Extra height for set_form_factor (rows) */
-  int paper_extra_bottom;	/* Extra bottom for set_page_size (rows) */
+  stp_dimension_t paper_extra_bottom; /* Extra bottom for set_page_size (points) */
 
   /* Image parameters */	/* Indexed from top left */
   stp_dimension_t image_height;		/* Height of printed region (points) */

@@ -25,9 +25,5 @@ xsi:schemaLocation="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0 gutenprint.
   <InitSequence>PP\003\000\000\001\377</InitSequence>
  </slot>
 
- <slot translate="text" name="CD" text="Print to CD">
-  <CD/>
-  <InitSequence>PP\003\000\000\002\001</InitSequence>
- </slot>
 </escp2InputSlots>
 </gutenprint>

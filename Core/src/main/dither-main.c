@@ -300,7 +300,7 @@ void
 stp_dither_set_adaptive_limit(stp_vars_t *v, double limit)
 {
   stpi_dither_t *d = (stpi_dither_t *) stp_get_component_data(v, "Dither");
-  d->adaptive_limit = limit;
+  d->adaptive_limit = stpi_units_to_int(limit, v);
 }
 
 void
@@ -334,16 +334,16 @@ void
 stp_dither_set_randomizer(stp_vars_t *v, int i, double val)
 {
   stpi_dither_t *d = (stpi_dither_t *) stp_get_component_data(v, "Dither");
-  if (i < 0 || i >= CHANNEL_COUNT(d))
+  if (i < 0 || (unsigned) i >= CHANNEL_COUNT(d))
     return;
-  CHANNEL(d, i).randomizer = val * 65535;
+  CHANNEL(d, i).randomizer = stpi_quantize_16(val * 65535.0);
 }
 
 static void
 stpi_dither_free(void *vd)
 {
   stpi_dither_t *d = (stpi_dither_t *) vd;
-  int j;
+  unsigned j;
   if (d->aux_freefunc)
     (d->aux_freefunc)(d);
   for (j = 0; j < CHANNEL_COUNT(d); j++)
@@ -383,7 +383,7 @@ stp_dither_init(stp_vars_t *v, stp_image_t *image, int out_width,
       d->y_aspect = 1;
     }
   d->ditherfunc = stpi_set_dither_function(v);
-  d->adaptive_limit = .75 * 65535;
+  d->adaptive_limit = 3 * 65535 / 4;
 
   /*
    * For hybrid EvenTone we want to use the good matrix.  For regular
@@ -428,7 +428,7 @@ stp_dither_init(stp_vars_t *v, stp_image_t *image, int out_width,
 void
 stpi_dither_reverse_row_ends(stpi_dither_t *d)
 {
-  int i;
+  unsigned i;
   for (i = 0; i < CHANNEL_COUNT(d); i++)
     {
       int tmp = CHANNEL(d, i).row_ends[0];
@@ -462,7 +462,7 @@ int *
 stpi_dither_get_errline(stpi_dither_t *d, int row, int color)
 {
   stpi_dither_channel_t *dc;
-  if (row < 0 || color < 0 || color >= CHANNEL_COUNT(d))
+  if (row < 0 || color < 0 || (unsigned) color >= CHANNEL_COUNT(d))
     return NULL;
   dc = &(CHANNEL(d, color));
   if (!dc->errs)
@@ -480,7 +480,7 @@ stp_dither_internal(stp_vars_t *v, int row, const unsigned short *input,
 		    int duplicate_line, int zero_mask,
 		    const unsigned char *mask)
 {
-  int i;
+  unsigned i;
   stpi_dither_t *d = (stpi_dither_t *) stp_get_component_data(v, "Dither");
   stpi_dither_finalize(v);
   stp_dither_matrix_set_row(&(d->dither_matrix), row);

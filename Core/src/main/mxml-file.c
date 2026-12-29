@@ -37,11 +37,20 @@
 
 #include <gutenprint/util.h>
 #include <gutenprint/mxml.h>
+#include <limits.h>
+#include <stdint.h>
 #ifdef HAVE_CONFIG_H
 #include "config.h"
 #endif
 #define MXML_BUFSIZE (64)
 #define ENTITY_BUFSIZE (64)
+
+typedef struct
+{
+  char *data;
+  size_t capacity;
+  size_t count;
+} mxml_string_output_t;
 
 /*
  * Local functions...
@@ -58,15 +67,15 @@ static int		mxml_parse_element(stp_mxml_node_t *node, void *p,
 			                   int (*getc_cb)(void *));
 static int		mxml_string_getc(void *p);
 static int		mxml_string_putc(int ch, void *p);
-static int		mxml_write_node(stp_mxml_node_t *node, void *p,
+static size_t		mxml_write_node(stp_mxml_node_t *node, void *p,
 			                int (*cb)(stp_mxml_node_t *, int),
-					int col,
+					size_t col,
 					int (*putc_cb)(int, void *));
 static int		mxml_write_string(const char *s, void *p,
 					  int (*putc_cb)(int, void *));
-static int		mxml_write_ws(stp_mxml_node_t *node, void *p,
+static size_t		mxml_write_ws(stp_mxml_node_t *node, void *p,
 			              int (*cb)(stp_mxml_node_t *, int), int ws,
-				      int col, int (*putc_cb)(int, void *));
+				      size_t col, int (*putc_cb)(int, void *));
 
 
 /*
@@ -163,7 +172,7 @@ stp_mxmlSaveAllocString(stp_mxml_node_t *node,	/* I - Node to write */
 
   bytes = stp_mxmlSaveString(node, buffer, sizeof(buffer), cb);
 
-  if (bytes <= 0)
+  if (bytes <= 0 || bytes == INT_MAX)
     return (NULL);
 
   if (bytes < (int)(sizeof(buffer) - 1))
@@ -210,14 +219,14 @@ stp_mxmlSaveFile(stp_mxml_node_t *node,		/* I - Node to write */
 	     int         (*cb)(stp_mxml_node_t *, int))
 					/* I - Whitespace callback or STP_MXML_NO_CALLBACK */
 {
-  int	col;				/* Final column */
+  size_t	col;				/* Final column */
 
 
  /*
   * Write the node...
   */
 
-  if ((col = mxml_write_node(node, fp, cb, 0, mxml_file_putc)) < 0)
+  if ((col = mxml_write_node(node, fp, cb, 0, mxml_file_putc)) == SIZE_MAX)
     return (-1);
 
   if (col > 0)
@@ -265,37 +274,33 @@ stp_mxmlSaveString(stp_mxml_node_t *node,	/* I - Node to write */
                int         (*cb)(stp_mxml_node_t *, int))
 					/* I - Whitespace callback or STP_MXML_NO_CALLBACK */
 {
-  int	col;				/* Final column */
-  char	*ptr[2];			/* Pointers for putc_cb */
+  size_t	col;				/* Final column */
+  mxml_string_output_t output = { buffer, bufsize > 0 ? (size_t) bufsize - 1 : 0, 0 };
 
 
  /*
   * Write the node...
   */
 
-  ptr[0] = buffer;
-  ptr[1] = buffer + bufsize;
+  if (bufsize < 0 || (bufsize > 0 && !buffer))
+    return -1;
 
-  if ((col = mxml_write_node(node, ptr, cb, 0, mxml_string_putc)) < 0)
-    return (-1);
-
-  if (col > 0)
-    mxml_string_putc('\n', ptr);
+  col = mxml_write_node(node, &output, cb, 0, mxml_string_putc);
+  if (col == SIZE_MAX || (col > 0 && mxml_string_putc('\n', &output) < 0))
+    return -1;
 
  /*
   * Nul-terminate the buffer...
   */
 
-  if (ptr[0] >= ptr[1])
-    buffer[bufsize - 1] = '\0';
-  else
-    ptr[0][0] = '\0';
+  if (bufsize > 0)
+    buffer[output.count < output.capacity ? output.count : output.capacity] = '\0';
 
  /*
   * Return the number of characters...
   */
 
-  return (ptr[0] - buffer);
+  return (int) output.count;
 }
 
 
@@ -1068,17 +1073,14 @@ static int				/* O - 0 on success, -1 on failure */
 mxml_string_putc(int  ch,		/* I - Character to write */
                  void *p)		/* I - Pointer to string pointers */
 {
-  char	**pp;				/* Pointer to string pointers */
+  mxml_string_output_t *output = p;
 
-
-  pp = (char **)p;
-
-  if (pp[0] < pp[1])
-    pp[0][0] = ch;
-
-  pp[0] ++;
-
-  return (0);
+  if (output->count == INT_MAX)
+    return -1;
+  if (output->count < output->capacity)
+    output->data[output->count] = (char) ch;
+  output->count++;
+  return 0;
 }
 
 
@@ -1086,12 +1088,12 @@ mxml_string_putc(int  ch,		/* I - Character to write */
  * 'mxml_write_node()' - Save an XML node to a file.
  */
 
-static int				/* O - Column or -1 on error */
+static size_t				/* O - Column or SIZE_MAX on error */
 mxml_write_node(stp_mxml_node_t *node,	/* I - Node to write */
                 void        *p,		/* I - File to write to */
 	        int         (*cb)(stp_mxml_node_t *, int),
 					/* I - Whitespace callback */
-		int         col,	/* I - Current column */
+		size_t         col,	/* I - Current column */
 		int         (*putc_cb)(int, void *))
 {
   int		i;			/* Looping var */
@@ -1109,11 +1111,13 @@ mxml_write_node(stp_mxml_node_t *node,	/* I - Node to write */
     {
       case STP_MXML_ELEMENT :
           col = mxml_write_ws(node, p, cb, STP_MXML_WS_BEFORE_OPEN, col, putc_cb);
+          if (col == SIZE_MAX)
+            return SIZE_MAX;
 
           if ((*putc_cb)('<', p) < 0)
-	    return (-1);
+	    return SIZE_MAX;
 	  if (mxml_write_string(node->value.element.name, p, putc_cb) < 0)
-	    return (-1);
+	    return SIZE_MAX;
 
           col += strlen(node->value.element.name) + 1;
 
@@ -1124,28 +1128,28 @@ mxml_write_node(stp_mxml_node_t *node,	/* I - Node to write */
 	    if ((col + strlen(attr->name) + strlen(attr->value) + 3) > STP_MXML_WRAP)
 	    {
 	      if ((*putc_cb)('\n', p) < 0)
-	        return (-1);
+	        return SIZE_MAX;
 
 	      col = 0;
 	    }
 	    else
 	    {
 	      if ((*putc_cb)(' ', p) < 0)
-	        return (-1);
+	        return SIZE_MAX;
 
 	      col ++;
 	    }
 
             if (mxml_write_string(attr->name, p, putc_cb) < 0)
-	      return (-1);
+	      return SIZE_MAX;
             if ((*putc_cb)('=', p) < 0)
-	      return (-1);
+	      return SIZE_MAX;
             if ((*putc_cb)('\"', p) < 0)
-	      return (-1);
+	      return SIZE_MAX;
 	    if (mxml_write_string(attr->value, p, putc_cb) < 0)
-	      return (-1);
+	      return SIZE_MAX;
             if ((*putc_cb)('\"', p) < 0)
-	      return (-1);
+	      return SIZE_MAX;
 
             col += strlen(attr->name) + strlen(attr->value) + 3;
 	  }
@@ -1159,62 +1163,72 @@ mxml_write_node(stp_mxml_node_t *node,	/* I - Node to write */
 	    if (node->value.element.name[0] == '?')
 	    {
               if ((*putc_cb)('?', p) < 0)
-		return (-1);
+		return SIZE_MAX;
               if ((*putc_cb)('>', p) < 0)
-		return (-1);
+		return SIZE_MAX;
               if ((*putc_cb)('\n', p) < 0)
-		return (-1);
+		return SIZE_MAX;
 
               col = 0;
             }
 	    else if ((*putc_cb)('>', p) < 0)
-	      return (-1);
+	      return SIZE_MAX;
 	    else
 	      col ++;
 
             col = mxml_write_ws(node, p, cb, STP_MXML_WS_AFTER_OPEN, col, putc_cb);
+          if (col == SIZE_MAX)
+            return SIZE_MAX;
 
-	    if ((col = mxml_write_node(node->child, p, cb, col, putc_cb)) < 0)
-	      return (-1);
+	    if ((col = mxml_write_node(node->child, p, cb, col, putc_cb)) == SIZE_MAX)
+	      return SIZE_MAX;
 
             if (node->value.element.name[0] != '?' &&
 	        node->value.element.name[0] != '!')
 	    {
               col = mxml_write_ws(node, p, cb, STP_MXML_WS_BEFORE_CLOSE, col, putc_cb);
+          if (col == SIZE_MAX)
+            return SIZE_MAX;
 
               if ((*putc_cb)('<', p) < 0)
-		return (-1);
+		return SIZE_MAX;
               if ((*putc_cb)('/', p) < 0)
-		return (-1);
+		return SIZE_MAX;
               if (mxml_write_string(node->value.element.name, p, putc_cb) < 0)
-		return (-1);
+		return SIZE_MAX;
               if ((*putc_cb)('>', p) < 0)
-		return (-1);
+		return SIZE_MAX;
 
               col += strlen(node->value.element.name) + 3;
 
               col = mxml_write_ws(node, p, cb, STP_MXML_WS_AFTER_CLOSE, col, putc_cb);
+          if (col == SIZE_MAX)
+            return SIZE_MAX;
 	    }
 	  }
 	  else if (node->value.element.name[0] == '!')
 	  {
 	    if ((*putc_cb)('>', p) < 0)
-	      return (-1);
+	      return SIZE_MAX;
 	    else
 	      col ++;
 
             col = mxml_write_ws(node, p, cb, STP_MXML_WS_AFTER_OPEN, col, putc_cb);
+          if (col == SIZE_MAX)
+            return SIZE_MAX;
           }
 	  else
 	  {
             if ((*putc_cb)('/', p) < 0)
-	      return (-1);
+	      return SIZE_MAX;
             if ((*putc_cb)('>', p) < 0)
-	      return (-1);
+	      return SIZE_MAX;
 
 	    col += 2;
 
             col = mxml_write_ws(node, p, cb, STP_MXML_WS_AFTER_OPEN, col, putc_cb);
+          if (col == SIZE_MAX)
+            return SIZE_MAX;
 	  }
           break;
 
@@ -1224,26 +1238,26 @@ mxml_write_node(stp_mxml_node_t *node,	/* I - Node to write */
 	    if (col > STP_MXML_WRAP)
 	    {
 	      if ((*putc_cb)('\n', p) < 0)
-	        return (-1);
+	        return SIZE_MAX;
 
 	      col = 0;
 	    }
 	    else if ((*putc_cb)(' ', p) < 0)
-	      return (-1);
+	      return SIZE_MAX;
 	    else
 	      col ++;
           }
 
           sprintf(s, "%d", node->value.integer);
 	  if (mxml_write_string(s, p, putc_cb) < 0)
-	    return (-1);
+	    return SIZE_MAX;
 
 	  col += strlen(s);
           break;
 
       case STP_MXML_OPAQUE :
           if (mxml_write_string(node->value.opaque, p, putc_cb) < 0)
-	    return (-1);
+	    return SIZE_MAX;
 
           col += strlen(node->value.opaque);
           break;
@@ -1255,19 +1269,19 @@ mxml_write_node(stp_mxml_node_t *node,	/* I - Node to write */
 	    if (col > STP_MXML_WRAP)
 	    {
 	      if ((*putc_cb)('\n', p) < 0)
-	        return (-1);
+	        return SIZE_MAX;
 
 	      col = 0;
 	    }
 	    else if ((*putc_cb)(' ', p) < 0)
-	      return (-1);
+	      return SIZE_MAX;
 	    else
 	      col ++;
           }
 
           sprintf(s, "%f", node->value.real);
 	  if (mxml_write_string(s, p, putc_cb) < 0)
-	    return (-1);
+	    return SIZE_MAX;
 
 	  col += strlen(s);
           break;
@@ -1278,18 +1292,18 @@ mxml_write_node(stp_mxml_node_t *node,	/* I - Node to write */
 	    if (col > STP_MXML_WRAP)
 	    {
 	      if ((*putc_cb)('\n', p) < 0)
-	        return (-1);
+	        return SIZE_MAX;
 
 	      col = 0;
 	    }
 	    else if ((*putc_cb)(' ', p) < 0)
-	      return (-1);
+	      return SIZE_MAX;
 	    else
 	      col ++;
           }
 
           if (mxml_write_string(node->value.text.string, p, putc_cb) < 0)
-	    return (-1);
+	    return SIZE_MAX;
 
 	  col += strlen(node->value.text.string);
           break;
@@ -1436,13 +1450,13 @@ mxml_write_string(const char *s,	/* I - String to write */
  * 'mxml_write_ws()' - Do whitespace callback...
  */
 
-static int				/* O - New column */
+static size_t				/* O - New column or SIZE_MAX on error */
 mxml_write_ws(stp_mxml_node_t *node,	/* I - Current node */
               void        *p,		/* I - Write pointer */
               int         (*cb)(stp_mxml_node_t *, int),
 					/* I - Callback function */
 	      int         ws,		/* I - Where value */
-	      int         col,		/* I - Current column */
+	      size_t         col,		/* I - Current column */
               int         (*putc_cb)(int, void *))
 					/* I - Write callback */
 {
@@ -1452,7 +1466,7 @@ mxml_write_ws(stp_mxml_node_t *node,	/* I - Current node */
   if (cb && (ch = (*cb)(node, ws)) != 0)
   {
     if ((*putc_cb)(ch, p) < 0)
-      return (-1);
+      return SIZE_MAX;
     else if (ch == '\n')
       col = 0;
     else if (ch == '\t')

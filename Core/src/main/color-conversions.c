@@ -175,9 +175,9 @@ calc_hsl_to_rgb(unsigned short *rgb, double h, double s, double l)
 	l = 1;
       else if (l < 0)
 	l = 0;
-      rgb[0] = l * 65535;
-      rgb[1] = l * 65535;
-      rgb[2] = l * 65535;
+      rgb[0] = stpi_quantize_16(l * 65535);
+      rgb[1] = stpi_quantize_16(l * 65535);
+      rgb[2] = stpi_quantize_16(l * 65535);
     }
   else
     {
@@ -191,9 +191,9 @@ calc_hsl_to_rgb(unsigned short *rgb, double h, double s, double l)
       else
 	m2 = l + s - (l * s);
       m1 = (l * 2) - m2;
-      rgb[0] = 65535 * hsl_value(m1, m2, h1);
-      rgb[1] = 65535 * hsl_value(m1, m2, h);
-      rgb[2] = 65535 * hsl_value(m1, m2, h2);
+      rgb[0] = stpi_quantize_16(65535 * hsl_value(m1, m2, h1));
+      rgb[1] = stpi_quantize_16(65535 * hsl_value(m1, m2, h));
+      rgb[2] = stpi_quantize_16(65535 * hsl_value(m1, m2, h2));
     }
 }
 
@@ -305,7 +305,7 @@ adjust_hsl(unsigned short *rgbout, lut_t *lut, double ssat, double isat,
        */
       if (gray > 0)
 	for (i = 0; i < 3; i++)
-	  rgbout[i] = (rgbout[i] - gray) * 65535.0 / (65535 - gray);
+	  rgbout[i] = stpi_quantize_16((rgbout[i] - gray) * 65535.0 / (65535 - gray));
 
       if (lut->lum_map.d_cache)
 	{
@@ -327,7 +327,7 @@ adjust_hsl(unsigned short *rgbout, lut_t *lut, double ssat, double isat,
 	}
       if (gray > 0)
 	for (i = 0; i < 3; i++)
-	  rgbout[i] = gray + (rgbout[i] * (65535 - gray) / 65535.0);
+	  rgbout[i] = stpi_quantize_16(gray + (rgbout[i] * (65535 - gray) / 65535.0));
     }
 
   rgbout[0] ^= 65535;
@@ -1276,7 +1276,7 @@ namein##_##bits##_to_##name2(const stp_vars_t *vars, const unsigned char *in, \
   int i;								\
   lut_t *lut = (lut_t *)(stp_get_component_data(vars, "Color"));	\
   unsigned status;							\
-  size_t real_steps = lut->steps;					\
+  unsigned real_steps = lut->steps;					\
   const T *s_in = (const T *) in;					\
   unsigned short *tmp;							\
   int width = lut->image_width;						\
@@ -1930,7 +1930,7 @@ name##_##bits##_to_##name2##_desaturated(const stp_vars_t *vars,	   \
 				         unsigned short *out)		   \
 {									   \
   lut_t *lut = (lut_t *)(stp_get_component_data(vars, "Color"));	   \
-  size_t real_steps = lut->steps;					   \
+  unsigned real_steps = lut->steps;					   \
   unsigned status;							   \
   if (!lut->gray_tmp)							   \
     lut->gray_tmp = stp_malloc(2 * lut->image_width);			   \

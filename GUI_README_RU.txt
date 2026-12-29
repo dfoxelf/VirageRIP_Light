@@ -107,8 +107,8 @@ TCP/IP, прямой USB и Windows RAW поддерживают штатную 
 Запускайте VirageRIP.exe из корня проекта, чтобы увидеть правки интерфейса
 без сборки. Он читает исходники из Gui и использует готовый движок из dist.
 После редактирования Gui в исходном проекте:
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-Gui.ps1
-  .\Package-Windows.ps1
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-Gui.ps1 -Update
+  .\Package-Windows.ps1 -Package
 GUI/документы в dist обновляются, в packages создаются ZIP программы И
 исходников. Полная нативная сборка делает это автоматически.
 Проверки из исходного проекта, без физического принтера:
@@ -129,7 +129,7 @@ PreviewSelfTest проверяет запросы движка, ориентац
 с установленным GUI и правильной рабочей папкой. Добавлена иконка VirageRIP.
 Настройки GUI и внешние профили сохраняются.
 Создать Setup из готового dist без нативной компиляции:
-  .\Build-InnoSetup.ps1
+  .\Build-InnoSetup.ps1 -Build
 Оба ZIP при этом тоже обновляются. Package-Windows.ps1 создаёт только ZIP.
 
 ЗАСТАВКА ПРИ ЗАПУСКЕ

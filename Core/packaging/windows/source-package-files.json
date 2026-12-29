@@ -4,7 +4,7 @@
   "root_files": [
     "Build-Windows.ps1",
     "Package-Windows.ps1",
-    "Install-Gui.ps1",
+    "Update-Gui.ps1",
     "README_WINDOWS_EN.txt",
     "README_WINDOWS_RU.txt",
     "GUI_README_EN.txt",
@@ -14,14 +14,16 @@
     "MODIFICATIONS.txt",
     "Build-InnoSetup.ps1",
     "VERSION",
+    "Version.ps1",
+    "WindowsPayload.psm1",
     ".gitattributes",
-    "README.md"
+    "README.md",
+    "docs/Printer-Specs/TESTPATTERN_RU.txt"
   ],
   "directories": [
     "Core",
     "Gui",
     "LICENSES",
-    "Packaging",
     "Installer",
     ".github"
   ],
@@ -138,7 +140,9 @@
     "Core/tests/windows/test-device-io.c",
     "Gui/Virage.Gui.Tools.ps1",
     "VERSION",
-    "Packaging/Version.ps1",
+    "Version.ps1",
+    "WindowsPayload.psm1",
+    "Version.ps1",
     "Core/cmake/virage_version.h.in",
     "Core/src/escputil/d4-win32.h",
     "Core/src/escputil/escputil-core.h",
@@ -155,7 +159,7 @@
     "Core/src/testpattern/testpattern-font.h",
     "Core/src/testpattern/testpatternl.l",
     "Core/src/testpattern/testpatterny.y",
-    "Core/docs/TESTPATTERN_RU.txt",
+    "docs/Printer-Specs/TESTPATTERN_RU.txt",
     "Core/src/testpattern/samples/01-gray-patch.tp",
     "Core/src/testpattern/samples/02-gray-gradients.tp",
     "Core/src/testpattern/samples/03-rgb-separation-10.tp",
@@ -170,7 +174,7 @@
     "Core/tools/New-HeadTable.ps1",
     "Core/tools/Regenerate-Testpattern.ps1",
     "Core/tests/windows/Test-NativeCommands.ps1",
-    "Packaging/WindowsPayload.ps1",
+    "WindowsPayload.psm1",
     ".github/workflows/windows-build.yml"
   ]
 }

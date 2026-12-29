@@ -32,6 +32,7 @@
 #include <gutenprint/gutenprint-intl-internal.h>
 #include <math.h>
 #include <limits.h>
+#include <stdint.h>
 #if defined(HAVE_VARARGS_H) && !defined(HAVE_STDARG_H)
 #include <varargs.h>
 #else
@@ -194,7 +195,8 @@ stp_send_command(const stp_vars_t *v, const char *command,
   char fchar;
   const char *out_str;
   const stp_raw_t *out_raw;
-  unsigned short byte_count = 0;
+  size_t byte_count = 0;
+  unsigned int max_byte_count = UINT_MAX;
   va_list args;
 
   if (strlen(format) > 0)
@@ -205,8 +207,13 @@ stp_send_command(const stp_vars_t *v, const char *command,
 	  switch (format[i])
 	    {
 	    case 'a':
+	      max_byte_count = UCHAR_MAX;
+	      break;
 	    case 'b':
 	    case 'B':
+	      if (max_byte_count > USHRT_MAX)
+	        max_byte_count = USHRT_MAX;
+	      break;
 	    case 'd':
 	    case 'D':
 	      break;
@@ -226,15 +233,29 @@ stp_send_command(const stp_vars_t *v, const char *command,
 	      break;
 	    case 'r':
 	      out_raw = va_arg(args, const stp_raw_t *);
-	      byte_count += out_raw->bytes;
+	      if (out_raw->bytes > SIZE_MAX - byte_count)
+		byte_count = SIZE_MAX;
+	      else
+		byte_count += out_raw->bytes;
 	      break;
 	    case 's':
 	      out_str = va_arg(args, const char *);
-	      byte_count += strlen(out_str);
+	      if (strlen(out_str) > SIZE_MAX - byte_count)
+	        byte_count = SIZE_MAX;
+	      else
+	        byte_count += strlen(out_str);
 	      break;
 	    }
+	  if (byte_count > UINT_MAX)
+	    break;
 	}
       va_end(args);
+    }
+
+  if (byte_count > max_byte_count)
+    {
+      stp_eprintf(v, "ESC/P2 command payload exceeds its length field\n");
+      return;
     }
 
   stp_puts(command, v);
@@ -245,19 +266,19 @@ stp_send_command(const stp_vars_t *v, const char *command,
       switch (fchar)
 	{
 	case 'a':
-	  stp_putc(byte_count, v);
+	  stp_putc((int) byte_count, v);
 	  break;
 	case 'b':
-	  stp_put16_le(byte_count, v);
+	  stp_put16_le((unsigned short) byte_count, v);
 	  break;
 	case 'B':
-	  stp_put16_be(byte_count, v);
+	  stp_put16_be((unsigned short) byte_count, v);
 	  break;
 	case 'd':
-	  stp_put32_le(byte_count, v);
+	  stp_put32_le((unsigned int) byte_count, v);
 	  break;
 	case 'D':
-	  stp_put32_be(byte_count, v);
+	  stp_put32_be((unsigned int) byte_count, v);
 	  break;
 	case 'c':
 	  stp_putc(va_arg(args, unsigned int), v);
@@ -617,25 +638,24 @@ stp_strlen(const char *s)
 }
 
 char *
+stpi_strndup_size(const char *s, size_t n)
+{
+  char *ret = stp_malloc(n + 1);
+  memcpy(ret, s, n);
+  ret[n] = 0;
+  return ret;
+}
+
+char *
 stp_strndup(const char *s, int n)
 {
-#if HAVE_DECL_STRNDUP
-    return strndup(s, n);
-#else
-  char *ret;
   if (!s || n < 0)
-    {
-      ret = stp_malloc(1);
-      ret[0] = 0;
-      return ret;
-    }
-  else
-    {
-      ret = stp_malloc(n + 1);
-      memcpy(ret, s, n);
-      ret[n] = 0;
-      return ret;
-    }
+    return stpi_strndup_size("", 0);
+
+#if HAVE_DECL_STRNDUP
+  return strndup(s, (size_t) n);
+#else
+  return stpi_strndup_size(s, (size_t) n);
 #endif
 }
 
@@ -653,7 +673,7 @@ stp_strdup(const char *s)
       return ret;
     }
   else
-    return stp_strndup(s, stp_strlen(s));
+    return stpi_strndup_size(s, stp_strlen(s));
 #endif
 }
 
@@ -704,9 +724,9 @@ stp_read_and_compose_curves(const char *s1, const char *s2,
 void
 stp_merge_printvars(stp_vars_t *user, const stp_vars_t *print)
 {
-  int i;
+  size_t i;
   stp_parameter_list_t params = stp_get_parameter_list(print);
-  int count = stp_parameter_list_count(params);
+  size_t count = stp_parameter_list_count(params);
   stp_dprintf(STP_DBG_VARS, user, "Merging printvars from %s\n",
 	       stp_get_driver(print));
   for (i = 0; i < count; i++)

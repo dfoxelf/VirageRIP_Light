@@ -329,8 +329,8 @@ static void
 set_printer_defaults(stp_vars_t *v, int core_only, int soft)
 {
   stp_parameter_list_t *params;
-  int count;
-  int i;
+  size_t count;
+  size_t i;
   stp_parameter_t desc;
   params = stp_get_parameter_list(v);
   count = stp_parameter_list_count(params);
@@ -817,8 +817,8 @@ stp_verify_printer_params(stp_vars_t *v)
   stp_outfunc_t ofunc = stp_get_errfunc(v);
   void *odata = stp_get_errdata(v);
   stp_parameter_list_t params;
-  int nparams;
-  int i;
+  size_t nparams;
+  size_t i;
   int answer = 1;
   stp_dimension_t left, top, bottom, right;
   const char *pagesize = stp_get_string_parameter(v, "PageSize");

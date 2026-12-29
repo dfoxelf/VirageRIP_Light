@@ -242,7 +242,7 @@ do									\
 #define ADVANCE_BIDIRECTIONAL(d,bit,in,dir,width,xer,xstep,xmod,err,S)	\
 do									\
 {									\
-  int ii;								\
+  unsigned ii;								\
   int jj;								\
   for (ii = 0; ii < width; ii++)					\
     for (jj = 0; jj < S; jj++)						\

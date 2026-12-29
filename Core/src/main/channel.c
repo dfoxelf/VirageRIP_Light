@@ -116,7 +116,7 @@ get_channel_group(const stp_vars_t *v)
 static void
 clear_a_channel(stpi_channel_group_t *cg, int channel)
 {
-  if (channel < cg->channel_count)
+  if (channel >= 0 && (unsigned) channel < cg->channel_count)
     {
       STP_SAFE_FREE(cg->c[channel].sc);
       STP_SAFE_FREE(cg->c[channel].lut);
@@ -133,7 +133,7 @@ static void
 stpi_channel_clear(void *vc)
 {
   stpi_channel_group_t *cg = (stpi_channel_group_t *) vc;
-  int i;
+  unsigned i;
   if (cg->channel_count > 0)
     for (i = 0; i < cg->channel_count; i++)
       clear_a_channel(cg, i);
@@ -268,7 +268,7 @@ stp_channel_set_density_adjustment(stp_vars_t *v, int color, int subchannel,
 		  "channel_density channel %d subchannel %d adjustment %f\n",
 		  color, subchannel, adjustment);
       if (sch && adjustment >= 0 && adjustment <= 1)
-	sch->s_density = adjustment * 65535;
+	sch->s_density = stpi_quantize_16(adjustment * 65535.0);
     }
 }
 
@@ -288,7 +288,7 @@ stp_channel_set_ink_limit(stp_vars_t *v, double limit)
   stpi_channel_group_t *cg = get_channel_group(v);
   stp_dprintf(STP_DBG_INK, v, "ink_limit %f\n", limit);
   if (cg && limit > 0)
-    cg->ink_limit = 65535 * limit;
+    cg->ink_limit = limit >= UINT_MAX / 65535.0 ? UINT_MAX : (unsigned) (65535.0 * limit);
 }
 
 double
@@ -344,7 +344,7 @@ stp_channel_set_gloss_limit(stp_vars_t *v, double limit)
   stpi_channel_group_t *cg = get_channel_group(v);
   stp_dprintf(STP_DBG_INK, v, "gloss_limit %f\n", limit);
   if (cg && limit > 0)
-    cg->gloss_limit = 65535 * limit;
+    cg->gloss_limit = limit >= UINT_MAX / 65535.0 ? UINT_MAX : (unsigned) (65535.0 * limit);
 }
 
 double
@@ -407,7 +407,7 @@ stp_channel_set_curve(stp_vars_t *v, int color, const stp_curve_t *curve)
 {
   stpi_channel_t *ch;
   stpi_channel_group_t *cg = get_channel_group(v);
-  if (!cg || color >= cg->channel_count)
+  if (!cg || color < 0 || (unsigned) color >= cg->channel_count)
     return;
   ch = &(cg->c[color]);
   stp_dprintf(STP_DBG_INK, v, "set_curve channel %d set curve\n", color);
@@ -425,7 +425,7 @@ stp_channel_get_curve(stp_vars_t *v, int color)
 {
   stpi_channel_t *ch;
   stpi_channel_group_t *cg = get_channel_group(v);
-  if (!cg || color >= cg->channel_count)
+  if (!cg || color < 0 || (unsigned) color >= cg->channel_count)
     return NULL;
   ch = &(cg->c[color]);
   if (ch)
@@ -458,7 +458,7 @@ input_needs_splitting(const stpi_channel_group_t *cg)
 #if 0
   return cg->total_channels != cg->aux_output_channels;
 #else
-  int i;
+  unsigned i;
   if (!cg || cg->channel_count <= 0)
     return 0;
   for (i = 0; i < cg->channel_count; i++)
@@ -474,7 +474,7 @@ static void
 stp_dump_channels(const stp_vars_t *v)
 {
   stpi_channel_group_t *cg = get_channel_group(v);
-  int i, j;
+  unsigned i, j;
   stp_dprintf(STP_DBG_INK, v, "   channel_count  %d\n", cg->channel_count);
   stp_dprintf(STP_DBG_INK, v, "   total_channels %d\n", cg->total_channels);
   stp_dprintf(STP_DBG_INK, v, "   input_channels %d\n", cg->input_channels);
@@ -502,7 +502,7 @@ stp_dump_channels(const stp_vars_t *v)
   stp_dprintf(STP_DBG_INK, v, "   gcr_curve      %p\n", (void *) cg->gcr_curve);
   for (i = 0; i < cg->channel_count; i++)
     {
-      stp_dprintf(STP_DBG_INK, v, "   Channel %d:\n", i);
+      stp_dprintf(STP_DBG_INK, v, "   Channel %u:\n", i);
       for (j = 0; j < cg->c[i].subchannel_count; j++)
 	{
 	  stpi_subchannel_t *sch = &(cg->c[i].sc[j]);
@@ -523,7 +523,8 @@ stp_channel_initialize(stp_vars_t *v, stp_image_t *image,
   stpi_channel_group_t *cg = get_channel_group(v);
   int width = stp_image_width(image);
   int curve_count = 0;
-  int i, j, k;
+  unsigned i, j;
+  int k;
   if (!cg)
     {
       cg = stp_zalloc(sizeof(stpi_channel_group_t));
@@ -534,7 +535,8 @@ stp_channel_initialize(stp_vars_t *v, stp_image_t *image,
     return;
   cg->initialized = 1;
   cg->max_density = 0;
-  if (cg->black_channel < -1 || cg->black_channel >= cg->channel_count)
+  if (cg->black_channel < -1 ||
+      (cg->black_channel >= 0 && (unsigned) cg->black_channel >= cg->channel_count))
     cg->black_channel = -1;
   for (i = 0; i < cg->channel_count; i++)
     {
@@ -552,9 +554,7 @@ stp_channel_initialize(stp_vars_t *v, stp_image_t *image,
 	  int val = 0;
 	  int next_breakpoint;
 	  c->lut = stp_zalloc(sizeof(unsigned short) * sc * 65536);
-	  next_breakpoint = c->sc[0].value * 65535 * c->sc[0].cutoff;
-	  if (next_breakpoint > 65535)
-	    next_breakpoint = 65535;
+	  next_breakpoint = stpi_quantize_16(c->sc[0].value * 65535 * c->sc[0].cutoff);
 	  while (val <= next_breakpoint)
 	    {
 	      int value = (int) ((double) val / c->sc[0].value);
@@ -571,9 +571,7 @@ stp_channel_initialize(stp_vars_t *v, stp_image_t *image,
 	      int range;
 	      int base = val;
 	      double cutoff = sqrt(this_cutoff * next_cutoff);
-	      next_breakpoint = next_val * 65535 * cutoff;
-	      if (next_breakpoint > 65535)
-		next_breakpoint = 65535;
+	      next_breakpoint = stpi_quantize_16(next_val * 65535 * cutoff);
 	      range = next_breakpoint - val;
 	      while (val <= next_breakpoint)
 		{
@@ -583,14 +581,14 @@ stp_channel_initialize(stp_vars_t *v, stp_image_t *image,
 		  double upper_amount = (val - lower_val) / next_val;
 		  if (lower_amount > 65535.0)
 		    lower_amount = 65535.0;
-		  c->lut[val * sc + sc - k - 2] = upper_amount;
-		  c->lut[val * sc + sc - k - 1] = lower_amount;
+		  c->lut[val * sc + sc - k - 2] = stpi_quantize_16(upper_amount);
+		  c->lut[val * sc + sc - k - 1] = stpi_quantize_16(lower_amount);
 		  val++;
 		}
 	    }
 	  while (val <= 65535)
 	    {
-	      c->lut[val * sc] = val / c->sc[sc - 1].value;
+	      c->lut[val * sc] = stpi_quantize_16(val / c->sc[sc - 1].value);
 	      val++;
 	    }
 	}
@@ -671,19 +669,19 @@ stp_channel_initialize(stp_vars_t *v, stp_image_t *image,
 }
 
 static void NOINLINE
-clear_channel(unsigned short *data, unsigned width, unsigned depth)
+clear_channel(unsigned short *data, size_t width, unsigned depth)
 {
-  int i;
+  size_t i;
   width *= depth;
   for (i = 0; i < width; i += depth)
     data[i] = 0;
 }
 
 static int NOINLINE
-scale_channel(unsigned short *data, unsigned width, unsigned depth,
+scale_channel(unsigned short *data, size_t width, unsigned depth,
 	      unsigned short density)
 {
-  int i;
+  size_t i;
   int retval = 0;
   unsigned short previous_data = 0;
   unsigned short previous_value = 0;
@@ -711,9 +709,9 @@ scale_channel(unsigned short *data, unsigned width, unsigned depth,
 }
 
 static int NOINLINE
-scan_channel(unsigned short *data, unsigned width, unsigned depth)
+scan_channel(unsigned short *data, size_t width, unsigned depth)
 {
-  int i;
+  size_t i;
   width *= depth;
   for (i = 0; i < width; i += depth)
     {
@@ -724,9 +722,9 @@ scan_channel(unsigned short *data, unsigned width, unsigned depth)
 }
 
 static inline unsigned
-ink_sum(const unsigned short *data, int total_channels)
+ink_sum(const unsigned short *data, unsigned total_channels)
 {
-  int j;
+  unsigned j;
   unsigned total_ink = 0;
   for (j = 0; j < total_channels; j++)
     total_ink += data[j];
@@ -745,16 +743,16 @@ limit_ink(stpi_channel_group_t *cg)
   ptr = cg->output_data;
   for (i = 0; i < cg->width; i++)
     {
-      int total_ink = ink_sum(ptr, cg->total_channels);
+      unsigned total_ink = ink_sum(ptr, cg->total_channels);
       if (total_ink > cg->ink_limit) /* Need to limit ink? */
 	{
-	  int j;
+	  unsigned j;
 	  /*
 	   * FIXME we probably should first try to convert light ink to dark
 	   */
 	  double ratio = (double) cg->ink_limit / (double) total_ink;
 	  for (j = 0; j < cg->total_channels; j++)
-	    ptr[j] *= ratio;
+	    ptr[j] = stpi_quantize_16(ptr[j] * ratio);
 	  retval = 1;
 	}
       ptr += cg->total_channels;
@@ -791,7 +789,8 @@ short_copy(unsigned short *out, const unsigned short *in, size_t count)
 static void NOINLINE
 copy_channels(stpi_channel_group_t *cg)
 {
-  int i, j, k;
+  size_t i;
+  unsigned j, k;
   const unsigned short *input;
   unsigned short *output;
   if (!cg)
@@ -847,7 +846,8 @@ interpolate_value(const double *vec, double val)
 static void NOINLINE
 generate_special_channels(stpi_channel_group_t *cg)
 {
-  int i, j;
+  size_t i;
+  unsigned j;
   const unsigned short *input_cache = NULL;
   const unsigned short *output_cache = NULL;
   const unsigned short *input;
@@ -897,8 +897,8 @@ generate_special_channels(stpi_channel_group_t *cg)
 		  stpi_channel_t *ch = &(cg->c[j]);
 		  if (ch->hue_map)
 		    output[j + offset] =
-		      max * interpolate_value(ch->hue_map,
-					      hue * ch->h_count / 6.0);
+		      stpi_quantize_16(max * interpolate_value(ch->hue_map,
+					      hue * ch->h_count / 6.0));
 		  else
 		    output[j + offset] = 0;
 		}
@@ -908,7 +908,7 @@ generate_special_channels(stpi_channel_group_t *cg)
 	    }
 	  else
 	    {
-	      for (j = 0; j < 4 + offset; j++)
+	      for (j = 0; j < (unsigned) (4 + offset); j++)
 		output[j] = input[j];
 	      for (j = 4 + offset; j < cg->aux_output_channels; j++)
 		output[j] = 0;
@@ -922,7 +922,9 @@ generate_special_channels(stpi_channel_group_t *cg)
 static void NOINLINE
 split_channels(stpi_channel_group_t *cg, unsigned *zero_mask)
 {
-  int i, j, k;
+  size_t i;
+  unsigned j;
+  int k;
   int nz[STP_CHANNEL_LIMIT];
   int outbytes;
   const unsigned short *input_cache = NULL;
@@ -1023,7 +1025,7 @@ static void NOINLINE
 scale_channels(stpi_channel_group_t *cg, unsigned *zero_mask,
 	       int zero_mask_valid)
 {
-  int i, j;
+  unsigned i, j;
   int physical_channel = 0;
   /* The colour conversion's verdict per input channel (bit i = channel i
      was all zero on this row). Upstream threw it away here and only
@@ -1083,7 +1085,8 @@ generate_gloss(stpi_channel_group_t *cg, unsigned *zero_mask)
 {
   unsigned short *output;
   unsigned gloss_mask;
-  int i, j, k;
+  size_t i;
+  unsigned j, k;
   if (!cg || cg->gloss_channel == -1 || cg->gloss_limit <= 0)
     return;
   cg->valid_8bit = 0;
@@ -1147,15 +1150,15 @@ do_gcr(stpi_channel_group_t *cg, unsigned *zero_mask)
       unsigned k = output[0];
       if (k > 0)
 	{
-	  int kk = gcr_lookup[k];
-	  int ck;
+	  unsigned kk = gcr_lookup[k];
+	  unsigned ck;
 	  if (kk > k)
 	    kk = k;
 	  ck = k - kk;
 	  output[0] = kk;
-	  output[1] += ck * cg->cyan_balance;
-	  output[2] += ck * cg->magenta_balance;
-	  output[3] += ck * cg->yellow_balance;
+	  output[1] = stpi_quantize_16(output[1] + ck * cg->cyan_balance);
+	  output[2] = stpi_quantize_16(output[2] + ck * cg->magenta_balance);
+	  output[3] = stpi_quantize_16(output[3] + ck * cg->yellow_balance);
 	  nzx.nzl |= *(unsigned long long *) output;
 	}
       output += cg->gcr_channels;

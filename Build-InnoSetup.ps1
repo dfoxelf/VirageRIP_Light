@@ -1,6 +1,56 @@
-﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
+
+<#
+.SYNOPSIS
+Creates the VirageRIP Light Windows installer with Inno Setup.
+
+.DESCRIPTION
+Use -Build to run the full Windows build. Use -Distribution to select an
+existing build directory or -SkipGuiUpdate to package the existing GUI.
+
+.PARAMETER Version
+Expected version of the distribution, for example 0.1.17.
+Omit to use the version from the distribution.
+
+.PARAMETER Distribution
+Directory containing the Windows build. Defaults to dist in the project directory.
+
+.PARAMETER ISCCPath
+Path to ISCC.exe. Omit to let the script locate Inno Setup.
+
+.PARAMETER OutputDirectory
+Destination for the installer. Defaults to packages in the project directory.
+
+.PARAMETER CheckCompilerOnly
+Finds ISCC.exe, prints its path and exits.
+
+.PARAMETER SkipGuiUpdate
+Skips Update-Gui.ps1. The installer uses the GUI files, translations and
+assets already in the distribution directory (dist by default).
+
+.PARAMETER SkipPackage
+Skips the ZIP package.
+
+.PARAMETER Build
+Starts the build. Use this switch to build with all default settings.
+
+.PARAMETER Help
+Displays this help and exits. You can also use -h, -?, /?, /help or --help.
+
+.EXAMPLE
+.\Build-InnoSetup.ps1 -Build
+Runs the full Windows build and creates the installer.
+
+.EXAMPLE
+.\Build-InnoSetup.ps1 -Distribution .\dist -SkipGuiUpdate -SkipPackage
+Creates only the installer using the existing GUI files in dist.
+
+.EXAMPLE
+.\Build-InnoSetup.ps1 -CheckCompilerOnly
+Prints the path of the Inno Setup compiler.
+#>
 [CmdletBinding()]
 param(
     [string]$Version='',
@@ -8,11 +58,23 @@ param(
     [string]$ISCCPath='',
     [string]$OutputDirectory='',
     [switch]$CheckCompilerOnly,
-    [switch]$SkipRuntimeUpdate,
-    [switch]$SkipPackage
+    [switch]$SkipGuiUpdate,
+    [switch]$SkipPackage,
+    [switch]$Build,
+    [Alias("h", "?")][switch]$Help
 )
+if ($Help -or ($PSBoundParameters.Count -eq 1 -and $Version -in "/help", "--help", "/?", "-Help", "-h", "-?")) {
+    Get-Help -Name $PSCommandPath -Detailed
+    return
+}
+if ($PSBoundParameters.Count -eq 0 -and $args.Count -eq 0) {
+    Write-Output "Help: .\Build-InnoSetup.ps1 -Help (also -h, -?, /?, /help, --help)"
+    Write-Output "Build with default settings: .\Build-InnoSetup.ps1 -Build"
+    return
+}
+
 $ErrorActionPreference='Stop'
-. (Join-Path $PSScriptRoot 'Packaging/WindowsPayload.ps1')
+Import-Module (Join-Path $PSScriptRoot 'WindowsPayload.psm1') -Force
 if($Version){$Version=Get-VirageBuildVersion -ProjectDirectory $PSScriptRoot -Version $Version}
 if(-not $ISCCPath){
     $candidate=Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
@@ -24,7 +86,7 @@ if(-not $ISCCPath -or -not(Test-Path -LiteralPath $ISCCPath -PathType Leaf)){
 }
 $ISCCPath=(Resolve-Path -LiteralPath $ISCCPath).ProviderPath
 if($CheckCompilerOnly){Write-Host ('Inno Setup compiler: '+$ISCCPath);return}
-if(-not $Version -and -not $Distribution -and -not $OutputDirectory -and -not $SkipRuntimeUpdate){
+if(-not $Version -and -not $Distribution -and -not $OutputDirectory -and -not $SkipGuiUpdate){
     & (Join-Path $PSScriptRoot 'Build-Windows.ps1') -ISCCPath $ISCCPath -SkipPackage:$SkipPackage
     return
 }
@@ -32,7 +94,7 @@ if(-not $Distribution){$Distribution=Join-Path $PSScriptRoot 'dist'}
 $Distribution=(Resolve-Path -LiteralPath $Distribution).ProviderPath
 if(-not $OutputDirectory){$OutputDirectory=Join-Path $PSScriptRoot 'packages'}
 $OutputDirectory=[IO.Path]::GetFullPath($OutputDirectory)
-if(-not $SkipRuntimeUpdate){& (Join-Path $PSScriptRoot 'Install-Gui.ps1') -Destination $Distribution}
+if(-not $SkipGuiUpdate){& (Join-Path $PSScriptRoot 'Update-Gui.ps1') -Destination $Distribution}
 $work=Join-Path ([IO.Path]::GetTempPath()) ('VirageRIP-installer-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($work)
 $stage=Join-Path $work 'runtime'

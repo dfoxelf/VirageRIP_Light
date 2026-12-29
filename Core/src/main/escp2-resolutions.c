@@ -137,11 +137,11 @@ stpi_escp2_load_resolutions_from_xml(stp_mxml_node_t *node)
 		      (!strcmp(elt, "physicalResolution") ||
 		       !strcmp(elt, "printedResolution")))
 		    {
-		      long data[2] = { 0, 0 };
+		      unsigned short data[2] = { 0, 0 };
 		      stp_mxml_node_t *ccchild = cchild->child;
-		      data[0] = stp_xmlstrtol(ccchild->value.text.string);
+		      data[0] = stpi_xmlstrtoushort(ccchild->value.text.string);
 		      ccchild = ccchild->next;
-		      data[1] = stp_xmlstrtol(ccchild->value.text.string);
+		      data[1] = stpi_xmlstrtoushort(ccchild->value.text.string);
 		      if (!strcmp(elt, "physicalResolution"))
 			{
 			  res->hres = data[0];
@@ -156,7 +156,7 @@ stpi_escp2_load_resolutions_from_xml(stp_mxml_node_t *node)
 		  else if (!strcmp(elt, "verticalPasses") &&
 			   cchild->child &&
 			   cchild->child->type == STP_MXML_TEXT)
-		    res->vertical_passes = stp_xmlstrtol(cchild->child->value.text.string);
+		    res->vertical_passes = stpi_xmlstrtoushort(cchild->child->value.text.string);
 		  else if (!strcmp(elt, "printerWeave") &&
 			   stp_mxmlElementGetAttr(cchild, "command"))
 		    res->command = stp_xmlstrtoraw(stp_mxmlElementGetAttr(cchild, "command"));
@@ -254,25 +254,22 @@ stpi_escp2_load_quality_presets_from_xml(stp_mxml_node_t *node)
 		   !strcmp(cchild->value.element.name, "maximumResolution") ||
 		   !strcmp(cchild->value.element.name, "desiredResolution")))
 		{
-		  long data[2] = { 0, 0 };
-		  stp_mxml_node_t *ccchild = cchild->child;
-		  data[0] = stp_xmlstrtol(ccchild->value.text.string);
-		  ccchild = ccchild->next;
-		  data[1] = stp_xmlstrtol(ccchild->value.text.string);
+		  const stp_mxml_node_t *horizontal = cchild->child;
+		  const stp_mxml_node_t *vertical = horizontal->next;
 		  if (!strcmp(cchild->value.element.name, "minimumResolution"))
 		    {
-		      qpw->qualities[count].min_hres = data[0];
-		      qpw->qualities[count].min_vres = data[1];
+		      qpw->qualities[count].min_hres = stpi_xmlstrtoushort(horizontal->value.text.string);
+		      qpw->qualities[count].min_vres = stpi_xmlstrtoushort(vertical->value.text.string);
 		    }
 		  else if (!strcmp(cchild->value.element.name, "maximumResolution"))
 		    {
-		      qpw->qualities[count].max_hres = data[0];
-		      qpw->qualities[count].max_vres = data[1];
+		      qpw->qualities[count].max_hres = stpi_xmlstrtoushort(horizontal->value.text.string);
+		      qpw->qualities[count].max_vres = stpi_xmlstrtoushort(vertical->value.text.string);
 		    }
 		  else if (!strcmp(cchild->value.element.name, "desiredResolution"))
 		    {
-		      qpw->qualities[count].desired_hres = data[0];
-		      qpw->qualities[count].desired_vres = data[1];
+		      qpw->qualities[count].desired_hres = stpi_xmlstrtoshort(horizontal->value.text.string);
+		      qpw->qualities[count].desired_vres = stpi_xmlstrtoshort(vertical->value.text.string);
 		    }
 		}
 	      cchild = cchild->next;

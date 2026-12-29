@@ -23,15 +23,15 @@ int tirage_plan_placement(int width,int height,double dpi_x,double dpi_y,int fit
  }
  if(!out||width<=0||height<=0||!isfinite(dpi_x)||dpi_x<=0||!isfinite(dpi_y)||dpi_y<=0||!isfinite(left)||!isfinite(top)||
     !isfinite(l)||!isfinite(r)||!isfinite(b)||!isfinite(t)||r<=l||b<=t)goto fail;
- reason="--rotate must be auto, 0, or 90; auto requires --fit-page";
- if((rotation!=-1&&rotation!=0&&rotation!=90)||(rotation==-1&&!fit))goto fail;
- if(rotation==90) {
+ reason="--rotate must be auto, 0, 90, 180, or 270; auto requires --fit-page";
+ if(rotation==-1 ? !fit : (rotation<0||rotation>270||rotation%90!=0))goto fail;
+ if(rotation==90||rotation==270) {
   double original_x=dpi_x;
   dpi_x=dpi_y;dpi_y=original_x;
  }
  if(clip&&!fit) {
-  double w=(rotation==90?height:width)*72.0/dpi_x;
-  double h=(rotation==90?width:height)*72.0/dpi_y;
+  double w=(rotation%180!=0?height:width)*72.0/dpi_x;
+  double h=(rotation%180!=0?width:height)*72.0/dpi_y;
   if(!isfinite(w)||!isfinite(h)||w<=0||h<=0)goto fail;
   *out=(tirage_placement){left,top,w,h,rotation};
   return 0;
@@ -45,7 +45,7 @@ int tirage_plan_placement(int width,int height,double dpi_x,double dpi_y,int fit
   double turned=smaller(avail_w/height,avail_h/width);
   rotation=turned>normal*(1.0+1e-12)?90:0;
  }
- double w=rotation==90?height:width,h=rotation==90?width:height;
+ double w=rotation%180!=0?height:width,h=rotation%180!=0?width:height;
  if(fit) {
   double scale=smaller(avail_w/w,avail_h/h);
   out->width=w*scale;out->height=h*scale;
@@ -71,7 +71,8 @@ static int clip_index(double offset,double pitch,int length,int first) {
 
 int tirage_clip_placement(tirage_placement *p,int width,int height,int flip_x,int flip_y,
                           double l,double r,double b,double t,int crop[4]) {
- const int turned=p->rotation==90;
+ const int turned=p->rotation%180!=0;
+ if(p->rotation>=180){flip_x=!flip_x;flip_y=!flip_y;}
  const int columns=turned?height:width, rows=turned?width:height;
  const double px=p->width/columns, py=p->height/rows;
  const int x0=clip_index(l-p->left,px,columns,1);

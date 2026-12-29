@@ -1,6 +1,44 @@
 ﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
-param([string]$EmitVersion='')
+
+<#
+.SYNOPSIS
+Manages the Windows build version for VirageRIP Light.
+
+.DESCRIPTION
+Build-Windows.ps1 loads this script to validate a requested version or
+increment the patch number in VERSION for an automatic build.
+WindowsPayload.psm1 loads it to validate the version of the built runtime
+and calculate its numeric Windows version for packaging.
+Test-NativeCommands.ps1 uses the same helpers in the build tests.
+CMake calls this script with -EmitVersion to get a four-part Windows
+version for the executable resources.
+
+.PARAMETER EmitVersion
+Converts an explicit version to the four-part Windows format and writes it
+to standard output. VERSION is changed only when the build calls
+New-VirageBuildVersion.
+
+.PARAMETER Help
+Displays this help and exits.
+
+.EXAMPLE
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Version.ps1 -EmitVersion "1.0.0-rc.1"
+Prints 1.0.0.1.
+
+.EXAMPLE
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Version.ps1 -Help
+Displays the purpose of the script and its options.
+#>
+param(
+    [string]$EmitVersion = '',
+    [switch]$Help
+)
+
+if ($Help) {
+    Get-Help -Name $PSCommandPath -Detailed
+    return
+}
 
 function Get-VirageBuildVersion {
     param([string]$ProjectDirectory,[string]$Version='')

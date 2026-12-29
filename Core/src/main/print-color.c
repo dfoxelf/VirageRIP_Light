@@ -56,7 +56,7 @@ static const color_correction_t color_corrections[] =
   { "Predithered", N_("Pre-Dithered"),     COLOR_CORRECTION_PREDITHERED, 0 },
 };
 
-static const int color_correction_count =
+static const unsigned color_correction_count =
 sizeof(color_corrections) / sizeof(color_correction_t);
 
 static const channel_param_t channel_params[] =
@@ -164,7 +164,7 @@ static const color_description_t color_descriptions[] =
     COLOR_CORRECTION_RAW,         &stpi_color_convert_raw       },
 };
 
-static const int color_description_count =
+static const unsigned color_description_count =
 sizeof(color_descriptions) / sizeof(color_description_t);
 
 
@@ -174,7 +174,7 @@ static const channel_depth_t channel_depths[] =
   { "16", 16 }
 };
 
-static const int channel_depth_count =
+static const unsigned channel_depth_count =
 sizeof(channel_depths) / sizeof(channel_depth_t);
 
 
@@ -877,7 +877,6 @@ compute_gcr_curve(const stp_vars_t *vars)
   double k_upper = 1.0;
   double k_trans = 1.0;
   double i_k_trans = 1.0;
-  double *tmp_data = stp_malloc(sizeof(double) * lut->steps);
   unsigned int i;
 
   if (stp_check_float_parameter(vars, "GCRUpper", STP_PARAMETER_DEFAULTED))
@@ -886,8 +885,11 @@ compute_gcr_curve(const stp_vars_t *vars)
     k_lower = stp_get_float_parameter(vars, "GCRLower");
   if (stp_check_float_parameter(vars, "BlackTrans", STP_PARAMETER_DEFAULTED))
     k_trans = stp_get_float_parameter(vars, "BlackTrans");
-  if (k_lower >= 1)
+  if (!(k_lower < 1))
     return NULL;
+  k_lower = fmax(0.0, k_lower);
+  k_upper = fmin(1.0, fmax(0.0, k_upper));
+  double *tmp_data = stp_malloc(sizeof(double) * lut->steps);
   k_upper *= lut->steps;
   k_lower *= lut->steps;
   stp_dprintf(STP_DBG_LUT, vars, " k_lower %.3f\n", k_lower);
@@ -903,7 +905,7 @@ compute_gcr_curve(const stp_vars_t *vars)
     tmp_data[i] = 0;
   if (k_upper < lut->steps)
     {
-      for (i = ceil(k_lower); i < k_upper; i ++)
+      for (i = (unsigned) ceil(k_lower); i < k_upper; i ++)
 	{
 	  double where = (i - k_lower) / (k_upper - k_lower);
 	  double g1 = pow(where, i_k_trans);
@@ -912,11 +914,11 @@ compute_gcr_curve(const stp_vars_t *vars)
 	  tmp_data[i] = 65535.0 * k_upper * value / (double) (lut->steps - 1);
 	  tmp_data[i] = floor(tmp_data[i] + .5);
 	}
-      for (i = ceil(k_upper); i < lut->steps; i ++)
+      for (i = (unsigned) ceil(k_upper); i < lut->steps; i ++)
 	tmp_data[i] = 65535.0 * i / (double) (lut->steps - 1);
     }
   else if (k_lower < lut->steps)
-    for (i = ceil(k_lower); i < lut->steps; i ++)
+    for (i = (unsigned) ceil(k_lower); i < lut->steps; i ++)
       {
 	double where = (i - k_lower) / (k_upper - k_lower);
 	double g1 = pow(where, i_k_trans);
@@ -1554,7 +1556,7 @@ stpi_color_traditional_init(stp_vars_t *v,
     }
 
   stp_allocate_component_data(v, "Color", copy_lut, free_lut, lut);
-  lut->steps = steps;
+  lut->steps = (unsigned) steps;
   lut->channel_depth = channel_depth->bits;
 
   if ((!color_correction || strcmp(color_correction, "None") == 0) &&
@@ -1660,7 +1662,8 @@ stpi_color_traditional_describe_parameter(const stp_vars_t *v,
 					  const char *name,
 					  stp_parameter_t *description)
 {
-  int i, j;
+  int i;
+  unsigned j;
   description->p_type = STP_PARAMETER_TYPE_INVALID;
   initialize_standard_curves();
   if (name == NULL)

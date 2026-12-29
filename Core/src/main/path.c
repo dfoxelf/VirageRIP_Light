@@ -36,11 +36,13 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <stddef.h>
+#include <stdint.h>
 
 static int stpi_path_check(const struct dirent *module,
 			   const char *path,
 			   const char *suffix);
-static int stpi_scandir (const char *dir,
+static ptrdiff_t stpi_scandir (const char *dir,
 			 struct dirent ***namelist,
 			 const char *path,
 			 const char *suffix,
@@ -68,7 +70,7 @@ stp_path_search(stp_list_t *dirlist, /* List of directories to search */
   stp_list_item_t *diritem;          /* Current directory */
   struct dirent** module_dir = NULL; /* Current directory contents */
   char *module_name;                 /* File name to check */
-  int n;                             /* Number of directory entries */
+  ptrdiff_t n;                       /* Number of directory entries */
 
   if (!dirlist)
     return NULL;
@@ -89,7 +91,7 @@ stp_path_search(stp_list_t *dirlist, /* List of directories to search */
 			stpi_path_check, dirent_sort);
       if (n >= 0)
 	{
-	  int idx;
+	  ptrdiff_t idx;
 	  for (idx = 0; idx < n; ++idx)
 	    {
 	      module_name = stpi_path_merge((const char *) stp_list_item_get_data(diritem),
@@ -114,7 +116,7 @@ stpi_path_check(const struct dirent *module, /* File to check */
 		const char *check_path,	     /* Path to search */
 		const char *check_suffix)    /* Suffix */
 {
-  unsigned int namelen;                     /* Filename length */
+  size_t namelen;                     /* Filename length */
   int status = 0;                           /* Error status */
   int savederr;                             /* Saved errno */
   char *filename;                           /* Filename */
@@ -224,7 +226,7 @@ stpi_path_merge(const char *path, /* Path */
 		const char *file) /* Filename */
 {
   char *filename;                /* Filename to return */
-  int namelen = strlen(path) + strlen(file) + 2;
+  size_t namelen = strlen(path) + strlen(file) + 2;
   filename = (char *) stp_malloc(namelen * sizeof(char));
   strcpy (filename, path);
   strcat (filename, "/");
@@ -277,7 +279,7 @@ stp_path_split(stp_list_t *list, /* List to add directories to */
   const char *start = path;      /* Start of path name */
   const char *end = NULL;        /* End of path name */
   char *dir = NULL;              /* Path name */
-  int len;                       /* Length of path name */
+  size_t len;                    /* Length of path name */
 
   while (start)
     {
@@ -289,7 +291,7 @@ stp_path_split(stp_list_t *list, /* List to add directories to */
       if (!end)
 	len = strlen(start) + 1;
       else
-	len = (end - start);
+	len = (size_t) (end - start);
 
       if (len && !(len == 1 && !end))
 	{
@@ -346,7 +348,7 @@ stp_path_split(stp_list_t *list, /* List to add directories to */
 /*
  * BSD scandir() replacement, from glibc
  */
-static int
+static ptrdiff_t
 stpi_scandir (const char *dir,
 	      struct dirent ***namelist,
 	      const char *path,
@@ -397,15 +399,16 @@ stpi_scandir (const char *dir,
 	v[i++] = (struct dirent *) memcpy (vnew, d, dsize);
       }
 
-  if (errno != 0)
+  if (i > PTRDIFF_MAX)
+    errno = EOVERFLOW;
+  const int failed = errno != 0;
+  if (failed)
     {
       save = errno;
 
       while (i > 0)
 	free (v[--i]);
       free (v);
-
-      i = -1;
     }
   else
     {
@@ -419,5 +422,5 @@ stpi_scandir (const char *dir,
   (void) closedir (dp);
   errno = save;
 
-  return i;
+  return failed ? -1 : (ptrdiff_t) i;
 }

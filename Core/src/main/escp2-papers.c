@@ -225,7 +225,7 @@ get_media_type_named(const stp_vars_t *v, const char *name,
     }
   else
     {
-      int paper_type_count = stp_string_list_count(p);
+      size_t paper_type_count = stp_string_list_count(p);
       for (i = 0; i < paper_type_count; i++)
 	{
 	  if (!strcmp(name, stp_string_list_param(p, i)->name))
@@ -266,8 +266,8 @@ stpi_escp2_get_default_media_type(const stp_vars_t *v)
   const stp_string_list_t *p = printdef->papers;
   if (p)
     {
-      int paper_type_count = stp_string_list_count(p);
-      if (paper_type_count >= 0)
+      size_t paper_type_count = stp_string_list_count(p);
+      if (paper_type_count != 0)
 	return get_media_type_named(v, stp_string_list_param(p, 0)->name, 1);
     }
   return NULL;
@@ -379,7 +379,7 @@ build_input_slot(const stp_vars_t *v, const char *name)
     answer->deinit_sequence = stp_xmlstrtoraw(n1->child->value.text.string);
   n1 = stp_xml_get_node(node, "ExtraHeight", NULL);
   if (n1 && n1->child && n1->child->type == STP_MXML_TEXT)
-    answer->extra_height = stp_xmlstrtoul(n1->child->value.text.string);
+    answer->extra_height = stpi_xmlstrtoshort(n1->child->value.text.string);
   return answer;
 }
 
@@ -426,7 +426,7 @@ get_input_slot_named(const stp_vars_t *v, const char *name)
     answer = (input_slot_t *) stp_list_item_get_data(li);
   else
     {
-      int slot_count = stp_string_list_count(p);
+      size_t slot_count = stp_string_list_count(p);
       for (i = 0; i < slot_count; i++)
 	{
 	  if (!strcmp(name, stp_string_list_param(p, i)->name))

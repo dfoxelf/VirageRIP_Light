@@ -1,12 +1,52 @@
 # SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 #requires -Version 5.1
+
+<#
+.SYNOPSIS
+Generates the C table of printer heads and ink channels for VirageRIP Light.
+
+.DESCRIPTION
+CMake runs this script after Curate-Xml.ps1. It reads the generated printer
+catalog and the ink-channel abbreviation map, then writes the C source
+compiled into the print engine.
+
+.PARAMETER Xml
+Directory of the generated XML catalog, such as build\catalog\xml.
+
+.PARAMETER Abbreviations
+JSON mapping of ink channel names to abbreviations. Use Core\tools\qtr-abbrev.json.
+
+.PARAMETER COutput
+Path of the generated C source file. Use a location under the build directory.
+
+.EXAMPLE
+PS C:\Dev\VirageRIP> .\Core\tools\New-HeadTable.ps1 -Xml .\build\catalog\xml -Abbreviations .\Core\tools\qtr-abbrev.json -COutput .\build\catalog\heads.c
+
+Generates the head table from an existing curated catalog.
+
+.PARAMETER Help
+Displays usage, parameters and examples.
+
+.PARAMETER HelpOption
+Accepts /help, --help and /? as standalone arguments.
+#>
+[CmdletBinding(DefaultParameterSetName='Help',PositionalBinding=$false)]
 param(
-    [Parameter(Mandatory=$true)][string]$Xml,
-    [Parameter(Mandatory=$true)][string]$Abbreviations,
-    [Parameter(Mandatory=$true)][string]$COutput,
-    [Parameter(Mandatory=$true)][string]$JsonOutput
+    [Parameter(Mandatory=$true,ParameterSetName='Run')][string]$Xml,
+    [Parameter(Mandatory=$true,ParameterSetName='Run')][string]$Abbreviations,
+    [Parameter(Mandatory=$true,ParameterSetName='Run')][string]$COutput,
+    [Parameter(ParameterSetName='Help')][Alias('h','?')][switch]$Help,
+    [Parameter(ParameterSetName='Help',Position=0)][ValidateSet('/help','--help','/?')][string]$HelpOption
 )
+if($PSCmdlet.ParameterSetName -eq 'Help'){
+    if($Help -or $HelpOption){
+        Get-Help -Name $PSCommandPath -Detailed
+    }else{
+        Write-Output 'Run .\New-HeadTable.ps1 -Help for parameters and examples. Also accepts -h, -?, /help, --help and /?.'
+    }
+    return
+}
 $ErrorActionPreference='Stop'
 $encoding=[Text.UTF8Encoding]::new($false)
 $namespace='http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0'
@@ -61,7 +101,7 @@ function Get-ExtendedInkSets([string]$Group) {
                 }
             }
         })
-        [pscustomobject]@{Name=$ink.GetAttribute('name');Text=$ink.GetAttributeNode('text').Value;Slots=$slots}
+        [pscustomobject]@{Name=$ink.GetAttribute('name');Slots=$slots}
     }
 }
 function Escape-C([string]$Text) {
@@ -91,8 +131,8 @@ foreach ($printer in (Read-CatalogXml 'printers/escp2.xml').GetElementsByTagName
         }
         $heads.Add([ordered]@{
             driver=$driver; model=[int]$model; printer=$printer.GetAttribute('name')
-            inkgroup=$group; inkset=$inkSet.Name; inkset_text=$inkSet.Text
-            channels=$inkSet.Slots.Count; codes=($codes -join ','); slots=$inkSet.Slots; supported=$true
+            inkgroup=$group; inkset=$inkSet.Name
+            channels=$inkSet.Slots.Count; codes=($codes -join ','); slots=$inkSet.Slots
         })
         [void]$drivers.Add($driver)
     }
@@ -126,6 +166,4 @@ $c.Add('};')
 $c.Add('')
 $c.Add("const int tirage_head_count = $($heads.Count);")
 [IO.File]::WriteAllText($COutput,(($c -join "`n")+"`n"),$encoding)
-$json=[ordered]@{version=1;heads=@($heads.ToArray())} | ConvertTo-Json -Depth 10
-[IO.File]::WriteAllText($JsonOutput,($json.Replace("`r`n","`n")+"`n"),$encoding)
 Write-Host "Generated $($heads.Count) head definitions for $($drivers.Count) drivers."

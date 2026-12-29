@@ -1069,61 +1069,6 @@ xsi:schemaLocation="http://gimp-print.sourceforge.net/xsd/gp.xsd-1.0 gutenprint.
  </ink>
 </paper>
 
-<paper translate="text" name="CD" text="CD or DVD" class="premium">
- <parameter type="integer" name="PaperMedia">91</parameter>
- <parameter type="integer" name="PrintMethod">0xb1</parameter>
-
- <resolution name="360x90sw">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
- <resolution name="360x180sw">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
- <resolution name="360sw">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
- <resolution name="720x360sw">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
- <resolution name="720sw">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
- <resolution name="1440x720sw">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
- <resolution name="1440x1440ov">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
- <resolution name="2880x1440sw">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
- <resolution name="5760x1440sw">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
- <resolution name="2880x2880sw">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
- <resolution name="5760x2880sw">
-  <parameter type="integer" name="PrintMethod">0xb1</parameter>
- </resolution>
-
- <ink translate="text" name="None" text="EPSON Standard Inks">
-  <parameter type="float" name="Density">0.750000</parameter>
-  <parameter type="float" name="SubchannelCutoff">0.250000</parameter>
-  <parameter type="float" name="BlackTrans">0.300000</parameter>
-  <parameter type="float" name="GCRLower">0.250000</parameter>
-  <parameter type="float" name="GCRUpper">0.999000</parameter>
-  <parameter type="float" name="CyanBalance">1.000000</parameter>
-  <parameter type="float" name="MagentaBalance">0.700000</parameter>
-  <parameter type="float" name="YellowBalance">0.700000</parameter>
-  <parameter type="float" name="BlackDensity">1.000000</parameter>
-  <parameter type="float" name="Saturation">1.000000</parameter>
-  <parameter type="float" name="Gamma">0.920000</parameter>
-  <parameter type="curve" name="HueMap" ref="hue_map"/>
-  <parameter type="curve" name="LumMap" ref="lum_map"/>
-  <parameter type="curve" name="SatMap" ref="sat_map"/>
- </ink>
-</paper>
 
 <paper translate="text" name="GlossyPaper" text="Photo Quality Glossy Paper" class="premium">
  <parameter type="integer" name="PaperMedia">19</parameter>

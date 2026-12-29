@@ -105,8 +105,8 @@ UPDATE AND VERIFY WITHOUT RECOMPILING
 Run VirageRIP.exe from the source root to see GUI edits without rebuilding.
 It loads the interface from Gui and uses the existing runtime in dist.
 Edit Gui files in the source project, then install and repackage:
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-Gui.ps1
-  .\Package-Windows.ps1
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-Gui.ps1 -Update
+  .\Package-Windows.ps1 -Package
 This refreshes GUI/docs in dist and creates runtime AND source ZIPs in packages.
 Full native builds also install GUI/docs and create both ZIPs automatically.
 Source-tree checks, no physical printer:
@@ -127,7 +127,7 @@ installation. Start menu and optional desktop links launch PowerShell hidden
 with the installed GUI and working directory. The installer supplies a
 VirageRIP Light icon. Existing GUI preferences and external profiles are preserved.
 To build Setup from the current dist without rebuilding native code:
-  .\Build-InnoSetup.ps1
+  .\Build-InnoSetup.ps1 -Build
 This also refreshes runtime/source ZIPs. Package-Windows.ps1 creates only ZIPs.
 
 STARTUP SPLASH

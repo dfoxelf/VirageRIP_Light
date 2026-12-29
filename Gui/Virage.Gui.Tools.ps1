@@ -1,5 +1,49 @@
 ﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
+
+<#
+.SYNOPSIS
+Implements printer maintenance, ink status and calibration tools.
+
+.DESCRIPTION
+Start-VirageRIP.ps1 dot-sources this file to request ink levels, run printer
+maintenance and generate calibration targets. It also opens profile curve previews.
+#>
+
+
+
+<#
+.SYNOPSIS
+Adds a labelled calibration slider with bounds and a live value readout.
+
+.DESCRIPTION
+Registers the TrackBar by name so target generation can read it. Its ValueChanged handler
+updates the readout and job summary.
+
+.PARAMETER Section
+Parent layout returned by Add-Section.
+
+.PARAMETER Name
+Internal key used to store and find the TrackBar.
+
+.PARAMETER Minimum
+Smallest slider value.
+
+.PARAMETER Maximum
+Largest slider value.
+
+.PARAMETER Value
+Initial slider value.
+
+.PARAMETER Caption
+Source label displayed beside the slider.
+
+.PARAMETER Suffix
+Optional text appended to the value readout.
+
+.INPUTS
+None.
+#>
 function Add-ValueSlider($Section,[string]$Name,[int]$Minimum,[int]$Maximum,[int]$Value,[string]$Caption,[string]$Suffix=''){
     $flow=New-Flow
     $slider=New-Object Windows.Forms.TrackBar
@@ -16,6 +60,23 @@ function Add-ValueSlider($Section,[string]$Name,[int]$Minimum,[int]$Maximum,[int
     $ui[$Name]=$slider;$flow.Controls.Add($slider);$flow.Controls.Add($label)
     Add-Row $Section $Caption $flow
 }
+<#
+.SYNOPSIS
+Builds the controls for generating the selected calibration target.
+
+.DESCRIPTION
+Offers channel count for a calibration target and patch count for a linearization target.
+
+.PARAMETER Tab
+Parent tab layout for the target controls.
+
+.PARAMETER Type
+Target kind. Use calibration for the multi-channel chart or the linearization target ID for
+patches.
+
+.INPUTS
+None.
+#>
 function Add-TargetControls($Tab,[string]$Type){
     $cal=$Type -eq 'calibration'
     $section=Add-Section $Tab (Get-VirageText $(if($cal){'Generate calibration target'}else{'Generate linearization patches'}))
@@ -53,25 +114,84 @@ function Add-TargetControls($Tab,[string]$Type){
     $button.Add_Click({param($sender,$eventArgs) Generate-Target $sender.Tag});Add-WideControl $section $button
     [void](Add-Note $section (Get-VirageText $(if($cal){'16-bit RGB ink selectors. R and B select the ink; G controls coverage. No color management.'}else{'16-bit grayscale patches cropped to content. Print at actual size through the profile you are linearizing.'})))
 }
+<#
+.SYNOPSIS
+Checks that the bundled escputil supports the device command protocol the GUI needs.
+
+.DESCRIPTION
+Queries the bundled device utility and rejects an incompatible version before starting
+maintenance or ink status work.
+
+.INPUTS
+None.
+#>
 function Assert-NativeDeviceProtocol {
     $proof=Invoke-VirageQuery $runtime 'escputil.exe' @('--protocol-version')
     if($proof.Output.Trim() -cne 'escputil-d4/1'){throw 'Update escputil.exe: the escputil/d4lib protocol helper is required.'}
 }
+<#
+.SYNOPSIS
+Updates controls and cancellation availability during a background operation.
+
+.DESCRIPTION
+Updates the shared busy state and reevaluates active print controls while a tool is running.
+
+.PARAMETER Busy
+Whether a tool operation currently owns the relevant GUI controls.
+
+.INPUTS
+None.
+#>
 function Set-ToolsBusy([bool]$Busy){
-    foreach($control in $editors){$control.Enabled=-not $Busy}
+    Set-VirageEditorsEnabled (-not $Busy)
     $ui.Start.Enabled=(-not $Busy -and $null -ne $state.Capabilities)
     Update-CancelAvailability;$ui.Progress.Style=$(if($Busy){'Marquee'}else{'Blocks'})
 }
+<#
+.SYNOPSIS
+Queues an automatic ink-level refresh for the next eligible GUI timer tick.
+
+.DESCRIPTION
+Sets a pending flag consumed by the GUI timer rather than starting device I/O inside a control
+event.
+
+.INPUTS
+None.
+#>
 function Request-InkStatus {
     if($state.Ready -and -not $SelfTest){$state.InkStatusRequested=$true}
 }
+<#
+.SYNOPSIS
+Starts a pending automatic ink query once device operations can run.
+
+.DESCRIPTION
+Waits for the transport and active operations to allow the pending ink refresh.
+
+.INPUTS
+None.
+#>
 function Pump-RequestedInkStatus {
     if(-not $state.InkStatusRequested -or $state.Busy -or $state.DeviceTask -or $state.ConnectionWork -or $state.ConnectTask){return}
     $state.InkStatusRequested=$false
     Start-InkStatus -Automatic
 }
+<#
+.SYNOPSIS
+Starts an asynchronous cartridge query for a device-backed output.
+
+.DESCRIPTION
+Automatic refreshes use the same transport checks as manual queries.
+
+.PARAMETER Automatic
+Marks requests triggered by the GUI instead of the cartridge status button.
+
+.INPUTS
+None.
+#>
 function Start-InkStatus([switch]$Automatic) {
     if($state.Busy -or $state.DeviceTask){return}
+    $queueStatus=$false
     try{
         switch(Get-Choice $ui.Transport){
             'TCP'{
@@ -84,6 +204,7 @@ function Start-InkStatus([switch]$Automatic) {
             }
             'RAW'{
                 $queue=Get-Choice $ui.Queue;if(-not $queue){if($Automatic){return};throw (Get-VirageText 'Select a Windows print queue.')}
+                $queueStatus=$true
                 $arguments=@('--status-queue',$queue,'--json')
             }
             default{if($Automatic){return};throw (Get-VirageText 'Select TCP/IP, direct USB or a Windows print queue to read ink levels.')}
@@ -95,17 +216,38 @@ function Start-InkStatus([switch]$Automatic) {
         Assert-NativeDeviceProtocol
         foreach($item in @($ui.InkBars.Controls)){$item.Dispose()};$ui.InkBars.Controls.Clear()
         $process=New-VirageProcess (Join-Path $runtime 'escputil.exe') $arguments $runtime
-        $state.DeviceTask=@{Process=$process;Output=$process.StandardOutput.ReadToEndAsync();Error=$process.StandardError.ReadToEndAsync();Started=[DateTime]::UtcNow;TimeoutSeconds=$(if((Get-Choice $ui.Transport) -eq 'RAW'){30}else{15})}
-        $ui.InkStatus.Text=Get-VirageText 'Reading ink levels...'
+        $state.DeviceTask=@{Process=$process;Output=$process.StandardOutput.ReadToEndAsync();Error=$process.StandardError.ReadToEndAsync();Started=[DateTime]::UtcNow;QueueStatus=$queueStatus;TimeoutSeconds=$(if($queueStatus){30}else{15})}
+        $state.InkStatusMessage='Reading ink levels...'
         Set-VirageStatus 'Reading ink levels...'
         Set-ToolsBusy $true
     }catch{
+        $message=$_.Exception.GetBaseException().Message
+        if($queueStatus){
+            Add-Log $message -Role Error
+            $message='Ink levels could not be read through the Windows queue. Check that the printer is on and connected.'
+        }
         if($Automatic){
-            $ui.InkStatus.Text=$_.Exception.GetBaseException().Message
-            Set-VirageStatus $ui.InkStatus.Text -Role Error
-        }else{Show-Problem $_.Exception.Message}
+            $state.InkStatusMessage=$message
+            Set-VirageStatus $message -Role Error
+        }else{Show-Problem (Get-VirageText $message)}
     }
 }
+<#
+.SYNOPSIS
+Maps printer ink names to colours for the cartridge and curve displays.
+
+.DESCRIPTION
+Normalizes the ink name and maps it to the palette used by ink levels and profile curves.
+
+.PARAMETER Name
+Model or profile channel name used to choose the ink colour.
+
+.INPUTS
+None.
+
+.OUTPUTS
+System.Drawing.Color. Display colour for the named ink.
+#>
 function Get-InkDisplayColor([string]$Name){
     $key=$Name.ToUpperInvariant() -replace '[^A-Z0-9]',''
     $colors=@{
@@ -118,7 +260,7 @@ function Get-InkDisplayColor([string]$Name){
         LLK='#BFC4CA';LGY='#BFC4CA';LIGHTGRAY='#BFC4CA';LIGHTGREY='#BFC4CA';LIGHTLIGHTBLACK='#BFC4CA'
         V='#8A2BE2';VIOLET='#8A2BE2'
         R='#D63D3D';RED='#D63D3D';B='#3568CF';BLUE='#3568CF';G='#35A657';GR='#35A657';GREEN='#35A657'
-        O='#EF8B22';OR='#EF8B22';ORANGE='#EF8B22';GO='#CBD6DE';GLOSS='#CBD6DE';GLOSSOPTIMIZER='#CBD6DE';GLOSSENHANCER='#CBD6DE'
+        O='#EF8B22';OR='#EF8B22';ORANGE='#EF8B22';GO='#CBD6DE';GL='#CBD6DE';GLOSS='#CBD6DE';GLOSSOPTIMIZER='#CBD6DE';GLOSSENHANCER='#CBD6DE'
     }
     $hex='#89929B'
     if($colors.ContainsKey($key)){$hex=$colors[$key]}
@@ -129,6 +271,23 @@ function Get-InkDisplayColor([string]$Name){
     }
     return [Drawing.ColorTranslator]::FromHtml($hex)
 }
+<#
+.SYNOPSIS
+Loads the XML profile used to draw the curve preview.
+
+.DESCRIPTION
+Exports a normalized profile through the engine for the current model, then removes the
+temporary export.
+
+.PARAMETER Path
+Profile file to open for the preview.
+
+.INPUTS
+None.
+
+.OUTPUTS
+System.Xml.XmlDocument. Profile document used by the chart.
+#>
 function Read-CurvePreviewProfile([string]$Path) {
     $source=(Get-Item -LiteralPath $Path -ErrorAction Stop).FullName
     $export=Join-Path ([IO.Path]::GetTempPath()) ('VirageCurve-'+[guid]::NewGuid().ToString('N')+'.tiragecurves')
@@ -138,6 +297,23 @@ function Read-CurvePreviewProfile([string]$Path) {
     }finally{if([IO.File]::Exists($export)){[IO.File]::Delete($export)}}
 }
 
+<#
+.SYNOPSIS
+Builds a chart from the per-ink curve data in a profile.
+
+.DESCRIPTION
+Builds chart series from the XML data for the available ink channels.
+
+.PARAMETER Profile
+Loaded XML profile containing the curve data.
+
+.INPUTS
+None.
+
+.OUTPUTS
+System.Windows.Forms.DataVisualization.Charting.Chart. Chart containing the profile's curve
+series.
+#>
 function New-CurvePreviewChart([xml]$Profile) {
     Add-Type -AssemblyName System.Windows.Forms.DataVisualization
     $palette=$script:viragePalette
@@ -196,6 +372,19 @@ function New-CurvePreviewChart([xml]$Profile) {
     }catch{$chart.Dispose();throw}
 }
 
+<#
+.SYNOPSIS
+Opens a dialog showing the selected profile's ink curves.
+
+.DESCRIPTION
+Loads the curve data and opens a dialog owned by the main window.
+
+.PARAMETER Path
+Selected profile file to preview.
+
+.INPUTS
+None.
+#>
 function Show-CurvePreview([string]$Path) {
     $font=$null
     $dialog=New-Object Windows.Forms.Form
@@ -244,6 +433,25 @@ function Show-CurvePreview([string]$Path) {
     }
 }
 
+<#
+.SYNOPSIS
+Builds a labelled and colour-coded ink level indicator.
+
+.DESCRIPTION
+Creates the visual cartridge row using the ink colour and displayed percentage.
+
+.PARAMETER Name
+Channel name displayed beside the indicator.
+
+.PARAMETER Percent
+Reported cartridge level as an integer percentage.
+
+.INPUTS
+None.
+
+.OUTPUTS
+System.Windows.Forms.Control. Root control for one cartridge indicator.
+#>
 function New-InkLevelBar([string]$Name,[int]$Percent){
     # Plain panels have no native progress-bar animation or theme-green fill.
     $track=New-Object Windows.Forms.Panel
@@ -265,6 +473,16 @@ function New-InkLevelBar([string]$Name,[int]$Percent){
     return $track
 }
 
+<#
+.SYNOPSIS
+Collects an ink query result and updates the cartridge panel on the UI thread.
+
+.DESCRIPTION
+Collects the completed query, updates the reading or error, and releases the pending task.
+
+.INPUTS
+None.
+#>
 function Pump-InkStatus {
     $task=$state.DeviceTask;if(-not $task){return}
     if(-not $task.Process.HasExited){
@@ -291,19 +509,49 @@ function Pump-InkStatus {
             $ui.InkBars.Controls.Add($panel)
         }
         if($inks.Count){
-            $ui.InkStatus.Text=Get-VirageText 'Reported by the printer. Unknown levels are shown as --.'
+            $state.InkStatusMessage='Reported by the printer. Unknown levels are shown as --.'
             Set-VirageStatus 'Уровни чернил обновлены · См. вкладку «Соединение»' -Role Success
         }else{
-            $ui.InkStatus.Text=Get-VirageText 'Ink levels are unavailable. Check SNMP access or the USB connection.'
-            Set-VirageStatus 'Ink levels are unavailable. Check SNMP access or the USB connection.' -Role Warning
+            $state.InkStatusMessage=if($task.QueueStatus){
+                'Ink levels could not be read through the Windows queue. Check that the printer is on and connected.'
+            }else{
+                'Ink levels are unavailable. Check SNMP access or the USB connection.'
+            }
+            Set-VirageStatus $state.InkStatusMessage -Role Warning
         }
     }catch{
-        $ui.InkStatus.Text=$_.Exception.GetBaseException().Message
-        Set-VirageStatus $ui.InkStatus.Text -Role Error
-        Add-Log $ui.InkStatus.Text
+        $detail=$_.Exception.GetBaseException().Message
+        Add-Log $detail -Role Error
+        $state.InkStatusMessage=if($task.QueueStatus){
+            if($detail -ceq 'Wait until the selected Windows print queue is empty before reading Epson ink levels.'){
+                'Wait until the selected Windows print queue is empty before reading Epson ink levels.'
+            }else{
+                'Ink levels could not be read through the Windows queue. Check that the printer is on and connected.'
+            }
+        }else{$detail}
+        Set-VirageStatus $state.InkStatusMessage -Role Error
     }
     finally{$task.Process.Dispose();$state.DeviceTask=$null;Set-ToolsBusy $false;Update-Summary;if($state.CloseAfterStatus){$ui.Form.Close()}}
 }
+<#
+.SYNOPSIS
+Starts a background native tool and records its completion callback.
+
+.DESCRIPTION
+Captures the redirected streams and saves the completion callback for the GUI timer.
+
+.PARAMETER Exe
+Native tool executable path.
+
+.PARAMETER Arguments
+Individual argument values passed to the tool.
+
+.PARAMETER Completed
+Callback run after successful completion.
+
+.INPUTS
+None.
+#>
 function Start-ToolProcess([string]$Exe,[string[]]$Arguments,[scriptblock]$Completed){
     if($state.Busy -or $state.DeviceTask){return}
     $p=New-VirageProcess (Join-Path $runtime $Exe) $Arguments $runtime
@@ -312,6 +560,16 @@ function Start-ToolProcess([string]$Exe,[string[]]$Arguments,[scriptblock]$Compl
     Set-VirageCommand (Format-ViragePowerShellCommand (Join-Path $runtime $Exe) $Arguments)
     Add-Log $ui.Command.Text -Role Value
 }
+<#
+.SYNOPSIS
+Finishes a background tool operation and delivers its result to the UI.
+
+.DESCRIPTION
+Reads the completed native output, restores GUI availability, and handles tool results.
+
+.INPUTS
+None.
+#>
 function Pump-ToolProcess {
     if($state.DirectCancelStarted -and $state.AuxProcess -and -not $state.AuxProcess.HasExited -and
        ([DateTime]::UtcNow-$state.DirectCancelStarted).TotalSeconds -gt 45){
@@ -351,26 +609,74 @@ function Pump-ToolProcess {
     }
     if($state.CloseAfterJob -and -not $state.Busy){$ui.Form.Close()}
 }
+<#
+.SYNOPSIS
+Adds the ink channel count to a calibration target filename.
+
+.PARAMETER Path
+Suggested or selected TIFF path.
+
+.PARAMETER Channels
+Number of ink channels in the generated target.
+
+.OUTPUTS
+System.String. TIFF path with the channel count before the extension.
+#>
+function Get-CalibrationTargetPath([string]$Path,[ValidateRange(1,10)][int]$Channels) {
+    $directory=[IO.Path]::GetDirectoryName($Path)
+    $baseName=[IO.Path]::GetFileNameWithoutExtension($Path) -replace '[-_]\d+ch$',''
+    $name='{0}-{1}ch{2}' -f $baseName,$Channels,[IO.Path]::GetExtension($Path)
+    if($directory){return [IO.Path]::Combine($directory,$name)}
+    return $name
+}
+
+<#
+.SYNOPSIS
+Generates a calibration TIFF with the settings for the requested target type.
+
+.DESCRIPTION
+Takes patch and channel settings from the GUI and starts the native target generator.
+
+.PARAMETER Type
+Requested calibration or linearization target kind.
+
+.INPUTS
+None.
+#>
 function Generate-Target([string]$Type){
     if($state.Busy -or $state.DeviceTask){return}
-    $dialog=New-Object Windows.Forms.SaveFileDialog;$dialog.Filter='TIFF|*.tif';$dialog.DefaultExt='tif';$dialog.AddExtension=$true
-    $dialog.FileName='VirageRIP-'+$Type+'.tif'
-    try{if($dialog.ShowDialog($ui.Form) -ne 'OK'){return};$destination=$dialog.FileName}finally{$dialog.Dispose()}
     try{
+        $calibration=$Type -eq 'calibration'
+        $defaultName='VirageRIP-'+$Type+'.tif'
+        if($calibration){
+            $channels=[int](Get-Choice $ui.TargetChannels)
+            $defaultName=Get-CalibrationTargetPath $defaultName $channels
+        }
+        $dialog=New-Object Windows.Forms.SaveFileDialog;$dialog.Filter='TIFF|*.tif';$dialog.DefaultExt='tif';$dialog.AddExtension=$true
+        $dialog.FileName=$defaultName
+        # The calibration filename is finalized after the dialog returns.
+        $dialog.OverwritePrompt=-not $calibration
+        try{if($dialog.ShowDialog($ui.Form) -ne 'OK'){return};$destination=$dialog.FileName}finally{$dialog.Dispose()}
+        if($calibration){$destination=Get-CalibrationTargetPath $destination $channels}
         if($ui.Input.Text -and [IO.Path]::GetFullPath($ui.Input.Text) -eq [IO.Path]::GetFullPath($destination)){throw (Get-VirageText 'Choose a different file from the current input image.')}
+        $overwrite=Test-Path -LiteralPath $destination -PathType Leaf
+        if($calibration -and $overwrite){
+            $prompt=(Get-VirageText 'Перезаписать выходной PRN-файл?').Replace('PRN','TIFF')+"`r`n"+$destination
+            if([Windows.Forms.MessageBox]::Show($ui.Form,$prompt,'VirageRIP Light','YesNo','Question') -ne 'Yes'){return}
+        }
         $partial=$destination+'.'+[guid]::NewGuid().ToString('N')+'.partial'
         $dpi=Get-Choice $ui[$Type+'Dpi'];$args=@('--type',$Type,'--output',$partial,'--dpi',$dpi,'--numbers',([int]$ui[$Type+'Numbers'].Checked).ToString())
         if($Type -eq 'calibration'){
-            $args+=@('--channels',(Get-Choice $ui.TargetChannels),'--separators',([int]$ui['calibrationSeparators'].Checked).ToString(),'--names',([int]$ui['calibrationChannel names'].Checked).ToString())
+            $args+=@('--channels',[string]$channels,'--separators',([int]$ui['calibrationSeparators'].Checked).ToString(),'--names',([int]$ui['calibrationChannel names'].Checked).ToString())
         }else{
             $args+=@('--steps',(Get-Choice $ui.TargetSteps),'--patch-mm',((Get-LengthMm $ui.TargetPatch).ToString([Globalization.CultureInfo]::InvariantCulture)),'--inverse',([int]$ui['linearizationReverse patch order'].Checked).ToString())
         }
         $args+=@('--header',([int]$ui[$Type+'Header'].Checked).ToString(),'--title',$ui[$Type+'Title'].Text,'--printer-label',(Get-Choice $ui.Model))
         if($ui[$Type+'Note'].Text){$args+=@('--note',$ui[$Type+'Note'].Text)}
-        $state.PendingTarget=@{Partial=$partial;Destination=$destination;Type=$Type;Dpi=[int]$dpi}
+        $state.PendingTarget=@{Partial=$partial;Destination=$destination;Type=$Type;Dpi=[int]$dpi;Overwrite=$overwrite}
         Start-ToolProcess 'testpattern.exe' $args {
             $job=$state.PendingTarget
-            Move-Item -LiteralPath $job.Partial -Destination $job.Destination -Force
+            Move-Item -LiteralPath $job.Partial -Destination $job.Destination -Force:$job.Overwrite
             $ui.Input.Text=$job.Destination;$ui.Dpi.Value=$job.Dpi;$ui.Fit.Checked=$false
             foreach($pair in @(@($ui.Rotation,'0'),@($ui.RasterDepth,'16'))){
                 $combo=$pair[0];for($index=0;$index -lt $combo.Items.Count;$index++){if($combo.Items[$index].Value -eq $pair[1]){$combo.SelectedIndex=$index;break}}
@@ -382,6 +688,16 @@ function Generate-Target([string]$Type){
         }
     }catch{Show-Problem $_.Exception.Message}
 }
+<#
+.SYNOPSIS
+Selects the image rotation used for actual-size calibration output.
+
+.DESCRIPTION
+Tries native layout at 0 and 90 degrees with fitting disabled, preserving physical patch size.
+
+.INPUTS
+None.
+#>
 function Set-TargetActualSizeRotation {
     # Read-only layout queries: preserve physical patch sizes and the selected paper.
     if(-not $state.Capabilities){return}
@@ -399,6 +715,25 @@ function Set-TargetActualSizeRotation {
     }
     Add-Log 'Target saved at 1:1. Select a larger paper size or reduce patch size; automatic scaling remains disabled.'
 }
+<#
+.SYNOPSIS
+Obtains the model-specific byte sequence for a maintenance operation.
+
+.DESCRIPTION
+Asks the runtime for the selected operation's model-specific command bytes.
+
+.PARAMETER Action
+Maintenance action ID requested by the GUI.
+
+.PARAMETER Model
+Native driver ID for the target printer.
+
+.INPUTS
+None.
+
+.OUTPUTS
+System.Byte[]. Native command sequence as a single byte array.
+#>
 function Get-MaintenanceBytes([string]$Action,[Parameter(Mandatory=$true)][string]$Model){
     # The C escputil module owns model-specific commands and session framing.
     # Never fall back to constructing a guessed command in the GUI.
@@ -409,6 +744,19 @@ function Get-MaintenanceBytes([string]$Action,[Parameter(Mandatory=$true)][strin
     for($i=0;$i -lt $bytes.Length;$i++){$bytes[$i]=[Convert]::ToByte($hex.Substring(2*$i,2),16)}
     return ,$bytes
 }
+<#
+.SYNOPSIS
+Runs the selected maintenance operation through the current output transport.
+
+.DESCRIPTION
+Selects how to send the device action according to the active output method.
+
+.PARAMETER Action
+Maintenance action ID selected by the user.
+
+.INPUTS
+None.
+#>
 function Start-Maintenance([string]$Action){
     if($state.Busy -or $state.DeviceTask){return}
     $state.AuxLogPath=$null
@@ -468,6 +816,16 @@ function Start-Maintenance([string]$Action){
         Show-Problem $_.Exception.Message
     }
 }
+<#
+.SYNOPSIS
+Starts the A4 test page operation for the current printer.
+
+.DESCRIPTION
+Uses the selected printer and connection settings to initiate the test page workflow.
+
+.INPUTS
+None.
+#>
 function Start-A4TestPage {
     if($state.Busy -or $state.DeviceTask){return}
     try{

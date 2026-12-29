@@ -24,11 +24,20 @@
 #endif
 #include <gutenprint/util.h>
 #include<stdio.h>
+
+/* The decoder is single-threaded and solely owns its input stream. */
+#ifdef _MSC_VER
+#define unprint_read _fread_nolock
+#else
+#define unprint_read fread
+#endif
 #include<stdlib.h>
 #ifdef HAVE_LIMITS_H
 #include<limits.h>
 #endif
 #include<string.h>
+#include <stdint.h>
+#include <math.h>
 
 #ifdef __GNUC__
 #define inline __inline__
@@ -108,12 +117,14 @@ unsigned save_bufsize;
 unsigned char ch;
 unsigned short sh;
 int eject = 0;
-int global_counter = 0;
-int global_count = 0;
+size_t global_counter = 0;
+size_t global_count = 0;
 unsigned color_mask = 0xffffffff;
 
 pstate_t pstate;
 int unweave;
+static int dot_grid_origin;
+static int dot_grid_step;
 
 line_type **page=NULL;
 
@@ -172,6 +183,10 @@ seqcolor(int c)
       return 11;
     case 10:
       return 12;
+    case 5:
+      return 13;
+    case 11:
+      return 14;
     case 64:
       return 16;
     case 65:
@@ -189,7 +204,6 @@ extern void merge_line(line_type *p, unsigned char *l, int startl, int stopl,
 		       int color);
 extern void expand_line (unsigned char *src, unsigned char *dst, int height,
 			 int skip, int left_ignore);
-extern void write_output (FILE *fp_w, int dontwrite, int allblack);
 extern void find_white (unsigned char *buff,unsigned int npix, unsigned int *left, unsigned int *right);
 extern int update_page (unsigned char *buff, unsigned int buffsize, unsigned int m, unsigned int n,
 			int color, int density);
@@ -203,7 +217,7 @@ unsigned get_mask_2[] = { 6, 4, 2, 0 };
 unsigned get_mask_4[] = { 4, 0 };
 
 static inline int
-get_bits(unsigned char *p, int idx)
+get_bits(const unsigned char *p, int idx)
 {
   /*
    * p is a pointer to a bit stream, ordered MSb first.  Extract the
@@ -286,62 +300,257 @@ set_bits(unsigned char *p,int idx,int value)
     }
 }
 
+static int
+grid_gcd(int a, int b)
+{
+  while (b)
+    {
+      int next = a % b;
+      a = b;
+      b = next;
+    }
+  return a;
+}
+
+/* Find a single lattice shared by every nonempty raster run, regardless of
+   color. Different pass phases refine the lattice instead of losing dots. */
+static void
+observe_dot_grid(int origin, int step)
+{
+  if (!dot_grid_step)
+    {
+      dot_grid_origin = origin;
+      dot_grid_step = step;
+    }
+  else if (dot_grid_step > 1)
+    {
+      int phase = (int) (((int64_t) origin - dot_grid_origin) % dot_grid_step);
+      dot_grid_step = grid_gcd(grid_gcd(dot_grid_step, step), phase < 0 ? -phase : phase);
+    }
+}
+
 static float ink_colors[MAX_INKS][4] =
 /* C(R) M(G) Y(B) K(W) */
 {{ 0,   0,   0,   1 },		/* 0  K */
- { 1,    .1, 1,   1 },		/* 1  M */
- {  .1, 1,   1,   1 },		/* 2  C */
- { 1,   1,    .1, 1 },		/* 3  Y */
- { 1,    .7, 1,   1 },		/* 4  m */
- {  .7, 1,   1,   1 },		/* 5  c */
- {  .7,  .7,  .7, 1 },		/* 6  k */
- {  .7,  .7, 0,   1 },		/* 7  dY */
+ { 1,    .1f, 1,   1 },		/* 1  M */
+ {  .1f, 1,   1,   1 },		/* 2  C */
+ { 1,   1,    .1f, 1 },		/* 3  Y */
+ { 1,    .7f, 1,   1 },		/* 4  m */
+ {  .7f, 1,   1,   1 },		/* 5  c */
+ {  .7f,  .7f,  .7f, 1 },		/* 6  k */
+ {  .7f,  .7f, 0,   1 },		/* 7  dY */
  { 1,   0,   0,   1 },		/* 8  R */
  { 0,   0,   1,   1 },		/* 8  B */
  { 1,   1,   1,   1 },		/* 10 Gloss */
- {  .8,  .8,  .8, 1 },		/* 11 llk */
- {  .9,  .3, 0,   1 },		/* 12 Orange */
- { 0,   0,   0,   1 },		/* 13 K */
- { 0,   0,   0,   1 },		/* 14 K */
+ {  .8f,  .8f,  .8f, 1 },		/* 11 llk */
+ {  .9f,  .3f, 0,   1 },		/* 12 Orange */
+ { 0,   0,   0,   1 },		/* 13 Matte Black (PRO10) */
+ {  .1f,  .7f,  .2f, 1 },	/* 14 Green */
  { 0,   0,   0,   1 },		/* 15 K */
  { 0,   0,   0,   1 },		/* 16 K */
- { 1,    .1, 1,   1 },		/* 17 M */
- {  .1, 1,   1,   1 },		/* 18 C */
- { 1,   1,    .1, 1 },		/* 19 Y */
+ { 1,    .1f, 1,   1 },		/* 17 M */
+ {  .1f, 1,   1,   1 },		/* 18 C */
+ { 1,   1,    .1f, 1 },		/* 19 Y */
 };
 
-static float quadtone_inks[] = { 0.0, .5, .25, .75, .9, .8 };
+static float quadtone_inks[] = { 0.0f, .5f, .25f, .75f, .9f, .8f };
 
-static float mis_quadtone_inks[] = { 0.0, .25, .75, .5, .55, .85 };
+static float mis_quadtone_inks[] = { 0.0f, .25f, .75f, .5f, .55f, .85f };
 
-static float bpp_shift[] = { 0, 1, 3, 7, 15, 31, 63, 127, 255 };
-
-static inline void
-mix_ink(ppmpixel p, int color, unsigned int amount, float *ink, quadtone_t quadtone)
+/* Convert the synthetic ink palette to linear light before interpolating
+   from paper white. Project the requested L* back onto that RGB line. */
+static double
+srgb_to_linear(double encoded)
 {
-  /* this is pretty crude */
+  return encoded <= 0.04045 ? encoded / 12.92 : pow((encoded + 0.055) / 1.055, 2.4);
+}
 
-  if (((1 << color) & color_mask) && amount)
+static double
+linear_to_srgb(double linear)
+{
+  return linear <= 0.0031308 ? 12.92 * linear : 1.055 * pow(linear, 1.0 / 2.4) - 0.055;
+}
+
+static double
+lab_pivot(double value)
+{
+  return value > 216.0 / 24389.0
+    ? cbrt(value) : ((24389.0 / 27.0) * value + 16.0) / 116.0;
+}
+
+static double
+lab_unpivot(double value)
+{
+  return value > 6.0 / 29.0
+    ? value * value * value : (116.0 * value - 16.0) * (27.0 / 24389.0);
+}
+
+static double
+luminance_to_lightness(double luminance)
+{
+  return 116.0 * lab_pivot(luminance) - 16.0;
+}
+
+static double
+lightness_to_luminance(double lightness)
+{
+  return lab_unpivot((lightness + 16.0) / 116.0);
+}
+
+static double
+drop_lightness(double darkest, unsigned int code, unsigned int max_code)
+{
+  return 100.0 - (100.0 - darkest) * code / max_code;
+}
+
+/* Find the darkest drop present on this channel in the assembled raster. */
+static unsigned int
+largest_black_drop(int color, int column_step)
+{
+  unsigned int largest = 0;
+  if (!page || !(color_mask & (1u << color)))
+    return 0;
+  for (unsigned int y = pstate.top_edge; y <= pstate.bottom_edge; y++)
     {
-      int i;
-      float size;
-
-      size = (float) amount / bpp_shift[pstate.bpp];
-      switch (quadtone)
-	{
-	case QT_QUAD:
-	  for (i = 0; i < 3; i++)
-	    p[i] *= (1 - size) + size * quadtone_inks[color];
-	  break;
-	case QT_MIS:
-	  for (i = 0; i < 3; i++)
-	    p[i] *= (1 - size) + size * mis_quadtone_inks[color];
-	  break;
-	default:
-	  for (i = 0; i < 3; i++)
-	    p[i] *= (1 - size) + size * ink[i];
-	}
+      const line_type *row = page[y];
+      if (!row || !row->line[color])
+        continue;
+      const int span = row->stopx[color] - row->startx[color];
+      for (int x = 0; x <= span; x += column_step)
+        {
+          const unsigned int code = get_bits(row->line[color], x);
+          if (code > largest)
+            {
+              largest = code;
+              if (largest > 3 || (pstate.bpp == 2 && largest == 3))
+                return largest;
+            }
+        }
     }
+  return largest;
+}
+
+static void
+build_drop_palette(float factors[MAX_INKS][256][3], unsigned int palette_max[MAX_INKS],
+                   unsigned int mode_max_code, int allblack, int column_step)
+{
+  const double darkest_lightness = 20.0;
+  const quadtone_t quadtone = pstate.quadtone;
+  for (int color = 0; color < MAX_INKS; color++)
+    {
+      const float *ink = ink_colors[allblack ? 0 : color];
+      float rgb[3] = { ink[0], ink[1], ink[2] };
+      if (quadtone == QT_QUAD || quadtone == QT_MIS)
+        {
+          /* The historical palettes only define channels 0 through 5. */
+          float gray = 0.2126f * ink[0] + 0.7152f * ink[1] + 0.0722f * ink[2];
+          if (quadtone == QT_QUAD && (size_t) color < sizeof(quadtone_inks) / sizeof(quadtone_inks[0]))
+            gray = quadtone_inks[color];
+          if (quadtone == QT_MIS && (size_t) color < sizeof(mis_quadtone_inks) / sizeof(mis_quadtone_inks[0]))
+            gray = mis_quadtone_inks[color];
+          rgb[0] = rgb[1] = rgb[2] = gray;
+        }
+      else if (!allblack)
+        {
+          /* Set the sRGB swatch for the largest drop on each color channel. */
+          switch (color)
+            {
+            case 1: case 17: /* M: #FF00A0 */
+              rgb[1] = 0.0f;
+              rgb[2] = 160.0f / 255.0f;
+              break;
+            case 2: case 18: /* C: #0000FF */
+              rgb[0] = rgb[1] = 0.0f;
+              break;
+            case 3: case 19: /* Y: #FFFF00 */
+              rgb[2] = 0.0f;
+              break;
+            case 4: /* LM: #FF00FF */
+              rgb[1] = 0.0f;
+              break;
+            case 5: /* LC: #00FFFF */
+              rgb[0] = 0.0f;
+              break;
+            }
+        }
+
+      unsigned int max_code = mode_max_code;
+      if (rgb[0] == 0.0f && rgb[1] == 0.0f && rgb[2] == 0.0f)
+        {
+          /* A two-drop black raster can use the same display black as a
+             three-drop raster. Base the lightness steps on the observed code. */
+          int pure_black = max_code == 3;
+          if (max_code >= 2)
+            {
+              const unsigned int used = largest_black_drop(color, column_step);
+              if (used == 2 || used == 3)
+                {
+                  max_code = used;
+                  pure_black = 1;
+                }
+            }
+          const double lightness = pure_black ? 0.0 : darkest_lightness;
+          rgb[0] = rgb[1] = rgb[2] = (float) linear_to_srgb(lightness_to_luminance(lightness));
+        }
+      palette_max[color] = max_code;
+
+      const double red = srgb_to_linear(rgb[0]);
+      const double green = srgb_to_linear(rgb[1]);
+      const double blue = srgb_to_linear(rgb[2]);
+      const double linear[3] = { red, green, blue };
+      /* Relative luminance from the D65 sRGB-to-XYZ matrix in CSS Color 4. */
+      const double ink_y = (87098.0 / 409605.0) * red +
+        (175762.0 / 245763.0) * green + (12673.0 / 175545.0) * blue;
+      const double ink_l = luminance_to_lightness(ink_y);
+      for (int component = 0; component < 3; component++)
+        {
+          factors[color][0][component] = 1.0f;
+          factors[color][max_code][component] = rgb[component];
+        }
+      for (unsigned int code = 1; code < max_code; code++)
+        {
+          const double lightness = drop_lightness(ink_l, code, max_code);
+          const double coverage = ink_y < 1.0
+            ? (1.0 - lightness_to_luminance(lightness)) / (1.0 - ink_y) : 0.0;
+          for (int component = 0; component < 3; component++)
+            factors[color][code][component] =
+              (float) linear_to_srgb(1.0 - coverage * (1.0 - linear[component]));
+        }
+    }
+}
+
+static inline unsigned char
+mix_component(unsigned char pixel, float factor)
+{
+  const float value = pixel * factor;
+  if (!(value > 0.0f))
+    return 0;
+  return value >= 255.0f ? 255 : (unsigned char) value;
+}
+
+/* Read the yellow code at a cyan dot's column on the decoded grid. */
+static unsigned int
+overprint_yellow_code(const line_type *row, int yellow, int x, int left,
+                      int column_step)
+{
+  const int column = x - (row->startx[yellow] - left) / column_step;
+  if (column < 0 || column > (row->stopx[yellow] - row->startx[yellow]) / column_step)
+    return 0;
+  return get_bits(row->line[yellow], column * column_step);
+}
+
+/* Approximate the green reflectance of yellow over cyan in the preview.
+   The individual ink swatches and the decoded drop codes are independent. */
+static float
+overprint_green(int light_cyan, const float cyan[3], float yellow_blue)
+{
+  const float yellow = 1.0f - yellow_blue;
+  if (light_cyan)
+    return cyan[1] * (1.0f - 0.12f * yellow * (1.0f - cyan[0]));
+
+  const float green = cyan[1];
+  return green + (1.0f - green) * yellow * (2.0f - yellow)
+    * (0.38f + 0.62f * green);
 }
 
 void
@@ -436,6 +645,16 @@ expand_line (unsigned char *src, unsigned char *dst, int height, int skip,
       memcpy(dst, src + left_ignore * pstate.bpp / 8,
 	     (height * pstate.bpp + 7) / 8);
     }
+  else if (pstate.bpp == 2)
+    {
+      for (i = 0; i < height; ++i)
+        {
+          const int input = i + left_ignore;
+          const int output = i * skip;
+          const unsigned int code = (src[input >> 2] >> get_mask_2[input & 3]) & 3;
+          dst[output >> 2] |= (unsigned char)(code << get_mask_2[output & 3]);
+        }
+    }
   else
     {
       for (i = 0; i < height; i++)
@@ -443,18 +662,39 @@ expand_line (unsigned char *src, unsigned char *dst, int height, int skip,
     }
 }
 
+/* Add the incoming drops at their actual positions. The gaps between
+   interlaced dots are zero and do not need to be expanded or merged. */
+static void
+add_2bit_run(const unsigned char *src, unsigned char *dst, int count,
+             int input, int output, int skip)
+{
+  for (int i = 0; i < count; ++i, ++input, output += skip)
+    {
+      const unsigned int code = (src[input >> 2] >> get_mask_2[input & 3]) & 3;
+      if (code)
+        {
+          unsigned char *byte = &dst[output >> 2];
+          const unsigned int shift = get_mask_2[output & 3];
+          const unsigned int sum = ((*byte >> shift) & 3) + code;
+          *byte = (unsigned char)((*byte & ~(3u << shift)) | ((sum < 3 ? sum : 3) << shift));
+        }
+    }
+}
+
 int donothing;
 
-void
-write_output(FILE *fp_w, int dontwrite, int allblack)
+static int
+write_output(FILE *fp_w, FILE *fp_codes, int dontwrite, int allblack,
+             unsigned int max_drop_code, unsigned int raster_dpi_y)
 {
-  int c, l, p, left, right, first, last, width, height, i;
-  unsigned int amount;
+  int c, l, left, right, first, last, width, height;
   ppmpixel *out_row;
-  int oversample = pstate.absolute_horizontal_units /
-    pstate.absolute_vertical_units;
-  if (oversample == 0)
-    oversample = 1;
+  unsigned char *codes = NULL;
+  size_t codes_size = 0;
+  int channel_count = 0, channel_order[MAX_INKS];
+  unsigned int code_mask = 0, storage_bits = 0, field_shift = 0, field_mask = 0;
+  int result = 0;
+  const int column_step = dot_grid_step > 0 ? dot_grid_step : 1;
 
   fprintf(stderr, "Margins: top: %d bottom: top+%d\n", pstate.top_margin,
           pstate.bottom_margin);
@@ -463,7 +703,24 @@ write_output(FILE *fp_w, int dontwrite, int allblack)
   last = pstate.bottom_edge;
   left = pstate.left_edge;
   right = pstate.right_edge;
-  height = oversample * (last - first + 1);
+  int row_step = 1;
+  if (!unweave && raster_dpi_y && pstate.absolute_vertical_units % raster_dpi_y == 0)
+    {
+      const int step = pstate.absolute_vertical_units / raster_dpi_y;
+      if (step > 1)
+        {
+          /* Keep the native address grid if a pass places dots between the
+             rows of the requested print grid. Both PPM and VRD use this grid. */
+          row_step = step;
+          for (l = first; l <= last; ++l)
+            if ((l - first) % step && page[l])
+              {
+                row_step = 1;
+                break;
+              }
+        }
+    }
+  height = last >= first ? (last - first) / row_step + 1 : 0;
 
   fprintf(stderr, "Image from (%d,%d) (%.3fx%.3f) to (%d,%d) (%.3fx%.3f) size (%dx%d) (%.3fx%.3f)\n",
 	  left, first - pstate.top_margin,
@@ -476,44 +733,159 @@ write_output(FILE *fp_w, int dontwrite, int allblack)
 	  (right - left + 1) / (double) pstate.page_management_units,
 	  (last - first + 1) / (double) pstate.page_management_units);
 
-  width = right - left + 1;
-  if (width < 0)
-    width=0;
-
+  width = right >= left ? (right - left) / column_step + 1 : 0;
+  fprintf(stderr, "Dot grid: %dx%d, column step %d\n",
+          width, height, column_step);
+  if (pstate.relative_horizontal_units > 0 && pstate.absolute_vertical_units > 0)
+    fprintf(stderr, "Dot grid DPI: %d/%d x %u\n",
+            pstate.relative_horizontal_units, column_step, pstate.absolute_vertical_units / row_step);
+  if (dontwrite)
+    return 0;
+  if (pstate.bpp < 1 || pstate.bpp > 8)
+    {
+      fprintf(stderr, "Cannot render a raster with %d bits per pixel.\n", pstate.bpp);
+      return 1;
+    }
+  float factors[MAX_INKS][256][3];
+  unsigned int palette_max[MAX_INKS];
+  const unsigned int max_raster_code = (1u << pstate.bpp) - 1;
+  if (!max_drop_code || max_drop_code > max_raster_code)
+    max_drop_code = max_raster_code;
+  build_drop_palette(factors, palette_max, max_drop_code, allblack, column_step);
+  if (fp_codes)
+    {
+      if (width <= 0 || height <= 0)
+        {
+          fprintf(stderr, "Cannot write drop map for this raster.\n");
+          return 1;
+        }
+      storage_bits = pstate.bpp <= 2 ? pstate.bpp : pstate.bpp <= 4 ? 4 : 8;
+      field_shift = storage_bits == 1 ? 3 : storage_bits == 2 ? 2 : storage_bits == 4 ? 1 : 0;
+      field_mask = (1u << field_shift) - 1;
+      for (l = first; l <= last; l++)
+        if (page[l])
+          for (c = 0; c < MAX_INKS; c++)
+            if (page[l]->line[c] && ((1u << c) & color_mask))
+              code_mask |= 1u << c;
+      for (c = 0; c < MAX_INKS; c++)
+        channel_order[c] = (code_mask & (1u << c)) ? channel_count++ : -1;
+      if (channel_count)
+        {
+          size_t fields_per_byte = 8 / storage_bits;
+          if ((size_t) width > (SIZE_MAX - fields_per_byte + 1) / (size_t) channel_count)
+            {
+              fprintf(stderr, "Drop map row is too large.\n");
+              return 1;
+            }
+          codes_size = ((size_t) width * channel_count + fields_per_byte - 1) / fields_per_byte;
+          codes = stp_malloc(codes_size);
+        }
+      /* Rows contain pixel-major codes. Channels are in ascending mask-bit
+         order. Each scanline starts on a byte boundary; fields are LSB first. */
+      if (fprintf(fp_codes, "VRD1\n%d %d %u %x\n", width, height, storage_bits, code_mask) < 0)
+        {
+          if (codes)
+            stp_free(codes);
+          return 1;
+        }
+    }
+  /* The 1- and 2-bit formats use at most three nonzero codes.
+     Precompute their RGB blends instead of multiplying every printed dot. */
+  typedef unsigned char blend_table[4][3][256];
+  blend_table *blends = NULL;
+  if (pstate.bpp <= 2)
+    {
+      blends = stp_malloc(MAX_INKS * sizeof(*blends));
+      for (c = 0; c < MAX_INKS; ++c)
+        for (unsigned int code = 1; code <= palette_max[c]; ++code)
+          for (int component = 0; component < 3; ++component)
+            for (int value = 0; value < 256; ++value)
+              blends[c][code][component][value] =
+                mix_component((unsigned char)value, factors[c][code][component]);
+    }
   out_row = stp_malloc(sizeof(ppmpixel) * width);
   fprintf(stderr, "Writing output...\n");
-
-  if (dontwrite)
-    return;
   /* write out the PPM header */
   fprintf(fp_w, "P6\n");
   fprintf(fp_w, "%d %d\n", width, height);
   fprintf(fp_w, "255\n");
-  for (l = first; l <= last; l++)
+  for (l = first; l <= last; l += row_step)
     {
       line_type *lt = page[l];
       memset(out_row, ~0, (sizeof(ppmpixel) * width));
+      if (codes)
+        memset(codes, 0, codes_size);
       if (lt)
 	{
 	  for (c = 0; c < MAX_INKS; c++)
 	    {
-	      int inknum = allblack ? 0 : c;
-	      float *ink = ink_colors[inknum];
-	      if (lt->line[c])
+	      if (lt->line[c] && ((1u << c) & color_mask))
 		{
-		  for (p = lt->startx[c]; p <= lt->stopx[c]; p++)
-		    {
-		      amount = get_bits(lt->line[c], p - lt->startx[c]);
-		      mix_ink(out_row[p - left], c, amount, ink,
-			      pstate.quadtone);
-		    }
+                  const unsigned char *line = lt->line[c];
+                  const int span = lt->stopx[c] - lt->startx[c];
+                  const int write_codes = codes && channel_order[c] >= 0;
+                  const int dense_2bit = pstate.bpp == 2 && column_step == 1;
+                  const int yellow = c == 18 ? 19 : 3;
+                  const int preview_overprint = !allblack && pstate.quadtone == QT_NONE
+                    && (c == 2 || c == 5 || c == 18)
+                    && (color_mask & (1u << yellow)) && lt->line[yellow];
+                  int x = (lt->startx[c] - left) / column_step;
+                  size_t field = write_codes ? (size_t)x * channel_count + channel_order[c] : 0;
+                  for (int p = 0; p <= span; p += column_step, ++x, field += channel_count)
+                    {
+                      if (dense_2bit && !(p & 3) && p <= span - 3 && !line[p >> 2])
+                        {
+                          p += 3;
+                          x += 3;
+                          field += 3 * channel_count;
+                          continue;
+                        }
+                      const unsigned int code = get_bits(line, p);
+                      if (!code)
+                        continue;
+                      if (write_codes)
+                        {
+                          const unsigned int shift = (field & field_mask) * storage_bits;
+                          codes[field >> field_shift] |= (unsigned char)(code << shift);
+                        }
+                      const unsigned int palette_code = code < palette_max[c] ? code : palette_max[c];
+                      unsigned int yellow_code = preview_overprint
+                        ? overprint_yellow_code(lt, yellow, x, left, column_step) : 0;
+                      if (yellow_code)
+                        {
+                          if (yellow_code > palette_max[yellow])
+                            yellow_code = palette_max[yellow];
+                          const float *cyan = factors[c][palette_code];
+                          out_row[x][0] = mix_component(out_row[x][0], cyan[0]);
+                          out_row[x][1] = mix_component(out_row[x][1],
+                            overprint_green(c == 5, cyan, factors[yellow][yellow_code][2]));
+                          out_row[x][2] = mix_component(out_row[x][2], cyan[2]);
+                        }
+                      else if (blends)
+                        for (int component = 0; component < 3; ++component)
+                          out_row[x][component] = blends[c][palette_code][component][out_row[x][component]];
+                      else
+                        for (int component = 0; component < 3; ++component)
+                          out_row[x][component] = mix_component(out_row[x][component],
+                                                                factors[c][palette_code][component]);
+                    }
 		}
 	    }
 	}
-      for (i = 0; i < oversample; i++)
-	fwrite(out_row, sizeof(ppmpixel), width, fp_w);
+      if (fwrite(out_row, sizeof(ppmpixel), width, fp_w) != (size_t) width ||
+          (codes && fwrite(codes, 1, codes_size, fp_codes) != codes_size))
+        {
+          fprintf(stderr, "Failed to write raster output.\n");
+          result = 1;
+          break;
+        }
     }
+  if (codes)
+    stp_free(codes);
+  if (blends)
+    stp_free(blends);
   stp_free(out_row);
+  return result || ferror(fp_w) || (fp_codes && ferror(fp_codes));
 }
 
 void
@@ -661,8 +1033,8 @@ update_page(unsigned char *buff, /* I - pixel data               */
 		  pstate.bottom_margin, y);
 	  return(1);
 	}
-      find_white(buff + mi * ((n * pstate.bpp + 7) / 8), n,
-		 &left_white, &right_white);
+      unsigned char *source_row = buff + mi * ((n * pstate.bpp + 7) / 8);
+      find_white(source_row, n, &left_white, &right_white);
       if (left_white == n)
 	continue; /* ignore blank lines */
       if (!(page[y]))
@@ -695,11 +1067,35 @@ update_page(unsigned char *buff, /* I - pixel data               */
 	pstate.left_edge = page[y]->startx[color];
       if (page[y]->stopx[color] > pstate.right_edge)
 	pstate.right_edge = page[y]->stopx[color];
-      width = page[y]->stopx[color] - page[y]->startx[color];
+      observe_dot_grid(pstate.xposition, skip);
+      if (pstate.bpp == 2 && oldline && oldstart <= page[y]->startx[color])
+        {
+          const int offset = page[y]->startx[color] - oldstart;
+          const int newstop = page[y]->stopx[color];
+          if (newstop > oldstop)
+            {
+              const unsigned int old_pixels = oldstop - oldstart + 1;
+              const unsigned int old_bytes = (old_pixels + 3) / 4;
+              const unsigned int new_bytes = (newstop - oldstart + 4) / 4;
+              if (new_bytes > old_bytes)
+                {
+                  oldline = stp_realloc(oldline, new_bytes);
+                  memset(oldline + old_bytes, 0, new_bytes - old_bytes);
+                }
+              /* The unused fields in the last byte are outside the old row. */
+              if (old_pixels & 3)
+                oldline[old_bytes - 1] &= (unsigned char)(0xffu << (8 - 2 * (old_pixels & 3)));
+            }
+          add_2bit_run(source_row, oldline, n - left_white - right_white, left_white, offset, skip);
+          page[y]->line[color] = oldline;
+          page[y]->startx[color] = oldstart;
+          page[y]->stopx[color] = newstop > oldstop ? newstop : oldstop;
+          continue;
+        }
+      width = page[y]->stopx[color] - page[y]->startx[color] + 1;
       page[y]->line[color] =
-	stp_zalloc(((width * skip + 1) * pstate.bpp + 7) / 8);
-      expand_line(buff + mi * ((n * pstate.bpp + 7) / 8), page[y]->line[color],
-		  width+1, skip, left_white);
+	stp_zalloc((width * pstate.bpp + 7) / 8);
+      expand_line(source_row, page[y]->line[color], n - left_white - right_white, skip, left_white);
       if (oldline)
 	merge_line(page[y], oldline, oldstart, oldstop, color);
     }
@@ -711,9 +1107,9 @@ update_page(unsigned char *buff, /* I - pixel data               */
 #define get1(error)							\
 do									\
 {									\
-  if (!(global_count = fread(&ch, 1, 1, fp_r)))				\
+  if (!(global_count = unprint_read(&ch, 1, 1, fp_r)))				\
     {									\
-      fprintf(stderr, "%s at %d (%x), read %d",				\
+      fprintf(stderr, "%s at %zu (%zx), read %zu",				\
 	      error, global_counter, global_counter, global_count);	\
       eject = 1;							\
       continue;								\
@@ -725,9 +1121,9 @@ do									\
 #define get2(error)							\
 do									\
 {									\
-  if (!(global_count = fread(minibuf, 1, 2, fp_r)))			\
+  if (!(global_count = unprint_read(minibuf, 1, 2, fp_r)))			\
     {									\
-      fprintf(stderr, "%s at %d (%x), read %d",				\
+      fprintf(stderr, "%s at %zu (%zx), read %zu",				\
 	      error, global_counter, global_counter, global_count);	\
       eject = 1;							\
       continue;								\
@@ -742,9 +1138,9 @@ do									\
 #define getn(n,error)							\
 do									\
 {									\
-  if (!(global_count = fread(buf, 1, n, fp_r)))				\
+  if (!(global_count = unprint_read(buf, 1, n, fp_r)))				\
     {									\
-      fprintf(stderr, "%s at %d (%x), read %d",				\
+      fprintf(stderr, "%s at %zu (%zx), read %zu",				\
 	      error, global_counter, global_counter, global_count);	\
       eject = 1;							\
       continue;								\
@@ -756,9 +1152,9 @@ do									\
 #define getnoff(n,offset,error)						\
 do									\
 {									\
-  if (!(global_count = fread(buf + offset, 1, n, fp_r)))		\
+  if (!(global_count = unprint_read(buf + offset, 1, n, fp_r)))		\
     {									\
-      fprintf(stderr, "%s at %d (%x), read %d",				\
+      fprintf(stderr, "%s at %zu (%zx), read %zu",				\
 	      error, global_counter, global_counter, global_count);	\
       eject = 1;							\
       continue;								\
@@ -1168,7 +1564,7 @@ parse_escp2_extended(FILE *fp_r)
 	}
       break;
     default:
-      fprintf(stderr,"Warning: Unknown command ESC ( 0x%X at 0x%08X.\n",
+      fprintf(stderr,"Warning: Unknown command ESC ( 0x%X at 0x%08zX.\n",
 	      ch, global_counter - 5 - bufsize);
     }
 }
@@ -1264,7 +1660,7 @@ parse_escp2_command(FILE *fp_r)
       parse_escp2_extended(fp_r);
       break;
     default:
-      fprintf(stderr,"Warning: Unknown command ESC 0x%X at 0x%08X.\n",ch,global_counter-2);
+      fprintf(stderr,"Warning: Unknown command ESC 0x%X at 0x%08zX.\n",ch,global_counter-2);
     }
 }
 
@@ -1273,7 +1669,7 @@ parse_escp2(FILE *fp_r)
 {
   global_counter = 0;
 
-  while ((!eject) && (fread(&ch, 1, 1, fp_r)))
+  while ((!eject) && (unprint_read(&ch, 1, 1, fp_r)))
     {
       global_counter++;
       switch (ch)
@@ -1291,7 +1687,7 @@ parse_escp2(FILE *fp_r)
 	  break;
 	default:
 	  fprintf(stderr,
-		  "Corrupt file?  No ESC found.  Found: %02X at 0x%08X\n",
+		  "Corrupt file?  No ESC found.  Found: %02X at 0x%08zX\n",
 		  ch, global_counter-1);
 	  break;
 	}
@@ -1393,7 +1789,7 @@ parse_canon(FILE *fp_r)
 
   page= 0;
   l_eject=pstate.got_graphics=currentbpp=currentcolor=density=0;
-  while ((!l_eject)&&(fread(&ch,1,1,fp_r))){
+  while ((!l_eject)&&(unprint_read(&ch,1,1,fp_r))){
     global_counter++;
    if (ch==0xd) { /* carriage return */
      pstate.xposition=0;
@@ -1407,22 +1803,23 @@ parse_canon(FILE *fp_r)
      continue;
    }
    if (ch=='B') {
-     fgets((char *)buf,sizeof(buf),fp_r);
+     if (!fgets((char *)buf,sizeof(buf),fp_r))
+       break;
      global_counter+= strlen((char *)buf);
      if (!strncmp((char *)buf,"JLSTART",7)) {
        while (strncmp((char *)buf,"BJLEND",6)) {
-	 fgets((char *)buf,sizeof(buf),fp_r);
+	 if (!fgets((char *)buf,sizeof(buf),fp_r))
+	   return;
 	 global_counter+= strlen((char *)buf);
 	 fprintf(stderr,"got BJL-plaintext-command %s",buf);
        }
      } else {
        fprintf(stderr,"Error: expected BJLSTART but got B%s",buf);
      }
-     global_counter= ftell(fp_r);
      continue;
    }
    if (ch!=0x1b) {
-     fprintf(stderr,"Corrupt file?  No ESC found.  Found: %02X at 0x%08X\n",
+     fprintf(stderr,"Corrupt file?  No ESC found.  Found: %02X at 0x%08zX\n",
 	     ch,global_counter-1);
      continue;
    }
@@ -1467,7 +1864,7 @@ parse_canon(FILE *fp_r)
 	 fprintf(stderr,"canon: init printer\n");
        }
      } else {
-       fprintf(stderr,"Warning: Unknown command ESC %c 0x%X at 0x%08X.\n",
+       fprintf(stderr,"Warning: Unknown command ESC %c 0x%X at 0x%08zX.\n",
 	       0x5b,ch,global_counter);
      }
      break;
@@ -1575,13 +1972,13 @@ parse_canon(FILE *fp_r)
        break;
 
      default:
-       fprintf(stderr,"Warning: Unknown command ESC ( 0x%X at 0x%08X.\n",
+       fprintf(stderr,"Warning: Unknown command ESC ( 0x%X at 0x%08zX.\n",
 	       ch,global_counter);
      }
      break;
 
    default:
-     fprintf(stderr,"Warning: Unknown command ESC 0x%X at 0x%08X.\n",
+     fprintf(stderr,"Warning: Unknown command ESC 0x%X at 0x%08zX.\n",
 	     ch,global_counter-2);
    }
  }
@@ -1594,19 +1991,67 @@ main(int argc,char *argv[])
   int arg;
   char *s;
   char *UNPRINT;
-  FILE *fp_r, *fp_w;
+  FILE *fp_r, *fp_w, *fp_codes = NULL;
+  const char *map_path = NULL, *in_path = NULL, *out_path = NULL;
+  int result;
   int force_extraskip = -1;
   int no_output = 0;
   int all_black = 0;
+  unsigned int max_drop_code = 0;
+  unsigned int raster_dpi_y = 0;
 
   unweave = 0;
   pstate.nozzle_separation = 6;
   fp_r = fp_w = NULL;
   for (arg = 1; arg < argc; arg++)
     {
-      if (argv[arg][0] == '-')
+      if (!strcmp(argv[arg], "--drop-map"))
+        {
+          if (++arg == argc || map_path)
+            {
+              fprintf(stderr, "--drop-map requires one output path.\n");
+              return 1;
+            }
+          map_path = argv[arg];
+        }
+      else if (!strcmp(argv[arg], "--max-drop-code"))
+        {
+          char *end;
+          unsigned long code;
+          if (++arg == argc || max_drop_code)
+            {
+              fprintf(stderr, "--max-drop-code requires one integer from 1 to 255.\n");
+              return 1;
+            }
+          code = strtoul(argv[arg], &end, 10);
+          if (*end || code == 0 || code > 255)
+            {
+              fprintf(stderr, "--max-drop-code requires one integer from 1 to 255.\n");
+              return 1;
+            }
+          max_drop_code = (unsigned int) code;
+        }
+      else if (!strcmp(argv[arg], "--raster-dpi-y"))
+        {
+          char *end;
+          unsigned long dpi;
+          if (++arg == argc || raster_dpi_y)
+            {
+              fprintf(stderr, "--raster-dpi-y requires one integer from 1 to 65535.\n");
+              return 1;
+            }
+          dpi = strtoul(argv[arg], &end, 10);
+          if (*end || dpi == 0 || dpi > 65535)
+            {
+              fprintf(stderr, "--raster-dpi-y requires one integer from 1 to 65535.\n");
+              return 1;
+            }
+          raster_dpi_y = (unsigned int) dpi;
+        }
+      else if (argv[arg][0] == '-')
 	{
-	  switch (argv[arg][1])
+          int option = !strcmp(argv[arg], "--help") ? 'h' : argv[arg][1];
+	  switch (option)
 	    {
 	    case 0:
 	      if (fp_r)
@@ -1615,7 +2060,7 @@ main(int argc,char *argv[])
 		fp_r = stdin;
 	      break;
 	    case 'h':
-	      fprintf(stderr, "Usage: %s [-m mask] [-n nozzle_sep] [-s extra] [-b] [-q] [-Q] [-M] [-u] [in [out]]\n", argv[0]);
+	      fprintf(stderr, "Usage: %s [-m mask] [-n nozzle_sep] [-s extra] [-b] [-q] [-Q] [-M] [-u] [--drop-map FILE] [--max-drop-code CODE] [--raster-dpi-y DPI] [in [out]]\n", argv[0]);
 	      fprintf(stderr, "        -m mask       Color mask to unprint\n");
 	      fprintf(stderr, "        -n nozzle_sep Nozzle separation in vertical units for old printers\n");
 	      fprintf(stderr, "        -s extra      Extra feed requirement for old printers (typically 1)\n");
@@ -1624,7 +2069,10 @@ main(int argc,char *argv[])
 	      fprintf(stderr, "        -Q            Assume quadtone inks\n");
 	      fprintf(stderr, "        -M            Assume MIS quadtone inks\n");
 	      fprintf(stderr, "        -u            Unweave\n");
-	      return 1;
+	      fprintf(stderr, "        --drop-map FILE  Write packed per-channel drop codes alongside the PPM\n");
+	      fprintf(stderr, "        --max-drop-code CODE  Largest drop code in the print mode, for display only\n");
+	      fprintf(stderr, "        --raster-dpi-y DPI    Vertical print grid for assembled passes\n");
+	      return 0;
 	    case 'm':
 	      if (argv[arg][2])
 		{
@@ -1715,7 +2163,8 @@ main(int argc,char *argv[])
 	{
 	  if (fp_r)
 	    {
-	      if (!(fp_w = fopen(argv[arg],"wb")))
+              out_path = argv[arg];
+	      if (!(fp_w = fopen(out_path,"wb")))
 		{
 		  perror("Error opening output file");
 		  exit(-1);
@@ -1723,7 +2172,8 @@ main(int argc,char *argv[])
 	    }
 	  else
 	    {
-	      if (!(fp_r = fopen(argv[arg],"rb")))
+              in_path = argv[arg];
+	      if (!(fp_r = fopen(in_path,"rb")))
 		{
 		  perror("Error opening input file");
 		  exit(-1);
@@ -1736,6 +2186,8 @@ main(int argc,char *argv[])
   if (!fp_w)
     fp_w = stdout;
 
+  setvbuf(fp_r, NULL, _IOFBF, 256 * 1024);
+  setvbuf(fp_w, NULL, _IOFBF, 256 * 1024);
   if (unweave) {
     pstate.nozzle_separation = 1;
   }
@@ -1761,9 +2213,30 @@ main(int argc,char *argv[])
       parse_escp2(fp_r);
     }
   fprintf(stderr,"Done reading.\n");
-  write_output(fp_w, no_output, all_black);
-  fclose(fp_w);
-  fprintf(stderr,"Image dump complete.\n");
-
-  return(0);
+  if (map_path)
+    {
+      if (no_output || (in_path && !strcmp(map_path, in_path)) ||
+          (out_path && !strcmp(map_path, out_path)))
+        {
+          fprintf(stderr, "--drop-map needs a separate file and requires PPM output.\n");
+          return 1;
+        }
+      fp_codes = fopen(map_path, "wb");
+      if (!fp_codes)
+        {
+          perror("Error opening drop map");
+          return 1;
+        }
+      setvbuf(fp_codes, NULL, _IOFBF, 256 * 1024);
+    }
+  result = write_output(fp_w, fp_codes, no_output, all_black, max_drop_code, raster_dpi_y);
+  if (fp_codes && fclose(fp_codes) != 0)
+    result = 1;
+  if (fclose(fp_w) != 0)
+    result = 1;
+  if (result)
+    fprintf(stderr, "Raster output is incomplete.\n");
+  else
+    fprintf(stderr, "Image dump complete.\n");
+  return result;
 }

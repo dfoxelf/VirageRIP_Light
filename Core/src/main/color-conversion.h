@@ -129,7 +129,7 @@ typedef struct
 typedef struct
 {
   const char *name;
-  size_t bits;
+  int bits;
 } channel_depth_t;
 
 typedef struct

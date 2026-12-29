@@ -84,12 +84,9 @@ static void
 stpi_papersize_freefunc(void *item)
 {
   stp_papersize_t *paper = (stp_papersize_t *) (item);
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wcast-qual"
   STP_SAFE_FREE(paper->name);
   STP_SAFE_FREE(paper->text);
   STP_SAFE_FREE(paper->comment);
-#pragma GCC diagnostic pop
   STP_SAFE_FREE(paper);
 }
 
@@ -189,7 +186,7 @@ stp_describe_papersize(const stp_vars_t *v, const char *name)
   return stpi_printer_describe_papersize(v, name);
 }
 
-static int
+static stp_dimension_t
 papersize_size_mismatch(stp_dimension_t l, stp_dimension_t w,
 			const stp_papersize_t *val)
 {
@@ -203,7 +200,7 @@ get_papersize_by_size_internal(const stp_papersize_list_t *list,
 			       stp_dimension_t l, stp_dimension_t w,
 			       int exact)
 {
-  int score = INT_MAX;
+  stp_dimension_t score = 5;
   const stp_papersize_t *ref = NULL;
   const stp_papersize_t *val = NULL;
   const stp_papersize_list_item_t *ptli =
@@ -223,8 +220,8 @@ get_papersize_by_size_internal(const stp_papersize_list_t *list,
 	}
       else if (!exact)
 	{
-	  int myscore = papersize_size_mismatch(l, w, val);
-	  if (myscore < score && myscore < 5)
+	  stp_dimension_t myscore = papersize_size_mismatch(l, w, val);
+	  if (myscore < score)
 	    {
 	      ref = val;
 	      score = myscore;

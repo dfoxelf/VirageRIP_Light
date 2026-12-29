@@ -29,7 +29,6 @@ extern "C" {
 extern int tirage_init(const char *datadir);
 /* Windows XML next to the executable, then Gutenprint's data path. */
 extern const char *tirage_default_datadir(void);
-extern const char *tirage_version(void);
 
 /* ---- source images ----------------------------------------------------- */
 

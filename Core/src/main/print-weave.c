@@ -1486,7 +1486,9 @@ add_to_row_1(stp_vars_t *v, stpi_softweave_t *sw, int row, unsigned char *buf,
     stpi_get_linecount(v, sw, sw->lineno, h_pass, sw->head_offset[color]);
   size_t place = lineoffs->v[color];
   size_t count = linecount->v[color];
-  if (place + nbytes > sw->virtual_jets * sw->bitwidth * sw->horizontal_width)
+  const size_t capacity = (size_t) sw->virtual_jets * sw->bitwidth * sw->horizontal_width;
+  if (place > capacity || nbytes > capacity - place ||
+      place > ULONG_MAX || nbytes > ULONG_MAX - place)
     {
       int i;
       stp_eprintf(v, "ERROR: %s\n", _("Fatal error!"));
@@ -1529,7 +1531,7 @@ add_to_row_1(stp_vars_t *v, stpi_softweave_t *sw, int row, unsigned char *buf,
       stp_abort();
     }
   memcpy(bufs->v[color] + lineoffs->v[color], buf, nbytes);
-  lineoffs->v[color] += nbytes;
+  lineoffs->v[color] = (unsigned long) (place + nbytes);
   if (setactive)
     lineactive->v[color] = 1;
 }

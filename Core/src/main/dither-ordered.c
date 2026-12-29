@@ -137,12 +137,13 @@ init_dither_channel_new(stpi_dither_channel_t *dc, stp_vars_t *v)
 	    val[i - 1] = (unsigned short) mv;
 	  if (i > 1)
 	    val[i - 2] = (unsigned short) lv;
-	  for (k = ord->channels - 1; k >= 0; k--)
+	  for (size_t remaining = ord->channels; remaining > 0; remaining--)
 	    {
-	      total_ink += val[k];
+	      size_t index = remaining - 1;
+	      total_ink += (int) val[index];
 	      if (total_ink > 65535)
 		total_ink = 65535;
-	      data[k] = total_ink;
+	      data[index] = total_ink;
 	    }
 	  if ((stp_get_debug_level() & STP_DBG_INK) && (j % 257 == 0))
 	    {
@@ -170,7 +171,7 @@ print_color_ordered_new(const stpi_dither_t *d, stpi_dither_channel_t *dc,
 			int val, int x, int y, unsigned char bit, int length)
 {
   int i;
-  int j;
+  unsigned j;
   unsigned bits;
   int levels = dc->nlevels - 1;
   unsigned dpoint = ditherpoint(d, &(dc->dithermat), x);
@@ -214,7 +215,7 @@ print_color_ordered(const stpi_dither_t *d, stpi_dither_channel_t *dc, int val,
 		    int x, int y, unsigned char bit, int length)
 {
   int i;
-  int j;
+  unsigned j;
   unsigned bits;
   int levels = dc->nlevels - 1;
   (void)y;
@@ -226,7 +227,7 @@ print_color_ordered(const stpi_dither_t *d, stpi_dither_channel_t *dc, int val,
     {
       stpi_dither_segment_t *dd = &(dc->ranges[i]);
 
-      if (val > dd->lower->value)
+      if (val > 0 && (unsigned) val > dd->lower->value)
 	{
 	  /*
 	   * Where are we within the range.
@@ -295,7 +296,7 @@ free_dither_ordered(stpi_dither_t *d)
 static void
 init_dither_ordered(stpi_dither_t *d, stp_vars_t *v)
 {
-  int i;
+  unsigned i;
   d->aux_data = stp_malloc(1);
   d->aux_freefunc = &free_dither_ordered;
   stp_dprintf(STP_DBG_INK, v, "init_dither_ordered\n");
@@ -344,7 +345,7 @@ stpi_dither_ordered(stp_vars_t *v,
   int		x,
 		length;
   unsigned char	bit;
-  int i;
+  unsigned i;
   int one_bit_only = 1;
   int tonal_input = stp_get_boolean_parameter(v, "RawTonalInput");
   int one_level_only = 1;
