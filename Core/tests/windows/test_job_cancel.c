@@ -28,7 +28,9 @@ static void run(int stop_after,int fail_after) {
   CHECK(tirage_job_set_option(job,"InputSlot","Standard",error,sizeof error)==0);
   CHECK(tirage_job_set_page(job,"A6",0,0,error,sizeof error)==0);
   CHECK(tirage_job_set_calibration_slot(job,"K",error,sizeof error)==0);
-  tirage_job_set_placement(job,9,0,6.4,25.6);
+  double left, top;
+  tirage_job_get_imageable_area(job,&left,NULL,NULL,&top);
+  tirage_job_set_placement(job,left,top,6.4,25.6);
   tirage_job_set_cancel_callback(job,cancelled,&f);
   tirage_source_t src={0};src.width=64;src.height=256;src.type=TIRAGE_SRC_GRAY8;src.get_row=source_row;src.ctx=&f;
   int result=tirage_job_print(job,&src,sink,&f,error,sizeof error);

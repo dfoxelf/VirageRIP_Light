@@ -30,7 +30,10 @@ static uint64_t run(const char *algorithm,int encoded,const char *resolution) {
   CHECK(tirage_job_set_page(job,"A6",0,0,error,sizeof error)==0);
   if(!encoded)CHECK(tirage_job_set_calibration_slot(job,"K",error,sizeof error)==0);
   f.channels=tirage_job_head(job)->channels;
-  tirage_job_set_log(job,log_line,&f);tirage_job_set_placement(job,9,0,12.8,12.8);
+  tirage_job_set_log(job,log_line,&f);
+  double left, top;
+  tirage_job_get_imageable_area(job,&left,NULL,NULL,&top);
+  tirage_job_set_placement(job,left,top,12.8,12.8);
   tirage_source_t source={0};source.width=64;source.height=64;source.channels=f.channels;
   source.type=encoded?TIRAGE_SRC_RAW16:TIRAGE_SRC_GRAY8;source.get_row=row;source.ctx=&f;
   int result=tirage_job_print(job,&source,sink,&f,error,sizeof error);

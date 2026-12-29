@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/viragerip-light-holiday.png" alt="VirageRIP Light wishes you a Merry Christmas and Happy New Year" width="560">
+  <img src="docs/assets/viragerip-light-holiday.png" alt="VirageRIP Light wishes you a Merry Christmas and Happy New Year" width="960">
 </p>
 <h1 align="center">VirageRIP Light</h1>
 <p align="center"><strong>Fine-art black-and-white photographic printing on Epson.</strong></p>

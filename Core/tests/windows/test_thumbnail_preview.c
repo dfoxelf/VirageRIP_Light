@@ -19,6 +19,8 @@ int main(void) {
   rewind(f);unsigned char data[54+96*16];assert(fread(data,1,sizeof data,f)==sizeof data);
   assert(data[0]=='B'&&data[1]=='M'&&data[18]==32&&data[22]==240&&data[23]==255&&data[28]==24);
   assert(data[54]==0&&data[54+3*31]==63&&data[54+15*96]==217&&data[54+15*96+31*3]==24);
-  assert(virage_write_thumbnail(f,&source,4096,&w,&h,error,sizeof error)<0);
+  assert(!virage_write_thumbnail(f,&source,VIRAGE_THUMBNAIL_MAX_SIDE,&w,&h,error,sizeof error));
+  assert(w==64&&h==32&&calls==48);
+  assert(virage_write_thumbnail(f,&source,VIRAGE_THUMBNAIL_MAX_SIDE+1,&w,&h,error,sizeof error)<0);
   fclose(f);return 0;
 }
