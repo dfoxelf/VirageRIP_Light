@@ -1,4 +1,4 @@
-﻿# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
+# SPDX-FileCopyrightText: 2026 Alexander Eichhorn
 # SPDX-License-Identifier: GPL-3.0-only
 
 <#
@@ -120,7 +120,7 @@ $ui=@{
     Queue=[pscustomobject]@{Value='Очередь Epson 3880 with spaces'}
     Usb=[pscustomobject]@{Value='explicit USB device'}
     HostBox=[pscustomobject]@{Text='192.0.2.1'}
-    Model=[pscustomobject]@{Value='escp2-3880'}
+    Model=[pscustomobject]@{Value='escp2-3880';Enabled=$true}
     InkBars=[pscustomobject]@{Controls=(New-Object Collections.ArrayList)}
     InkStatus=[pscustomobject]@{Text=''}
     Start=[pscustomobject]@{Enabled=$true}
