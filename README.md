@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">VirageRIP Light</h1>
 <p align="center"><strong>Fine-art black-and-white photographic printing on Epson.</strong></p>
-<p align="center">A Windows RIP for fine-art monochrome printing with measured ink curves and custom gray ink sets.</p>
+<p align="center">Free, open-source Windows software for making exhibition-quality black-and-white prints with Epson photo printers.</p>
 <p align="center">
   <a href="https://github.com/dfoxelf/VirageRIP_Light/releases/latest"><img alt="Latest stable release" src="https://img.shields.io/github/v/release/dfoxelf/VirageRIP_Light?label=stable%20release&amp;color=087F67"></a>
   <a href="https://github.com/dfoxelf/VirageRIP_Light/actions/workflows/windows-build.yml"><img alt="Windows build status" src="https://github.com/dfoxelf/VirageRIP_Light/actions/workflows/windows-build.yml/badge.svg?branch=main"></a>
@@ -23,22 +23,35 @@
 
 - **Smoother gradients at 1440 × 1440 dpi.** EvenTone and Hybrid EvenTone could form fine repeating lines in dark areas. VirageRIP now breaks up that pattern when choosing drop sizes, with the same number of print passes.
 - **Open TIFF or PDF.** Work with 8- or 16-bit TIFF, or select a PDF page and print it at up to 720 ppi. Zoom the sheet to inspect thin lines before printing.
-- **Check the raster before printing.** Save a PRN and inspect dots, inks and drop codes. The Layout tab shows the settings that will go into the job.
+- **Inspect the dots in a print job.** Open a [generated PRN in the raster viewer](#inspect-the-prn-raster) to see how each ink is used.
 
 [Full release notes](https://github.com/dfoxelf/VirageRIP_Light/releases/tag/v0.1.20)
 
 ## Black-and-white printing with control of every ink
 
-VirageRIP Light is designed for photographers and printmakers producing exhibition and archival black-and-white photographs. From the lightest printable highlight to the deepest shadow, a measured profile defines the contribution of each ink for the chosen printer, ink set and paper. You can work with an Epson ink set or a dedicated multi-gray set and build a repeatable workflow around the materials you print on.
+VirageRIP Light is for photographers who want to shape how a black-and-white photograph looks on paper. Use an Epson ink set or a dedicated set of gray inks. A set of ink curves controls which inks contribute to each tone, from the brightest highlights to the deepest shadows.
 
-Use QuadToneRIP `.quad` profiles for your printer, ink set and paper. Blend up to three profiles across highlights, midtones and shadows to control print toning. For example, use a warmer highlight profile, a neutral midtone profile and a cooler shadow profile in one print. Gamma and ink-limit controls are available for deliberate adjustments.
+Start with a QuadToneRIP `.quad` file made for your printer, inks and paper. You can blend up to three curve sets and adjust highlights, midtones and shadows separately. For example, give the highlights a warmer tone while keeping the shadows neutral.
 
 ## From calibration to the finished print
 
-- **Measure each ink.** Generate calibration and linearization TIFFs, print single-channel ramps, or print an RGB-encoded separation target that specifies the ink channel and coverage. Use the measurements to build and refine your curves.
-- **Choose the dot pattern.** Ordered, EvenTone and Hybrid EvenTone are available, along with other patterns exposed by the selected model. Keep the pattern, resolution and media settings consistent between your calibration target and the final print.
-- **Keep the detail in 16-bit grayscale.** The engine reads 8- or 16-bit TIFF and streams raster rows during printing. The application's preview lets you position, crop, mirror and scale the image within the printer's actual printable area.
-- **Set up the sheet and feed.** Select an actual paper path, paper size, media and resolution for the printer. Use the orange marker in the preview to see which edge feeds first in portrait or landscape.
+### Preview the print layout
+
+Open a TIFF or choose a page from a PDF. The layout preview shows where the image sits on the sheet and how close it is to the printable edges. Crop, rotate, scale or move the image, and use the orange marker to see which edge goes into the printer first. TIFF printing supports 8-bit and 16-bit images.
+
+### Calibrate for your paper and inks
+
+In **Calibration**, print a strip for one ink or generate a chart with separate patches for up to ten inks. The patches show how each ink looks on your paper at different amounts. You can turn those measurements into `.quad` curves with [Hendrik Kuhlmann’s MakeQuad](https://www.kuhlmann.at/makequad/description). Then print a grayscale step chart to check how the inks work together.
+
+For repeatable results, keep the paper, resolution, dot pattern and drop-size setting consistent between calibration and the finished print.
+
+### Choose how the ink dots are placed
+
+A printer makes shades of gray with tiny dots. **Ordered** arranges them in a regular screen. **EvenTone** and **Hybrid EvenTone** use the surrounding dots to guide their choices, which can make the dot pattern less noticeable in a smooth sky or a gradual transition into shadow. On supported print modes, you can also fix the drop size to see how that changes the dot pattern.
+
+### Inspect the PRN raster
+
+Choose **File** as the output and enable **Raster preview**. After the job is saved as a PRN, the viewer opens the dot pattern in a separate window. Zoom in to individual dots, show one ink channel at a time and see which drop size is called for at each pixel. This helps you compare dot patterns and spot repeating lines in the print data. Judge the final tone and texture on paper.
 
 ## Three ways to print
 
@@ -74,7 +87,7 @@ Version 0.1.20 is the first stable release. Hardware validation varies by printe
 1. In **Connection**, choose your exact Epson model and select USB, TCP or an existing Windows RAW queue. Use **Check connection** for a read-only check.
 2. In **Layout**, open a TIFF or choose a page from a PDF. Set the scale, position and orientation. Check the preview and the orange paper-feed marker.
 3. In **Print**, choose the paper size, media, physical feed and resolution. In **Curves**, load the profile for your printer, ink and paper.
-4. To check the setup offline, select **File** as the destination and generate a PRN. For a print, restore the printer destination and use **Log** to inspect the command and transfer progress.
+4. Check the placement in **Layout** and print. If you want to examine the dot pattern first, save the job as a PRN and open it in **Raster preview**.
 
 ## Build from source
 
