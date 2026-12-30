@@ -76,20 +76,6 @@ Version 0.1.20 is the first stable release. Hardware validation varies by printe
 3. In **Print**, choose the paper size, media, physical feed and resolution. In **Curves**, load the profile for your printer, ink and paper.
 4. To check the setup offline, select **File** as the destination and generate a PRN. For a print, restore the printer destination and use **Log** to inspect the command and transfer progress.
 
-### CLI and integration
-
-The Windows app and the CLI use the same print engine and XML catalog. MQPrint reads model IDs from `xml/printers/escp2.xml` and uses the accompanying XML data for paper, media and feed. Use `--list-options` to query the print engine's choices for a model, or write a job to disk before connecting a printer.
-
-From the installed directory, query the printer catalog and write a P600 calibration PRN to disk.
-
-```powershell
-([xml](Get-Content .\xml\printers\escp2.xml -Raw -Encoding UTF8)).SelectNodes('//*[local-name()="printer"]') | Select-Object driver, name
-.\virage-options.exe escp2-p600
-.\virage-print.exe --driver escp2-p600 --resolution 720sw --page A6 --slot Standard --fit-page --cal-slot K --input "input.tif" --output "test.prn"
-```
-
-For regular profile-driven printing, replace `--cal-slot K` with `--ripCurve1 "paper.quad"`. See the Windows guides for command options, supported input formats and device setup. [English](README_WINDOWS_EN.txt) · [Русский](README_WINDOWS_RU.txt)
-
 ## Build from source
 
 | Script | When to use it |
