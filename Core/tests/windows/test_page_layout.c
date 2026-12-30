@@ -20,14 +20,17 @@ static int pattern_row(void *ctx,int row,unsigned char *out,size_t bytes){
  }
  return 0;
 }
-static void pixels(int channels,int depth,int mirror_y){
- pattern p={519,37,channels,depth,-1,0};char error[256];
+static int cancel_rotation(void *ctx){
+ return ((pattern *)ctx)->calls>=5;
+}
+static void pixels(int width,int height,int channels,int depth,int mirror_y){
+ pattern p={width,height,channels,depth,-1,0};char error[256];
  tirage_source_t src={0};src.width=p.width;src.height=p.height;src.ctx=&p;src.get_row=pattern_row;
  src.type=channels==3?(depth==16?TIRAGE_SRC_RGB16:TIRAGE_SRC_RGB8):(depth==16?TIRAGE_SRC_GRAY16:TIRAGE_SRC_GRAY8);
- tirage_rotation *rot=tirage_rotation_create(&src,1,mirror_y,error,sizeof error);CHECK(rot);
- const tirage_source_t *r=tirage_rotation_source(rot);CHECK(r->width==37&&r->height==519&&r->type==src.type);
+ tirage_rotation *rot=tirage_rotation_create(&src,1,mirror_y,NULL,NULL,error,sizeof error);CHECK(rot);
+ const tirage_source_t *r=tirage_rotation_source(rot);CHECK(r->width==height&&r->height==width&&r->type==src.type);
  size_t bytes=tirage_source_row_bytes(r);unsigned char *out=malloc(bytes);CHECK(out);
- int order[]={0,1,255,256,257,518,519,-1,0,511};
+ int order[]={0,1,255,256,257,r->height-1,r->height,-1,0,r->height/2};
  for(unsigned k=0;k<sizeof order/sizeof *order;k++){
   int y=order[k];int rc=r->get_row(r->ctx,y,out,bytes);
   if(y<0||y>=r->height){CHECK(rc<0);continue;}CHECK(rc==0);
@@ -36,11 +39,13 @@ static void pixels(int channels,int depth,int mirror_y){
    CHECK((depth==16?((uint16_t*)out)[i]:out[i])==expected);
   }
  }
+ CHECK(p.calls==height);
  CHECK(tirage_rotation_buffer_bytes(rot)<=16u*1024u*1024u);
  free(out);tirage_rotation_free(rot);
- p.fail_row=10;rot=tirage_rotation_create(&src,1,0,error,sizeof error);CHECK(rot);
- r=tirage_rotation_source(rot);out=malloc(bytes);CHECK(r->get_row(r->ctx,0,out,bytes)<0);
- CHECK(r->get_row(r->ctx,0,out,bytes)<0);free(out);tirage_rotation_free(rot);
+ p.fail_row=10;p.calls=0;
+ CHECK(!tirage_rotation_create(&src,1,0,NULL,NULL,error,sizeof error));CHECK(p.calls==11);
+ p.fail_row=-1;p.calls=0;
+ CHECK(!tirage_rotation_create(&src,1,0,cancel_rotation,&p,error,sizeof error));CHECK(p.calls==5);
 }
 int main(void){
  tirage_placement p;char err[256];
@@ -70,8 +75,11 @@ int main(void){
  }
 
  for(int c=1;c<=3;c+=2)for(int depth=8;depth<=16;depth+=8){
-  pixels(c,depth,0);
-  pixels(c,depth,1);
+  pixels(519,37,c,depth,0);
+  pixels(519,37,c,depth,1);
  }
+ /* RGB16 exceeds the in-memory band limit, with partial stripes and bands. */
+ pixels(2061,809,3,16,0);
+ pixels(2061,809,3,16,1);
  puts("Page fitting, centering, bounds, auto-rotation and lossless band rotation: OK");return 0;
 }

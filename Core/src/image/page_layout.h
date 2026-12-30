@@ -19,7 +19,9 @@ int tirage_plan_placement(int width,int height,double dpi_x,double dpi_y,int fit
 int tirage_clip_placement(tirage_placement *placement,int width,int height,int flip_x,int flip_y,
                           double l,double r,double b,double t,int crop[4]);
 typedef struct tirage_rotation tirage_rotation;
-tirage_rotation *tirage_rotation_create(const tirage_source_t *,int quarter_turn,int mirror_y,char *,size_t);
+/* Quarter turns prepare the raster before output and poll cancel during decoding. */
+tirage_rotation *tirage_rotation_create(const tirage_source_t *,int quarter_turn,int mirror_y,
+                                        int (*cancel)(void *),void *cancel_context,char *,size_t);
 const tirage_source_t *tirage_rotation_source(tirage_rotation *);
 size_t tirage_rotation_buffer_bytes(const tirage_rotation *);
 void tirage_rotation_free(tirage_rotation *);

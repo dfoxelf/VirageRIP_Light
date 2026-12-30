@@ -1963,6 +1963,7 @@ function Pump-GuiJob {
                     Show-ViragePrnPreview -Owner $ui.Form -RuntimeDirectory $runtime -Palette $script:viragePalette `
                         -Path $previewPath `
                         -ColorMode $state.LastSettings.PrnColor -Channels $state.LastSettings.PrnChannels -Unweave:$state.LastSettings.PrnUnweave `
+                        -ViewTurned:$state.LastSettings.ViewTurned `
                         -Title $previewTitle -FitText (Get-VirageText 'Вписать') -ErrorPrefix (Get-VirageText 'Ошибка: ') `
                         -ChannelMap $state.Capabilities.PrnChannels -MaxDropCode $maxDropCode -RasterDpiY $rasterDpiY -StatusText @{
                             Pointer=(Get-VirageText 'Наведите курсор на растр, чтобы увидеть координаты и коды капель.')

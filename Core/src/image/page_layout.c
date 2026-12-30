@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
+#include <windows.h>
 
 #define BAND_LIMIT ((size_t)8*1024*1024)
 #define ROW_LIMIT ((size_t)8*1024*1024)
@@ -101,33 +103,113 @@ int tirage_clip_placement(tirage_placement *p,int width,int height,int flip_x,in
 
 struct tirage_rotation {
  tirage_source_t input,output;
- unsigned char *source_row,*band;
+ unsigned char *band;
+ HANDLE storage;
  size_t input_bytes,output_bytes,pixel_bytes,allocated;
- int band_rows,band_start,band_count,failed,mirror_y;
+ int band_rows,band_start,band_count,stripe_rows,failed,mirror_y;
 };
+
+static HANDLE open_rotation_storage(void) {
+ wchar_t path[MAX_PATH];
+ DWORD length=GetTempPathW(MAX_PATH,path);
+ if(!length||length>=MAX_PATH)return NULL;
+ const unsigned long process=GetCurrentProcessId();
+ const unsigned long long tick=GetTickCount64();
+ for(unsigned attempt=0;attempt<16;attempt++) {
+  int count=swprintf(path+length,MAX_PATH-length,L"VirageRotation-%lu-%llu-%u.tmp",process,tick,attempt);
+  if(count<0||(size_t)count>=MAX_PATH-length)return NULL;
+  HANDLE file=CreateFileW(path,GENERIC_READ|GENERIC_WRITE,0,NULL,CREATE_NEW,
+                          FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE,NULL);
+  if(file!=INVALID_HANDLE_VALUE)return file;
+  if(GetLastError()!=ERROR_FILE_EXISTS)return NULL;
+ }
+ return NULL;
+}
+
+static int seek_rotation_band(tirage_rotation *rot,int start,int count,int column) {
+ LARGE_INTEGER position;
+ position.QuadPart=(int64_t)start*rot->output_bytes+(int64_t)column*count*rot->pixel_bytes;
+ return SetFilePointerEx(rot->storage,position,NULL,FILE_BEGIN) ? 0 : -1;
+}
+
+/* Decode strips top to bottom exactly once. The temporary file groups strips
+ * by output band so a band can subsequently be read in one contiguous I/O. */
+static const char *prepare_quarter_turn(tirage_rotation *rot,int (*cancel)(void *),void *context) {
+ const char *error=NULL;
+ size_t stripe_size=(size_t)rot->stripe_rows*rot->input_bytes;
+ unsigned char *stripe=malloc(stripe_size);
+ if(!stripe)return "Cannot allocate rotation input stripe";
+ rot->allocated+=stripe_size;
+
+ for(int y=0;y<rot->input.height;) {
+  int rows=rot->input.height-y;
+  if(rows>rot->stripe_rows)rows=rot->stripe_rows;
+  for(int i=0;i<rows;i++) {
+   if(cancel&&cancel(context)){error="Rotation cancelled";goto done;}
+   if(rot->input.get_row(rot->input.ctx,y+i,stripe+(size_t)i*rot->input_bytes,rot->input_bytes)) {
+    error="Cannot decode source row for rotation";
+    goto done;
+   }
+  }
+  size_t chunk=(size_t)rows*rot->pixel_bytes;
+  for(int start=0;start<rot->output.height;) {
+   if(cancel&&cancel(context)){error="Rotation cancelled";goto done;}
+   int count=rot->output.height-start;
+   if(count>rot->band_rows)count=rot->band_rows;
+   for(int x=0;x<count;x++) {
+    size_t input_column=(size_t)(rot->input.width-1-start-x)*rot->pixel_bytes;
+    unsigned char *dst=rot->band+(size_t)x*chunk;
+    for(int i=0;i<rows;i++) {
+     size_t source_row=(size_t)(rot->mirror_y?rows-1-i:i)*rot->input_bytes;
+     memcpy(dst+(size_t)i*rot->pixel_bytes,stripe+source_row+input_column,rot->pixel_bytes);
+    }
+   }
+   if(rot->storage) {
+    DWORD written, size=(DWORD)((size_t)count*chunk);
+    if(seek_rotation_band(rot,start,count,y)||
+       !WriteFile(rot->storage,rot->band,size,&written,NULL)||written!=size) {
+     error="Cannot write rotation temporary file";
+     goto done;
+    }
+   }
+   start+=count;
+  }
+  y+=rows;
+ }
+done:
+ free(stripe);
+ return error;
+}
+
 static int rotated_row(void *context,int row,unsigned char *out,size_t bytes) {
  tirage_rotation *rot=context;
  if(!rot||rot->failed||row<0||row>=rot->output.height||bytes!=rot->output_bytes)return -1;
+ if(!rot->storage) {
+  memcpy(out,rot->band+(size_t)row*bytes,bytes);
+  return 0;
+ }
  if(row<rot->band_start||row>=rot->band_start+rot->band_count) {
   int start=(row/rot->band_rows)*rot->band_rows;
   int count=rot->output.height-start;if(count>rot->band_rows)count=rot->band_rows;
-  /* A counterclockwise output row is an input column, read top to bottom.
-   * Gather a bounded band in one sequential pass through the input.
-   * No whole-page RAM allocation or intermediate page file is created.
-   * Compressed scanline inputs are reread for each band; tiled readers
-   * can reuse their existing bounded tile cache. */
-  for(int y=0;y<rot->input.height;y++) {
-   if(rot->input.get_row(rot->input.ctx,y,rot->source_row,rot->input_bytes)) {
-    rot->failed=1;return -1;
-   }
-   size_t offset=(size_t)(rot->mirror_y?rot->input.height-1-y:y)*rot->pixel_bytes;
-   for(int x=0;x<count;x++)
-    memcpy(rot->band+(size_t)x*rot->output_bytes+offset,
-           rot->source_row+(size_t)(rot->input.width-1-start-x)*rot->pixel_bytes,rot->pixel_bytes);
+  DWORD read, size=(DWORD)((size_t)count*bytes);
+  if(seek_rotation_band(rot,start,count,0)||
+     !ReadFile(rot->storage,rot->band,size,&read,NULL)||read!=size) {
+   rot->failed=1;return -1;
   }
   rot->band_start=start;rot->band_count=count;
  }
- memcpy(out,rot->band+(size_t)(row-rot->band_start)*rot->output_bytes,bytes);return 0;
+ const unsigned char *stripe=rot->band;
+ for(int x=0;x<rot->output.width;) {
+  int columns=rot->output.width-x;
+  if(columns>rot->stripe_rows)columns=rot->stripe_rows;
+  size_t chunk=(size_t)columns*rot->pixel_bytes;
+  int destination=rot->mirror_y?rot->output.width-x-columns:x;
+  memcpy(out+(size_t)destination*rot->pixel_bytes,
+         stripe+(size_t)(row-rot->band_start)*chunk,chunk);
+  stripe+=(size_t)rot->band_count*chunk;
+  x+=columns;
+ }
+ return 0;
 }
 /* Read scanlines forward within each band, even for vertical mirroring.
    A codec that only decodes forward restarts once per band instead of per row. */
@@ -148,8 +230,10 @@ static int reversed_row(void *context,int row,unsigned char *out,size_t bytes) {
 }
 
 tirage_rotation *tirage_rotation_create(const tirage_source_t *src,int quarter_turn,int mirror_y,
+                                         int (*cancel)(void *),void *cancel_context,
                                          char *error,size_t error_size) {
  const char *reason="Invalid source for rotation";
+ tirage_rotation *rot=NULL;
  if(!src||src->width<=0||src->height<=0||!src->get_row)goto fail;
  size_t input_bytes=tirage_source_row_bytes(src);
  if(!input_bytes||input_bytes%(size_t)src->width)goto fail;
@@ -160,24 +244,42 @@ tirage_rotation *tirage_rotation_create(const tirage_source_t *src,int quarter_t
  if(input_bytes>ROW_LIMIT||pixel_bytes>ROW_LIMIT/(size_t)output_width)goto fail;
  size_t output_bytes=(size_t)output_width*pixel_bytes;
  size_t band_rows=BAND_LIMIT/output_bytes;
- if(band_rows>BAND_ROWS)band_rows=BAND_ROWS;
+ if(!quarter_turn&&band_rows>BAND_ROWS)band_rows=BAND_ROWS;
  if(band_rows>(size_t)output_height)band_rows=(size_t)output_height;
  if(!band_rows)goto fail;
  reason="Cannot allocate bounded rotation buffers";
- tirage_rotation *rot=calloc(1,sizeof *rot);if(!rot)goto fail;
+ rot=calloc(1,sizeof *rot);if(!rot)goto fail;
  rot->input=*src;rot->output=*src;
  rot->output.width=output_width;rot->output.height=output_height;
  rot->mirror_y=mirror_y;
  rot->input_bytes=input_bytes;rot->output_bytes=output_bytes;rot->pixel_bytes=pixel_bytes;
  rot->band_rows=(int)band_rows;rot->band_start=-1;
- rot->allocated=band_rows*output_bytes+(quarter_turn?input_bytes:0);
- if(quarter_turn)rot->source_row=malloc(input_bytes);
+ rot->allocated=band_rows*output_bytes;
  rot->band=malloc(band_rows*output_bytes);
- if((quarter_turn&&!rot->source_row)||!rot->band){tirage_rotation_free(rot);goto fail;}
+ if(!rot->band)goto fail;
+ if(quarter_turn) {
+  if(band_rows<(size_t)output_height) {
+   reason="Cannot create rotation temporary file";
+   rot->storage=open_rotation_storage();
+   if(!rot->storage)goto fail;
+   rot->stripe_rows=(int)(BAND_LIMIT/input_bytes);
+   if(rot->stripe_rows>src->height)rot->stripe_rows=src->height;
+  } else {
+   rot->stripe_rows=src->height;
+  }
+  reason=prepare_quarter_turn(rot,cancel,cancel_context);
+  if(reason)goto fail;
+ }
  rot->output.ctx=rot;rot->output.get_row=quarter_turn?rotated_row:reversed_row;return rot;
 fail:
+ tirage_rotation_free(rot);
  snprintf(error,error_size,"%s",reason);return NULL;
 }
 const tirage_source_t *tirage_rotation_source(tirage_rotation *rot){return rot?&rot->output:NULL;}
 size_t tirage_rotation_buffer_bytes(const tirage_rotation *rot){return rot?rot->allocated:0;}
-void tirage_rotation_free(tirage_rotation *rot){if(rot){free(rot->source_row);free(rot->band);free(rot);}}
+void tirage_rotation_free(tirage_rotation *rot) {
+ if(!rot)return;
+ if(rot->storage)CloseHandle(rot->storage);
+ free(rot->band);
+ free(rot);
+}

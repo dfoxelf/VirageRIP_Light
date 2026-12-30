@@ -812,8 +812,13 @@ main(int argc, char **argv)
         }
         const int quarter_turn=placement.rotation%180!=0;
         if(quarter_turn||flip_y) {
-          turned=tirage_rotation_create(&src,quarter_turn,flip_y,err,sizeof err);
-          if(!turned){fprintf(stderr,"virage-print: %s\n",err);free(rctx.decode_row);image_close(&img);return 1;}
+          turned=tirage_rotation_create(&src,quarter_turn,flip_y,gui_cancel_requested,NULL,err,sizeof err);
+          if(!turned) {
+            const int cancelled=gui_cancel_requested(NULL);
+            if(!cancelled)fprintf(stderr,"virage-print: %s\n",err);
+            free(rctx.decode_row);image_close(&img);if(cs)tirage_curveset_free(cs);tirage_job_destroy(job);
+            return cancelled?130:1;
+          }
           oriented=tirage_rotation_source(turned);
         }
         wpt=placement.width;hpt=placement.height;

@@ -15,6 +15,8 @@
 #include "usb_devices.h"
 #include "compat/windows_compat.h"
 
+enum { TCP_SEND_TIMEOUT_MS = 60000 };
+
 struct tirage_stream {
  CRITICAL_SECTION lock;CONDITION_VARIABLE changed;HANDLE thread,cancel_event;
  unsigned char *buffers[2];size_t lengths[2],capacity,used;
@@ -157,12 +159,12 @@ static int transport_open(tirage_stream *s,transport *t) {
   }
   freeaddrinfo(addresses);
   if(t->socket==INVALID_SOCKET){if(!tirage_stream_failed(s))fail_at(s,connection_error,"connect");return -1;}
-  DWORD timeout=30000;setsockopt(t->socket,SOL_SOCKET,SO_SNDTIMEO,(char *)&timeout,sizeof timeout);
+  DWORD timeout=TCP_SEND_TIMEOUT_MS;setsockopt(t->socket,SOL_SOCKET,SO_SNDTIMEO,(char *)&timeout,sizeof timeout);
  }
  return 0;
 }
 static int transport_write(tirage_stream *s,transport *t,const unsigned char *p,size_t bytes) {
- ULONGLONG deadline=GetTickCount64()+30000;
+ ULONGLONG deadline=GetTickCount64()+TCP_SEND_TIMEOUT_MS;
  while(bytes && !tirage_stream_failed(s)) {
   size_t n=bytes>65536?65536:bytes;DWORD written=0;
   if(t->file) {
@@ -198,7 +200,7 @@ static int transport_write(tirage_stream *s,transport *t,const unsigned char *p,
     return -1;
    }
    written=(DWORD)result;
-   deadline=GetTickCount64()+30000;
+   deadline=GetTickCount64()+TCP_SEND_TIMEOUT_MS;
   }
   if(!written||written>n){fail(s,ERROR_WRITE_FAULT);return -1;}
   p+=written;bytes-=written;s->sent+=written;

@@ -404,8 +404,29 @@ namespace Virage
             }, TaskScheduler.Default);
         }
 
-        /// <summary>Draws either the overview or visible full-resolution pixels for the current viewport.</summary>
-        public void Paint(Graphics graphics, Rectangle image, Rectangle clip)
+        /// <summary>Draws the feed raster in the orientation used by the page layout.</summary>
+        public void Paint(Graphics graphics, Rectangle image, Rectangle clip, bool viewTurned)
+        {
+            if (!viewTurned)
+            {
+                PaintFeedRaster(graphics, image, clip);
+                return;
+            }
+
+            var state = graphics.Save();
+            try
+            {
+                using (var turn = new Matrix(0, 1, -1, 0, image.Right, image.Top))
+                    graphics.MultiplyTransform(turn);
+                var feedImage = new Rectangle(0, 0, image.Height, image.Width);
+                var feedClip = new Rectangle(clip.Top - image.Top, image.Right - clip.Right, clip.Height, clip.Width);
+                PaintFeedRaster(graphics, feedImage, feedClip);
+            }
+            finally { graphics.Restore(state); }
+        }
+
+        /// <summary>Draws the overview or visible full-resolution pixels in feed coordinates.</summary>
+        private void PaintFeedRaster(Graphics graphics, Rectangle image, Rectangle clip)
         {
             var visible = Rectangle.Intersect(image, clip);
             if (visible.Width <= 0 || visible.Height <= 0) return;
@@ -493,8 +514,8 @@ function Get-ViragePrnSelectionBounds($State) {
     $selection=$State.Selection
     if($selection.IsEmpty){return [Drawing.Rectangle]::Empty}
     $origin=Get-ViragePrnImageOrigin $State
-    $sx=$State.ImageSize.Width/[double]$State.Raster.Width
-    $sy=$State.ImageSize.Height/[double]$State.Raster.Height
+    $sx=$State.ImageSize.Width/[double]$State.ViewPixels.Width
+    $sy=$State.ImageSize.Height/[double]$State.ViewPixels.Height
     [Drawing.Rectangle]::FromLTRB(
         ($origin.X+[int][math]::Round($selection.Left*$sx)),
         ($origin.Y+[int][math]::Round($selection.Top*$sy)),
@@ -504,10 +525,10 @@ function Get-ViragePrnSelectionBounds($State) {
 
 <#
 .SYNOPSIS
-Stores a mouse selection in source pixels after clipping it to the raster.
+Stores a mouse selection in view pixels after clipping it to the raster.
 
 .DESCRIPTION
-Converts the drag endpoints to source coordinates so the selected region remains valid after a
+Converts the drag endpoints to oriented raster coordinates so the selected region remains valid after a
 zoom.
 
 .PARAMETER State
@@ -532,20 +553,20 @@ function Set-ViragePrnSelection($State,[Drawing.Point]$Start,[Drawing.Point]$End
     $area=[Drawing.Rectangle]::Intersect($drag,$visible)
     $State.Selection=[Drawing.Rectangle]::Empty
     if($area.Width -gt 0 -and $area.Height -gt 0){
-        $sx=$State.Raster.Width/[double]$image.Width
-        $sy=$State.Raster.Height/[double]$image.Height
+        $sx=$State.ViewPixels.Width/[double]$image.Width
+        $sy=$State.ViewPixels.Height/[double]$image.Height
         $State.Selection=[Drawing.Rectangle]::FromLTRB(
             [math]::Floor(($area.Left-$image.Left)*$sx),
             [math]::Floor(($area.Top-$image.Top)*$sy),
-            [math]::Min($State.Raster.Width,[math]::Ceiling(($area.Right-$image.Left)*$sx)),
-            [math]::Min($State.Raster.Height,[math]::Ceiling(($area.Bottom-$image.Top)*$sy)))
+            [math]::Min($State.ViewPixels.Width,[math]::Ceiling(($area.Right-$image.Left)*$sx)),
+            [math]::Min($State.ViewPixels.Height,[math]::Ceiling(($area.Bottom-$image.Top)*$sy)))
     }
     $State.View.Invalidate()
 }
 
 <#
 .SYNOPSIS
-Fits the selected source rectangle into the viewport and clears the selection.
+Fits the selected raster rectangle into the viewport and clears the selection.
 
 .DESCRIPTION
 Computes magnification from the selected region and centres it after the viewport is resized.
@@ -567,8 +588,8 @@ function Zoom-ViragePrnSelection($State) {
     $State.PanX=0;$State.PanY=0
     $State.Selection=[Drawing.Rectangle]::Empty
     Update-ViragePrnViewport $State
-    $x=($area.Left+$area.Width/2.0)*$State.ImageSize.Width/$State.Raster.Width
-    $y=($area.Top+$area.Height/2.0)*$State.ImageSize.Height/$State.Raster.Height
+    $x=($area.Left+$area.Width/2.0)*$State.ImageSize.Width/$State.ViewPixels.Width
+    $y=($area.Top+$area.Height/2.0)*$State.ImageSize.Height/$State.ViewPixels.Height
     Set-ViragePrnScroll $State ($x-$State.View.Width/2.0) ($y-$State.View.Height/2.0)
 }
 
@@ -628,8 +649,12 @@ function Update-ViragePrnPixelStatus($State,[Drawing.Point]$Position) {
         $State.PixelDrops.Visible=$false
         return
     }
-    $x=[int][math]::Floor(($Position.X-$origin.X)*[double]$State.Raster.Width/$image.Width)
-    $y=[int][math]::Floor(($Position.Y-$origin.Y)*[double]$State.Raster.Height/$image.Height)
+    $x=[int][math]::Floor(($Position.X-$origin.X)*[double]$State.ViewPixels.Width/$image.Width)
+    $y=[int][math]::Floor(($Position.Y-$origin.Y)*[double]$State.ViewPixels.Height/$image.Height)
+    if($State.ViewTurned){
+        # Map the displayed pixel back to the original PPM and VRD coordinates.
+        $x,$y=$y,($State.Raster.Height-1-$x)
+    }
     if($State.Pixel.X -eq $x -and $State.Pixel.Y -eq $y){return}
     $State.Pixel=[Drawing.Point]::new($x,$y)
     $detail='—'
@@ -726,9 +751,8 @@ function Update-ViragePrnViewport($State) {
     $showX=$false
     $showY=$false
     if($State.Raster){
-        $raster=$State.Raster
-        $rasterWidth=$raster.Width*$State.PixelScaleX
-        $rasterHeight=$raster.Height*$State.PixelScaleY
+        $rasterWidth=$State.ViewPixels.Width*$State.PixelScaleX
+        $rasterHeight=$State.ViewPixels.Height*$State.PixelScaleY
         $fit=[math]::Min($width/$rasterWidth,$height/$rasterHeight)
         switch($State.FitMode){
             'Window' {$State.Scale=$fit}
@@ -761,7 +785,7 @@ function Update-ViragePrnViewport($State) {
         }
         $State.ZoomIn.Enabled=$State.Scale -lt [math]::Max(16.0,$fit)
         $State.ZoomOut.Enabled=$State.Scale -gt [math]::Min(0.01,$fit)
-        $State.Status.Text='{0} × {1} px  ·  {2:0.##}%' -f $raster.Width,$raster.Height,($State.Scale*100)
+        $State.Status.Text='{0} × {1} px  ·  {2:0.##}%' -f $State.ViewPixels.Width,$State.ViewPixels.Height,($State.Scale*100)
     }
     if($showX){$height=[math]::Max(1,($height-$scrollHeight))}
     if($showY){$width=[math]::Max(1,($width-$scrollWidth))}
@@ -846,8 +870,8 @@ None.
 #>
 function Step-ViragePrnZoom($State,[double]$Steps,[Drawing.Point]$Anchor) {
     if(-not $State.Raster){return}
-    $fit=[math]::Min($State.Host.Width/($State.Raster.Width*$State.PixelScaleX),
-        $State.Host.Height/($State.Raster.Height*$State.PixelScaleY))
+    $fit=[math]::Min($State.Host.Width/($State.ViewPixels.Width*$State.PixelScaleX),
+        $State.Host.Height/($State.ViewPixels.Height*$State.PixelScaleY))
     $scale=$State.Scale*[math]::Pow(1.25,$Steps)
     $scale=[math]::Max([math]::Min(0.01,$fit),[math]::Min([math]::Max(16.0,$fit),$scale))
     Set-ViragePrnZoom $State $scale $Anchor
@@ -1071,6 +1095,10 @@ window, and cleans up its temporary raster when closed.
     .PARAMETER Unweave
     Alters vertical positioning to inspect the encoded passes.
 
+    .PARAMETER ViewTurned
+    Shows the raster with the same clockwise quarter turn as the job's layout.
+    Pass inspection uses the original feed axes.
+
     .PARAMETER ChannelMap
     Decoder indices and corresponding ink names for the printer that produced the PRN.
 
@@ -1110,7 +1138,7 @@ window, and cleans up its temporary raster when closed.
     param([Windows.Forms.Form]$Owner, [string]$RuntimeDirectory, [string]$Path,
         [string]$Title, [string]$FitText, [string]$ErrorPrefix,
         [ValidateSet('Color','Black','QuadTone')][string]$ColorMode='Color',
-        [ValidateRange(0,19)][int[]]$Channels=@(), [switch]$Unweave,
+        [ValidateRange(0,19)][int[]]$Channels=@(), [switch]$Unweave, [switch]$ViewTurned,
         [object[]]$ChannelMap=@(),
         [hashtable]$StatusText=@{
             Pointer='Point to the raster to see its coordinates and drop codes.'
@@ -1293,6 +1321,7 @@ window, and cleans up its temporary raster when closed.
         Pixel=[Drawing.Point]::new(-1,-1); PixelStatus=$pixelStatus; StatusText=$StatusText
         PixelColor=$pixelColor; PixelSwatch=$pixelSwatch; PixelRgb=$pixelRgb; PixelDrops=$pixelDrops
         PixelScaleX=1.0; PixelScaleY=1.0
+        ViewTurned=([bool]$ViewTurned -and -not $Unweave); ViewPixels=[Drawing.Size]::Empty
         ErrorPrefix=$ErrorPrefix
         Decoder=$null; DecoderErrors=$null; Loading=$null; Raster=$null
         Cancellation=[Threading.CancellationTokenSource]::new()
@@ -1349,7 +1378,7 @@ window, and cleans up its temporary raster when closed.
         $preview=$sender.Tag
         if($preview.Raster){
             $image=[Drawing.Rectangle]::new((Get-ViragePrnImageOrigin $preview),$preview.ImageSize)
-            $preview.Raster.Paint($eventArgs.Graphics,$image,$eventArgs.ClipRectangle)
+            $preview.Raster.Paint($eventArgs.Graphics,$image,$eventArgs.ClipRectangle,$preview.ViewTurned)
             $bounds=Get-ViragePrnSelectionBounds $preview
             if($bounds.Width -gt 1 -and $bounds.Height -gt 1){
                 $eventArgs.Graphics.DrawRectangle([Drawing.Pens]::Black,$bounds)
@@ -1511,6 +1540,12 @@ window, and cleans up its temporary raster when closed.
             if(-not $preview.Loading.IsCompleted){return}
             $preview.Raster=$preview.Loading.GetAwaiter().GetResult()
             $preview.Loading=$null
+            if($preview.ViewTurned){
+                $preview.ViewPixels=[Drawing.Size]::new($preview.Raster.Height,$preview.Raster.Width)
+                $preview.PixelScaleX,$preview.PixelScaleY=$preview.PixelScaleY,$preview.PixelScaleX
+            }else{
+                $preview.ViewPixels=[Drawing.Size]::new($preview.Raster.Width,$preview.Raster.Height)
+            }
             if([IO.File]::Exists($preview.DropPath)){
                 try {
                     $preview.DropMap=[Virage.PrnDropMap]::new($preview.DropPath,$preview.Raster.Width,$preview.Raster.Height)
